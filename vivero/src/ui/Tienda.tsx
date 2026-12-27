@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { soles, total, unidades } from "@motor/dinero";
+import type { Palanca } from "@motor/entrada";
+import { huecoDe } from "@motor/recuadro";
+import { Corte, insistir, reabrir, sinRed } from "@motor/red";
+import { cuantasConoce, saber, SABERES } from "../datos/conocer";
+import { type IdNota, NOTAS } from "../datos/notas";
+import { producto } from "../datos/productos";
+import {
+  abrirPanel,
+  avisosDelMundo,
+  callar,
+  cerrarNota,
+  conectar,
+  darPista,
+  dejarPista,
+  elMundo,
+  irACaja,
+  irAlHuerto,
+  irANota,
+  mostrarla,
+  tapada,
+  useTienda,
+} from "../tienda";
+import { desliza } from "@motor/ui/desliza";
+import { ensayarVentanas } from "@motor/ui/Dialogo";
+import { Fallo } from "@motor/ui/Fallo";
+import { cuidarFoco, useVuelta } from "@motor/ui/foco";
+import { Fotogramas } from "@motor/ui/Fotogramas";
+import { Mientras } from "@motor/ui/Mientras";
+import { Muestras } from "@motor/ui/Muestras";
+import { Barra, Marca, PanelAjustes } from "./Barra";
+import { PanelCaja } from "./Caja";
+import { PanelCarretilla } from "./Carretilla";
+import { Catalogo, PanelCatalogo } from "./Catalogo";
+import { PanelCuaderno } from "./Cuaderno";
+import { Ficha, FichaPlana } from "./Ficha";
+import { PanelGuia } from "./Guia";
+import { Huerto } from "./Huerto";
+import { Brote, Cerrar } from "./iconos";
+
+/** Mientras abre el vivero, un brote que crece con lo que ya cargó. */
+function Carga() {
+  const fase = useTienda((s) => s.fase),
+    motivo = useTienda((s) => s.motivo),
+    cortada = useSyncExternalStore(sinRed.oir, sinRed.hay),
+    p = useTienda((s) => s.avance),
+    n = Math.round(p * 100),
+    hoja = (desde: number) => Math.max(0, Math.min(1, (p - desde) / 0.22));
+  useEffect(() => (fase === "carga" ? ensayarVentanas() : undefined), [fase]);
+  if (fase === "fallo")
+    return (
+      <Fallo marca={<Marca />} que="El vivero" motivo={motivo} alSeguir={() => useTienda.setState({ fase: "plana" })} />
+    );
+  return (
+    <section
+      className="carga"
+      data-lista={fase === "lista"}
+      aria-hidden={fase === "lista"}
+      aria-label="Abriendo el vivero"
+    >
+      <svg viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
+        <path
+          d="M60 128C59 104 62 86 60 40"
+          fill="none"
+          stroke="#4d8b12"
+          strokeWidth="5"
+          strokeLinecap="round"
+          pathLength="1"
+          strokeDasharray="1"
+          strokeDashoffset={1 - p}
+        />
+        <g style={{ transformOrigin: "60px 92px", transform: `scale(${hoja(0.32)})` }}>
+          <path d="M60 92C40 92 28 82 25 64c20-1 33 8 35 28z" fill="#6BA368" />
+        </g>
+        <g style={{ transformOrigin: "60px 72px", transform: `scale(${hoja(0.54)})` }}>
+          <path d="M61 72c20-1 31-12 33-30-20 0-32 10-33 30z" fill="#7CB518" />
+        </g>
+        <g style={{ transformOrigin: "60px 44px", transform: `scale(${hoja(0.76)})` }}>
+          <path d="M60 46C46 40 41 27 46 10c14 7 19 20 14 36z" fill="#8fca2c" />
+        </g>
+        <path d="M34 122h52l-5 26H39z" fill="#A7552F" />
+        <path d="M31 116h58v9H31z" fill="#bb6539" />
+      </svg>
+      <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo el vivero"}</p>
+      <progress max={100} value={n} aria-label="Abriendo el vivero">
+        {n}%
+      </progress>
+      <Mientras key={fase} avance={p} alVer={() => abrirPanel("catalogo")} />
+    </section>
+  );
+}
+
+function Aviso() {
+  const a = useTienda((s) => s.aviso),
+    enHuerto = useTienda((s) => !!s.huerto),
+    [encima, setEncima] = useState(false);
+  useEffect(() => {
+    if (!a || (encima && !enHuerto)) return;
+    const id = setTimeout(() => callar(a.n), a.accion ? 6000 : 4500);
+    return () => clearTimeout(id);
+  }, [a, encima, enHuerto]);
+  if (enHuerto) return null; // ahí lo dice la bandeja
+  return (
+    <div className="aviso" role="status" onPointerEnter={() => setEncima(true)} onPointerLeave={() => setEncima(false)}>
+      {a && (
+        <div key={a.n} className="aviso-caja">
+          <p>
+            <b>{a.texto}</b>
+            {a.detalle && <span>{a.detalle}</span>}
+          </p>
+          {a.accion && (
+            <button type="button" className="enlace" onClick={() => abrirPanel("carretilla")}>
+              Ver carretilla
+            </button>
+          )}
+          <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
+            <Cerrar />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CONOCER: Record<IdNota, string> = {
+  caballito: "Conocer el caballito de totora",
+  kene: "Conocer el kené de la selva",
+  canal: "Conocer el canal de Cumbemayo",
+  clarin: "Conocer el clarín",
+};
+/** Lo que toca hacer ahora, abajo al centro: una sola cosa a la vez. */
+function Pie() {
+  const { fase, ficha, nota, pista, enCaja, yendoACaja, carro, cercaHuerto, cerca, huerto, busca, invita, cuaderno } =
+      useTienda(),
+    n = unidades(carro),
+    sabe = cuantasConoce(cuaderno);
+  if (fase !== "lista" || ficha || nota || huerto) return null;
+  if (yendoACaja)
+    return (
+      <div className="pie">
+        <p>Yendo a la caja</p>
+        <button type="button" className="enlace" onClick={() => abrirPanel("caja")}>
+          Abrirla ya
+        </button>
+      </div>
+    );
+  if (enCaja)
+    return n ? (
+      <div className="pie accion">
+        <button type="button" className="principal" onClick={irACaja}>
+          Pasar por caja<span className="importe">{soles(total(carro, (id) => producto(id).precio))}</span>
+        </button>
+      </div>
+    ) : (
+      <div className="pie">
+        <p>Aquí se paga. Tu carretilla está vacía.</p>
+        <button type="button" className="enlace" onClick={() => irANota("clarin")}>
+          Conocer el clarín
+        </button>
+      </div>
+    );
+  if (cercaHuerto)
+    return (
+      <div className="pie accion">
+        <button type="button" className="principal" onClick={irAlHuerto}>
+          <Brote />
+          Trabajar la tierra
+        </button>
+      </div>
+    );
+  if (busca)
+    return (
+      <div className="pie largo" role="status">
+        <p>
+          <b>Pista:</b> {saber(busca)!.pista}
+        </p>
+        <button type="button" className="enlace" onClick={mostrarla}>
+          Muéstramela
+        </button>
+        <button type="button" className="redondo" onClick={dejarPista} aria-label="Dejar de buscar">
+          <Cerrar />
+        </button>
+      </div>
+    );
+  if (cerca)
+    return (
+      <div className="pie suelto">
+        <button type="button" className="enlace" onClick={() => irANota(cerca)}>
+          {CONOCER[cerca]}
+        </button>
+      </div>
+    );
+  if (invita)
+    return (
+      <div className="pie largo">
+        <p>
+          {sabe
+            ? `Ya conoces ${sabe} de ${SABERES.length} plantas.`
+            : `En el vivero hay ${SABERES.length} plantas por conocer.`}{" "}
+          ¿Buscas {sabe ? "otra" : "una"} con una pista?
+        </p>
+        <button type="button" className="enlace" onClick={darPista}>
+          Dame una pista
+        </button>
+        <button type="button" className="redondo" onClick={dejarPista} aria-label="Ahora no">
+          <Cerrar />
+        </button>
+      </div>
+    );
+  if (pista)
+    return (
+      <div className="pie">
+        <p>
+          <span className="con-raton">Haz clic en el piso para caminar y en una planta para verla de cerca.</span>
+          <span className="con-dedo">
+            Toca el piso para caminar y una planta para verla de cerca. Arrastra para mirar.
+          </span>
+        </p>
+        <button
+          type="button"
+          className="redondo"
+          onClick={() => useTienda.setState({ pista: false })}
+          aria-label="Ocultar ayuda"
+        >
+          <Cerrar />
+        </button>
+      </div>
+    );
+  return null;
+}
+/** Lo que se cuenta de una pieza, y la siguiente parada por costa, selva y sierra. No tapa la pieza: se lee mirándola. */
+function Nota() {
+  const id = useTienda((s) => s.nota),
+    ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const e = ref.current;
+    if (!id || !e) return;
+    elMundo()?.leer({ nota: id, hueco: () => huecoDe(e) });
+    return () => elMundo()?.leer(null);
+  }, [id]);
+  useVuelta(!!id);
+  if (!id) return null;
+  const n = NOTAS[id];
+  return (
+    <section ref={ref} className="nota" data-teclado="camina" role="status" aria-labelledby="nota-titulo">
+      <div ref={desliza} className="nota-texto desliza vertical">
+        <h2 id="nota-titulo">{n.titulo}</h2>
+        {n.parrafos.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+      <div className="nota-pie">
+        <span>
+          {n.region}, {n.lugar}
+        </span>
+        <button type="button" className="enlace" onClick={() => irANota(n.sigue)}>
+          Ver la {NOTAS[n.sigue].region.toLowerCase()}
+        </button>
+      </div>
+      <button type="button" className="redondo" onClick={cerrarNota} aria-label="Cerrar">
+        <Cerrar />
+      </button>
+    </section>
+  );
+}
+function Senalada() {
+  const id = useTienda((s) => (s.ficha ? null : s.senalada)),
+    [visto, setVisto] = useState(id);
+  if (id && id !== visto) setVisto(id);
+  const p = visto ? producto(visto) : null;
+  return (
+    <span className="senalada" data-abierta={!!id}>
+      {p && (
+        <>
+          {p.nombre} <b>{soles(p.precio)}</b>
+        </>
+      )}
+    </span>
+  );
+}
+
+function Vivero() {
+  const caja = useRef<HTMLDivElement>(null),
+    etiqueta = useRef<HTMLDivElement>(null),
+    aro = useRef<HTMLDivElement>(null),
+    panel = useTienda((s) => s.panel),
+    fps = useTienda((s) => s.ajustes.fps),
+    fase = useTienda((s) => s.fase);
+  useEffect(() => {
+    let vivo = true,
+      quita = (): void => undefined;
+    const lienzo = document.createElement("canvas");
+    caja.current!.append(lienzo);
+    /** La palanca sigue al dedo en cada movimiento: se mueve directo, sin pasar por React. */
+    const palanca = (p: Palanca | null): void => {
+      const e = aro.current;
+      if (!e) return;
+      e.dataset.abierta = String(!!p);
+      if (!p) return;
+      const x = p.x - p.x0,
+        y = p.y - p.y0,
+        r = Math.max(1, Math.hypot(x, y) / 44);
+      e.style.transform = `translate(${p.x0}px, ${p.y0}px)`;
+      (e.firstElementChild as HTMLElement).style.transform = `translate(${x / r}px, ${y / r}px)`;
+    };
+    (async () => {
+      const { Mundo } = await insistir(() => import("../escena/mundo"), [600]);
+      if (!vivo) return;
+      const s = useTienda.getState(),
+        m = new Mundo(
+          lienzo,
+          {
+            nivel: s.ajustes.calidad,
+            quieto: s.ajustes.quieto,
+            sonido: s.ajustes.sonido,
+            lejos: s.ajustes.lejos,
+            recursos: "./recursos/",
+            carro: s.carro,
+          },
+          { ...avisosDelMundo, palanca },
+        );
+      quita = () => m.destruir();
+      m.etiqueta = etiqueta.current;
+      await m.cargar();
+      if (!vivo) return;
+      conectar(m, s.carro);
+      m.empezar();
+      if (useTienda.getState().panel) m.pausar(true);
+    })().catch((e: unknown) => {
+      if (!vivo) return;
+      console.error(e);
+      const corte = e instanceof Corte;
+      if (!corte || !reabrir()) useTienda.setState({ fase: "fallo", motivo: corte ? "red" : "equipo" });
+    });
+    return () => {
+      vivo = false;
+      conectar(null);
+      quita();
+      lienzo.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (fase === "lista") elMundo()?.pausar(!!panel);
+  }, [panel, fase]);
+  return (
+    <>
+      <div
+        ref={caja}
+        className="lienzo"
+        tabIndex={-1}
+        role="application"
+        aria-label="Vivero en 3D. Con las flechas o W A S D se camina. En el catálogo están los mismos productos."
+      />
+      <div ref={etiqueta} className="sigue-planta" aria-hidden="true">
+        <Senalada />
+      </div>
+      <div ref={aro} className="palanca" data-abierta="false" aria-hidden="true">
+        <i />
+      </div>
+      <Ficha />
+      <Huerto />
+      <Nota />
+      <Pie />
+      {fps && fase === "lista" && <Fotogramas lee={() => elMundo()?.estadisticas() ?? null} />}
+    </>
+  );
+}
+
+export function Tienda() {
+  const plana = useTienda((s) => s.fase === "plana"),
+    sin3D = useTienda((s) => s.motivo === "navegador"),
+    cargando = useTienda((s) => s.fase === "carga"),
+    atras = useTienda(tapada);
+  useEffect(cuidarFoco, []);
+  return (
+    <>
+      {!plana && (
+        <button type="button" className="saltar" onClick={() => abrirPanel("catalogo")}>
+          Ir al catálogo
+        </button>
+      )}
+      <Barra />
+      {plana ? (
+        <main className="plana">
+          <h1 className="oculto" tabIndex={-1}>
+            Retoño, vivero
+          </h1>
+          <p className="plana-nota">
+            {sin3D && "Este navegador no muestra el vivero en 3D. "}
+            Aquí tienes el catálogo completo{sin3D ? "" : ", sin 3D"}: se compra igual.{" "}
+            <span>
+              <button type="button" className="enlace" onClick={() => abrirPanel("guia")}>
+                Ayúdame a elegir
+              </button>
+              <button type="button" className="enlace" onClick={() => abrirPanel("cuaderno")}>
+                Conocer las plantas
+              </button>
+              {!sin3D && (
+                <button type="button" className="enlace" onClick={() => location.reload()}>
+                  Abrir en 3D
+                </button>
+              )}
+            </span>
+          </p>
+          <Catalogo />
+        </main>
+      ) : (
+        <main inert={atras}>
+          <h1 className="oculto">Retoño, vivero en 3D</h1>
+          <Vivero />
+        </main>
+      )}
+      <Aviso />
+      {plana ? (
+        <FichaPlana />
+      ) : (
+        <>
+          <PanelCatalogo />
+          <PanelAjustes />
+          {cargando && <Muestras />}
+          <Carga />
+        </>
+      )}
+      <PanelGuia />
+      <PanelCuaderno />
+      <PanelCarretilla />
+      <PanelCaja />
+    </>
+  );
+}

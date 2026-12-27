@@ -1,0 +1,97 @@
+# Los modelos y las texturas
+
+Todo lo que se ve en las dos tiendas se construye aquí con código. Solo hace falta para cambiar un modelo: los archivos que usa la web ya están en `vivero/public` y `zocalo/public`.
+
+## Qué se necesita
+
+```sh
+uv venv --python 3.13 entorno
+uv pip install --python entorno bpy==5.2.6 numpy scipy pillow
+uv pip install --target humanos anny==0.6.2     # solo para las personas de Zócalo
+```
+
+Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proyecto (ocupa unos 4 GB). Las variables `HILOS` y `PROCESOS` dicen cuántos núcleos usar.
+
+`plano.json`, en `src/datos` de cada tienda, es el plano: lo leen el arte y la web. Si mueves una mesa ahí, hay que volver a hornear la luz de la sala.
+
+## Vivero
+
+| Paso                               | Orden                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Texturas que se repiten            | `python arte/comun/tejas.py T/tex`<br>`python arte/comun/grano.py T/tex/grano.png`<br>`python arte/comun/escanear_tierra.py T/tex maceta`, y lo mismo con `huerto` y `pirca`<br>`python arte/vivero/tela.py T/tex`<br>`python arte/vivero/exterior.py T/tex/exterior.png` |
+| Hojas, flores y tierra             | `python arte/vivero/atlas_plantas.py T/tex`                                                                                                                                                                                                                               |
+| Plantas                            | `python arte/vivero/hornear_plantas.py T/plantas [planta…]`                                                                                                                                                                                                               |
+| Lo que se ve de cerca              | `python arte/vivero/cerca.py T/plantas T/tex T/cerca [planta…]`                                                                                                                                                                                                           |
+| Cómo se marchitan y qué se explica | `python arte/vivero/esqueleto.py T/plantas T/esqueleto [planta…]`                                                                                                                                                                                                         |
+| Carretilla y manta                 | `python arte/vivero/carretilla.py T/carretilla.glb T/tex`<br>`python arte/vivero/manta.py T/entorno/manta.npy 4.2 1.1 0.78`                                                                                                                                               |
+| Sala con su luz                    | `python arte/vivero/hornear_entorno.py T/entorno T/tex`<br>`python arte/comun/luz_final.py T/entorno/luz.npy T/entorno/luz.png`                                                                                                                                           |
+| Retratos del catálogo              | `python arte/vivero/retratos.py T/plantas T/tex T/retratos [planta…]`                                                                                                                                                                                                     |
+
+De ahí a la web:
+
+```sh
+node herramientas/empacar-vivero.mjs T
+node herramientas/texturas-vivero.mjs T && node herramientas/ktx.mjs T/ktx_vivero.json
+node herramientas/cerca.mjs T/cerca vivero/public/recursos/cerca
+node herramientas/retratos.mjs T/retratos vivero/public/retratos 400
+```
+
+Para cambiar una sola planta basta con `hornear_plantas`, `cerca`, `esqueleto`, `retratos` y sus pasos de vuelta. El esqueleto y las texturas de cerca dependen del orden de los vértices: si se rehace la planta, se rehacen los dos.
+
+## Zócalo
+
+| Paso                           | Orden                                                                                                                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Texturas que se repiten        | Las mismas de `comun/tejas.py` y `comun/grano.py`                                                                                                                                       |
+| Mural, rótulos y calle         | `python arte/zocalo/grafica.py T/tex`<br>`python arte/zocalo/calle.py T/tex`                                                                                                            |
+| Metales, circuitos y etiquetas | `python arte/zocalo/atlas_piezas.py T/tex`, y otra vez con `grande` al final                                                                                                            |
+| Dónde encaja cada pieza        | `python arte/zocalo/encaje.py zocalo/src/datos/encaje.json`<br>`python arte/zocalo/estantes.py zocalo/src/datos/estantes.json`                                                          |
+| Piezas y equipos armados       | `python arte/zocalo/hornear_piezas.py T/piezas [pieza…]`<br>`python arte/zocalo/equipos.py T/piezas`                                                                                    |
+| Lo que se ve de cerca          | `python arte/zocalo/cerca.py T/piezas T/tex T/cerca_z [pieza…]`                                                                                                                         |
+| Retratos y cajas de venta      | `python arte/zocalo/retratos.py T/tex T/retratos_z [pieza…]`<br>`node herramientas/productos.mjs T/productos.json`<br>`python arte/zocalo/cajas.py T/productos.json T/retratos_z T/tex` |
+| Carrito                        | `python arte/zocalo/carrito.py T/carrito.glb T/tex`                                                                                                                                     |
+| Sala con su luz                | `python arte/zocalo/hornear_entorno.py T/entorno_z T/tex T/piezas`<br>`TOPE=1.6 python arte/comun/luz_final.py T/entorno_z/luz.npy T/entorno_z/luz.png`                                 |
+
+De ahí a la web:
+
+```sh
+node herramientas/empacar-zocalo.mjs T
+node herramientas/texturas-zocalo.mjs T && node herramientas/ktx.mjs T/ktx_zocalo.json
+node herramientas/cerca.mjs T/cerca_z zocalo/public/recursos/cerca
+node herramientas/retratos.mjs T/retratos_z zocalo/public/retratos 400
+```
+
+## Personas
+
+**El visitante**, el que se ve desde atrás, es de volúmenes que se funden y ropa simulada:
+
+```sh
+python arte/comun/persona.py tela T/persona camisa      # y pantalon
+python arte/comun/persona.py armar T/persona T/persona T/tex vivero      # y zocalo
+node herramientas/empacar-persona.mjs T && node herramientas/ktx.mjs T/ktx_persona.json
+```
+
+**La gente de Zócalo** (`asesora`, `cajero`, `cliente` y `clienta`) parte de la malla base de MakeHuman, que viene dentro del paquete `anny`. Quién viste qué está en `VISTE`, dentro de `comun/ropa.py`:
+
+```sh
+export HUMANOS=humanos/anny/data/mpfb2
+python arte/comun/gente.py cabeza asesora T/gente       # la cara; su foto va en la credencial
+python arte/comun/ropa.py asesora polo T/gente          # una vez por prenda
+python arte/comun/gente.py armar asesora T/gente T/tex
+node herramientas/empacar-gente.mjs T zocalo asesora cajero cliente clienta
+node herramientas/ktx.mjs T/ktx_gente.json
+```
+
+## Para revisar sin abrir la web
+
+`ver_plantas.py`, `ver_cultivos.py`, `ver_piezas.py`, `ver_gente.py`, `ver_persona.py` y `ver_textura.py` sacan fotos de lo que se está haciendo. Cada uno explica sus opciones en la primera línea.
+
+Dos revisores buscan fallos en los modelos:
+
+```sh
+python arte/vivero/cruces.py T/plantas T/entorno/entorno.glb T/entorno/entorno.json   # qué planta atraviesa qué cosa, y dónde
+python arte/zocalo/cruces.py T/piezas T/tex/cajas.glb T/entorno_z/entorno.glb        # lo mismo en la tienda: piezas, cajas y repisas
+node herramientas/reves.mjs T/piezas                                                  # caras que se ven por detrás: en la web serían agujeros
+```
+
+Con la web abierta en desarrollo, `herramientas/rojo.js` pinta esos agujeros de rojo; se pega en la consola y se pasea.

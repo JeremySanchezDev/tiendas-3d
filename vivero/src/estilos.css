@@ -1,0 +1,2793 @@
+/* Retoño: la interfaz son las mismas etiquetas que cuelgan de las mesas.
+   Papel plastificado, una franja de color que dice cuánta luz pide la planta y tinta verde muy oscura. */
+:root {
+  --savia: #12291c;
+  --savia-2: #41594b;
+  --hoja: #1f5a38;
+  --hoja-2: #174529;
+  --brote: #7cb518;
+  --flor: #c22a5f;
+  --papel: #fbfcf8;
+  --vidrio: #e6f0ea;
+  --vidrio-2: #d3e2d9;
+  --linea: #c3d2c8;
+  --borde: #71877a;
+  --error: #b3261e;
+  --sombra: 0 1px 0 rgb(18 41 28 / 0.1), 0 14px 32px -14px rgb(12 34 22 / 0.5);
+  --seg-t: env(safe-area-inset-top, 0px);
+  --seg-r: env(safe-area-inset-right, 0px);
+  --seg-b: env(safe-area-inset-bottom, 0px);
+  --seg-l: env(safe-area-inset-left, 0px);
+  --canto: 6px;
+  --margen: clamp(10px, 1.6vw, 20px);
+  --sale: cubic-bezier(0.2, 0.8, 0.25, 1);
+  color-scheme: light;
+  accent-color: var(--hoja);
+  font:
+    400 1.0625rem/1.42 "Alegreya Sans",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  color: var(--savia);
+  -webkit-text-size-adjust: 100%;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#raiz {
+  margin: 0;
+  height: 100%;
+}
+body {
+  background: var(--vidrio);
+  overflow: hidden;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+svg {
+  display: block;
+  flex: none;
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+:focus-visible {
+  outline: 3px solid var(--savia);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--papel);
+}
+h1:focus,
+h2:focus {
+  outline: 0;
+  box-shadow: none;
+}
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Según el equipo: ratón o dedo */
+.con-dedo {
+  display: none !important;
+}
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+  .con-raton {
+    display: none !important;
+  }
+  .con-dedo {
+    display: revert !important;
+  }
+}
+
+/* ───────── escena */
+.lienzo {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #cfded5;
+}
+.lienzo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sigue-planta {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+.senalada {
+  display: block;
+  padding: 0.3rem 0.8rem 0.35rem;
+  background: var(--papel);
+  border-radius: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--sombra);
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.senalada[data-abierta="true"] {
+  opacity: 1;
+}
+.senalada b {
+  font-weight: 800;
+  margin-left: 0.35rem;
+}
+.palanca {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.palanca[data-abierta="true"] {
+  opacity: 1;
+}
+.palanca::before {
+  content: "";
+  position: absolute;
+  width: 108px;
+  height: 108px;
+  margin: -54px;
+  border-radius: 50%;
+  border: 2px solid rgb(251 252 248 / 0.85);
+  background: rgb(18 41 28 / 0.22);
+}
+.palanca i {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border-radius: 50%;
+  background: var(--papel);
+  box-shadow: var(--sombra);
+}
+.fotogramas {
+  position: fixed;
+  z-index: 4;
+  left: calc(var(--margen) + var(--seg-l));
+  bottom: calc(var(--margen) + var(--seg-b));
+  padding: 0.15rem 0.55rem;
+  background: var(--savia);
+  color: #eaf3ec;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* ───────── barra */
+.saltar {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  top: calc(8px + var(--seg-t));
+  translate: -50% -200%;
+  padding: 0.7rem 1.2rem;
+  background: var(--savia);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 6px;
+}
+.saltar:focus {
+  translate: -50% 0;
+}
+.barra {
+  position: fixed;
+  z-index: 5;
+  inset: calc(var(--margen) + var(--seg-t)) calc(var(--margen) + var(--seg-r)) auto calc(var(--margen) + var(--seg-l));
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+.barra > * {
+  pointer-events: auto;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 800;
+  font-size: 1.45rem;
+  letter-spacing: -0.012em;
+  line-height: 1;
+}
+/* el logo es una estaca de maceta: rectángulo con punta */
+.barra .marca {
+  margin-right: auto;
+  height: 48px;
+  padding: 0 2rem 0.1rem 0.85rem;
+  background: var(--papel);
+  clip-path: polygon(0 5px, 5px 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 5px 100%, 0 calc(100% - 5px));
+}
+.barra-botones {
+  display: flex;
+  background: var(--papel);
+  border-radius: 6px;
+  box-shadow: var(--sombra);
+}
+.barra-botones button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 48px;
+  padding: 0 0.95rem 0.1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.barra-botones button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.barra-botones button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.barra-botones .solo-icono {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
+.barra-botones button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+.mi-carretilla {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 52px;
+  height: 48px;
+  justify-content: center;
+  padding: 0 0.95rem;
+  background: var(--hoja);
+  color: #fff;
+  border-radius: 6px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--sombra);
+}
+.cuenta {
+  position: absolute;
+  top: -7px;
+  left: 28px;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  background: var(--flor);
+  border: 2px solid var(--papel);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1;
+}
+.suma {
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .barra-botones button:hover {
+    background: var(--vidrio);
+  }
+  .mi-carretilla:hover {
+    background: var(--hoja-2);
+  }
+}
+@media (max-width: 1079px) {
+  .barra .solo-ancho {
+    display: none;
+  }
+}
+@media (max-width: 859px) {
+  /* el nombre deja de verse, pero un lector de pantalla lo sigue leyendo */
+  .barra-botones .compacto span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .barra-botones .compacto {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  .barra .marca {
+    font-size: 1.28rem;
+    padding: 0 1.55rem 0.1rem 0.65rem;
+  }
+}
+@media (max-width: 499px) {
+  .mi-carretilla {
+    padding: 0 0.7rem;
+  }
+  /* el botón llega al borde: si la cuenta crece, que sea hacia dentro */
+  .cuenta {
+    left: auto;
+    right: 0;
+  }
+  .suma {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .barra {
+    gap: 6px;
+  }
+  /* no caben en la fila: bajan un piso, a mano del pulgar derecho */
+  .barra-botones .baja {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 56px;
+    background: var(--papel);
+    border-radius: 6px;
+    box-shadow: var(--sombra);
+  }
+  .barra-botones .vista {
+    right: 0;
+  }
+  /* detrás de los ajustes asomarían por arriba */
+  :root:has(#ajustes:popover-open) .barra-botones .baja {
+    visibility: hidden;
+  }
+}
+@media (max-width: 359px) {
+  .barra .marca svg {
+    display: none;
+  }
+  .barra-botones .solo-icono,
+  .barra-botones .compacto {
+    width: 44px;
+  }
+}
+
+/* ───────── botones */
+.principal,
+.secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 50px;
+  padding: 0.45rem 1.25rem 0.55rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+}
+.principal {
+  background: var(--hoja);
+  color: #fff;
+}
+.secundario {
+  color: var(--savia);
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+}
+.principal:active,
+.secundario:active {
+  transform: translateY(1px);
+}
+.importe {
+  padding-left: 0.7rem;
+  border-left: 1.5px solid rgb(255 255 255 / 0.4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.enlace {
+  min-height: 44px;
+  padding: 0;
+  font-weight: 700;
+  color: var(--hoja);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.redondo {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--savia);
+}
+@media (hover: hover) {
+  .principal:hover {
+    background: var(--hoja-2);
+  }
+  .secundario:hover,
+  .redondo:hover {
+    background: var(--vidrio);
+  }
+  .enlace:hover {
+    text-decoration-thickness: 3px;
+  }
+}
+.menor {
+  font-size: 1rem;
+  color: var(--savia-2);
+}
+.cantidad {
+  display: inline-grid;
+  grid-template-columns: 44px 2.1rem 44px;
+  align-items: center;
+  height: 46px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+}
+.cantidad button {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.cantidad button:disabled {
+  color: #9db0a4;
+}
+.cantidad output {
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .cantidad button:enabled:hover {
+    background: var(--vidrio);
+  }
+}
+
+/* ───────── ficha: la etiqueta en grande */
+.ficha {
+  position: fixed;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--papel);
+  box-shadow: var(--sombra);
+  visibility: hidden;
+  transition:
+    transform 0.36s var(--sale),
+    visibility 0s 0.36s;
+  /* de pie, en el celular: hoja que sube */
+  inset: auto 0 0 0;
+  max-height: 56dvh;
+  padding-bottom: var(--seg-b);
+  border-radius: 14px 14px 0 0;
+  border-top: 10px solid var(--franja);
+  transform: translateY(105%);
+}
+.ficha[data-abierta="true"] {
+  visibility: visible;
+  transform: none;
+  transition:
+    transform 0.42s var(--sale),
+    visibility 0s;
+}
+.ficha > .redondo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  background: var(--papel);
+}
+/* el nombre y las pestañas quedan fijos; se desliza lo que va debajo */
+.ficha-cabeza {
+  flex: none;
+  padding: 0.9rem 1.15rem 0;
+}
+.hoja {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hoja[hidden] {
+  display: none;
+}
+.ficha-cuerpo {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.15rem 0.8rem;
+  min-height: 0;
+  flex: 1;
+}
+.ficha-pie {
+  flex: none;
+  padding: 0.75rem 1.15rem 0.9rem;
+  border-top: 1px solid var(--linea);
+}
+.ficha-pie > .principal:only-child {
+  width: 100%;
+}
+.ficha h2 {
+  font-size: clamp(1.65rem, 1.35rem + 1.2vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -0.018em;
+  line-height: 1.02;
+  padding-right: 46px;
+  text-wrap: balance;
+}
+.cientifico {
+  font-style: italic;
+  color: var(--savia-2);
+  font-size: 1.12rem;
+}
+.precio {
+  margin-top: 0.3rem;
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.intro {
+  margin-top: 0.65rem;
+  text-wrap: pretty;
+}
+.cuidados {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--linea);
+}
+.cuidados > div {
+  display: grid;
+  grid-template-columns: 7.1rem 1fr;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--linea);
+}
+.cuidados dt {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+.cuidados svg {
+  width: 21px;
+  height: 21px;
+  color: var(--hoja);
+}
+.consejo {
+  margin-top: 0.8rem;
+  color: var(--savia-2);
+  text-wrap: pretty;
+}
+.consejo b {
+  color: var(--savia);
+}
+.comprar {
+  display: grid;
+  gap: 0.6rem;
+}
+.comprar-fila {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+}
+.comprar .cantidad {
+  height: 50px;
+}
+.comprar .principal {
+  padding-inline: 0.7rem;
+}
+.ficha .secundario {
+  min-height: 46px;
+}
+/* tres caras de la misma planta: el subrayado se desliza hasta la elegida */
+.pestanas {
+  position: relative;
+  display: flex;
+  margin: 0.45rem -1.15rem 0;
+  padding: 0 0.45rem;
+  border-bottom: 1px solid var(--linea);
+}
+.pestanas button {
+  min-height: 46px;
+  padding: 0 0.7rem;
+  border-radius: 6px 6px 0 0;
+  font-weight: 700;
+  color: var(--savia-2);
+}
+.pestanas [aria-selected="true"] {
+  color: var(--savia);
+  anchor-name: --pestana;
+}
+.pestanas::before {
+  content: "";
+  position: absolute;
+  position-anchor: --pestana;
+  inset-block-start: calc(anchor(self-end) - 3px);
+  inset-inline-start: calc(anchor(self-start) + 0.7rem);
+  inset-inline-end: calc(anchor(self-end) + 0.7rem);
+  border-top: 4px solid var(--hoja);
+}
+@supports not (position-anchor: --pestana) {
+  .pestanas::before {
+    content: none;
+  }
+  .pestanas button {
+    position: relative;
+  }
+  .pestanas [aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.7rem -1px;
+    border-bottom: 4px solid var(--hoja);
+  }
+}
+:where([data-quieto="false"]) .pestanas::before {
+  transition: inset 0.24s var(--sale);
+}
+@media (hover: hover) {
+  .pestanas button:hover {
+    color: var(--savia);
+    background: var(--vidrio);
+  }
+}
+.hoja > .ficha-cuerpo > :first-child {
+  margin-top: 0.85rem;
+}
+.lamina h3,
+.ficha h3 {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.lamina h3 + p,
+.lamina h3 + div {
+  margin-top: 0.35rem;
+}
+.lamina p {
+  text-wrap: pretty;
+}
+.fuente {
+  margin-top: 0.45rem;
+  font-size: 0.97rem;
+  line-height: 1.3;
+  color: var(--savia-2);
+}
+.fuente a {
+  display: inline-block;
+  padding: 0.18rem 0;
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.experimento {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.experimento .secundario[aria-pressed="true"] {
+  background: var(--hoja);
+  color: #fff;
+  box-shadow: none;
+}
+.anotada {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.1rem;
+  margin-top: 1rem;
+  padding: 0.6rem 0.9rem 0.2rem;
+  background: var(--vidrio);
+  border-radius: 6px;
+}
+.anotada p {
+  flex: 1 1 100%;
+}
+.pasos {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.9rem;
+}
+.pasos > span {
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--savia-2);
+  font-variant-numeric: tabular-nums;
+}
+.pasos .principal {
+  min-height: 46px;
+}
+.pasos [aria-disabled="true"] {
+  background: var(--vidrio);
+  box-shadow: none;
+  color: #7d9085;
+  cursor: default;
+}
+/* las láminas ocupan el mismo sitio: la ficha no cambia de alto al pasar de una a otra */
+.pila > [inert] {
+  display: none;
+}
+@media (min-width: 760px) and (min-height: 521px) {
+  .pila {
+    display: grid;
+  }
+  .pila > .lamina {
+    grid-area: 1 / 1;
+  }
+  .pila > [inert] {
+    display: block;
+    visibility: hidden;
+  }
+}
+.males {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 0.55rem;
+}
+.males button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.35rem;
+  min-height: 76px;
+  padding: 0.6rem 0.25rem 0.5rem;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+  font-weight: 700;
+  line-height: 1.08;
+  text-align: center;
+}
+.males svg {
+  color: var(--hoja);
+}
+.males [aria-pressed="true"] {
+  background: var(--hoja);
+  color: #fff;
+  box-shadow: none;
+}
+.males [aria-pressed="true"] svg {
+  color: inherit;
+}
+@media (hover: hover) {
+  .males button:not([aria-pressed="true"]):hover {
+    background: var(--vidrio);
+  }
+}
+.dice > p:only-child {
+  margin-top: 0.85rem;
+  font-size: 1.12rem;
+  text-wrap: pretty;
+}
+.dice h4,
+.lamina h4,
+.cosecha h4 {
+  margin: 0.8rem 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.dice ul,
+.lamina ul {
+  display: grid;
+  gap: 0.2rem;
+}
+.dice :is(li, p),
+.lamina li {
+  text-wrap: pretty;
+}
+.truco {
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.9rem 0.75rem;
+  background: var(--vidrio);
+  border-radius: 6px;
+  text-wrap: pretty;
+}
+/* de pie sobra poco alto: «Dejar en la mesa» ya lo hace la X o tocar fuera */
+@media (max-width: 759px) and (orientation: portrait) {
+  .ficha .comprar > .secundario {
+    display: none;
+  }
+  /* con pestañas, el alto no cambia: la planta no salta ni la pestaña se va de debajo del dedo */
+  .ficha[data-pestana] {
+    height: 56dvh;
+  }
+  .pestanas button {
+    flex: 1;
+  }
+}
+@media (max-width: 759px) and (max-height: 700px) and (orientation: portrait) {
+  .ficha .cientifico {
+    display: none;
+  }
+  .ficha-cabeza {
+    padding-top: 0.65rem;
+  }
+  .ficha-pie {
+    padding-block: 0.45rem 0.5rem;
+  }
+  .pasos {
+    gap: 0.6rem;
+  }
+  /* que se alcance a leer lo que le pasa sin tener que deslizar */
+  .ficha h3 {
+    font-size: 1.18rem;
+  }
+  .hoja > .ficha-cuerpo > :first-child {
+    margin-top: 0.5rem;
+  }
+  .males {
+    margin-top: 0.4rem;
+  }
+  .males button {
+    align-content: center;
+    min-height: 46px;
+    padding: 0.3rem 0.15rem;
+    font-size: 0.97rem;
+    line-height: 1;
+  }
+  .males svg {
+    display: none;
+  }
+  .dice h4 {
+    margin-top: 0.4rem;
+  }
+}
+@media (min-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .ficha {
+    inset: calc(var(--margen) * 2 + 48px + var(--seg-t)) calc(var(--margen) + var(--seg-r)) auto auto;
+    width: min(400px, 46vw);
+    max-height: calc(100dvh - var(--margen) * 3 - 48px - var(--seg-t) - var(--seg-b));
+    padding-bottom: 0;
+    border-top: 0;
+    border-left: 14px solid var(--franja);
+    border-radius: 10px;
+    transform: translateX(calc(100% + 40px));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ficha {
+    inset: calc(8px + var(--seg-t)) calc(8px + var(--seg-r)) calc(8px + var(--seg-b)) auto;
+    width: max(300px, min(400px, 46vw));
+    max-height: none;
+    z-index: 7;
+  }
+  .ficha-cabeza {
+    padding-top: 0.6rem;
+  }
+  .ficha .cientifico {
+    display: none;
+  }
+  .pestanas {
+    margin-top: 0.15rem;
+  }
+  .ficha-pie {
+    padding-block: 0.5rem;
+  }
+  .pasos {
+    grid-template-columns: auto 1fr auto;
+    gap: 0.4rem;
+    text-align: center;
+  }
+  .pasos > button {
+    padding-inline: 0.7rem;
+  }
+  .ficha .comprar > .secundario,
+  .comprar .menor {
+    display: none;
+  }
+}
+/* cada parte de la que se cuenta algo lleva su punto, y el punto sigue a la planta */
+.partes {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: clip;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    visibility 0s 0.16s,
+    opacity 0.16s;
+}
+.partes[data-listos="true"] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.28s;
+}
+.parte {
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.parte i {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border: 5px solid var(--papel);
+  border-radius: 50%;
+  background: var(--flor);
+  box-shadow:
+    0 0 0 2px var(--savia),
+    0 3px 9px rgb(8 26 16 / 0.55);
+  /* crece con `scale`: si cambiara de ancho, a mitad de camino mediría 27 × 26 y el navegador prepararía otra sombra, la de un óvalo (0,1 s de parón) */
+  transition:
+    scale 0.2s var(--sale),
+    background-color 0.2s,
+    opacity 0.2s;
+}
+.parte i::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 2.5px solid var(--papel);
+  border-radius: 50%;
+  animation: late 2.4s ease-out infinite;
+}
+.parte[data-vista="true"] i {
+  background: var(--hoja);
+}
+.parte:is([data-vista="true"], [aria-pressed="true"]) i::before {
+  display: none;
+}
+/* la que se está contando: un aro hueco, para no taparla */
+.parte[aria-pressed="true"] i {
+  width: 38px;
+  height: 38px;
+  border-width: 3.5px;
+  background: transparent;
+  box-shadow:
+    0 0 0 1.5px var(--savia),
+    inset 0 0 0 1.5px var(--savia);
+  animation: abre 0.24s var(--sale);
+}
+@keyframes abre {
+  from {
+    scale: 0.52;
+  }
+}
+/* por detrás de la planta se apagan, pero tocarlos la gira hasta ahí */
+.parte[data-frente="no"]:not([aria-pressed="true"]) i {
+  opacity: 0.42;
+}
+.parte:focus-visible {
+  outline: 3px solid var(--papel);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--savia);
+}
+@media (hover: hover) {
+  .parte:not([aria-pressed="true"]):hover i {
+    scale: 1.25;
+    opacity: 1;
+  }
+}
+@keyframes late {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.95;
+  }
+  70%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+:where([data-quieto="true"]) .parte i::before {
+  animation: none;
+  opacity: 0.75;
+}
+.girar {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--margen) + var(--seg-b));
+  display: none;
+}
+@media (min-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .girar {
+    right: calc(min(400px, 46vw) + var(--margen));
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .girar[data-abierta="true"] {
+    opacity: 1;
+    transition-delay: 0.35s;
+  }
+}
+.girar button,
+.girar > span {
+  background: var(--papel);
+  box-shadow: var(--sombra);
+}
+.girar button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.girar > span {
+  padding: 0.35rem 0.95rem 0.45rem;
+  border-radius: 6px;
+}
+.espejo svg {
+  transform: scaleX(-1);
+}
+@media (max-height: 520px) and (max-width: 659px) and (orientation: landscape) {
+  .girar {
+    right: calc(300px + var(--margen));
+  }
+  .girar > span {
+    display: none;
+  }
+}
+
+/* ───────── pie y avisos */
+.pie {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--margen) + 6px + var(--seg-b));
+  width: max-content;
+  max-width: min(600px, calc(100vw - var(--margen) * 2));
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.4rem 0.3rem 1.1rem;
+  background: var(--papel);
+  border-radius: 6px;
+  box-shadow: var(--sombra);
+  animation: sube 0.4s var(--sale) backwards;
+}
+.pie p {
+  padding: 0.45rem 0.7rem 0.5rem 0;
+  text-wrap: balance;
+}
+.pie .enlace {
+  padding-inline: 0.7rem;
+  white-space: nowrap;
+}
+.pie.suelto {
+  padding: 0.25rem 0.4rem;
+}
+.pie.accion {
+  padding: 0;
+  background: none;
+}
+.pie.accion .principal {
+  min-height: 56px;
+  padding-inline: 1.5rem;
+  font-size: 1.2rem;
+}
+/* el que trae una frase entera: en el celular, la frase arriba y lo que se toca debajo */
+.pie.largo {
+  padding-right: 48px;
+}
+.pie.largo > .redondo {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+@media (max-width: 599px) {
+  .pie.largo {
+    flex-wrap: wrap;
+    width: calc(100vw - var(--margen) * 2);
+    row-gap: 0;
+  }
+  .pie.largo p {
+    flex: 1 1 100%;
+    padding: 0.5rem 0 0;
+    text-wrap: pretty;
+  }
+  .pie.largo .enlace {
+    margin-left: -0.7rem;
+  }
+}
+/* con los ajustes abiertos se aparta: ahí quedaría a medio tapar */
+@media (max-width: 1439px) and (max-height: 979px) {
+  :root:has(#ajustes:popover-open) .pie {
+    visibility: hidden;
+  }
+}
+.aviso {
+  position: fixed;
+  z-index: 8;
+  top: calc(var(--margen) * 2 + 48px + var(--seg-t));
+  right: calc(var(--margen) + var(--seg-r));
+  max-width: min(420px, calc(100vw - var(--margen) * 2));
+  pointer-events: none;
+}
+@media (max-width: 499px) {
+  .aviso {
+    top: calc(var(--margen) * 2 + 104px + var(--seg-t));
+  }
+}
+/* con la ficha al costado, los avisos salen del otro lado */
+@media (min-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  :root:has(.ficha[data-abierta="true"]) .aviso {
+    right: auto;
+    left: calc(var(--margen) + var(--seg-l));
+  }
+}
+.aviso-caja {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.3rem 0.35rem 0.3rem 1rem;
+  background: var(--papel);
+  border-radius: 6px;
+  box-shadow: var(--sombra);
+  pointer-events: auto;
+  animation: baja 0.4s var(--sale) backwards;
+}
+.aviso-caja p {
+  padding: 0.4rem 0;
+}
+.aviso-caja p span {
+  display: block;
+  color: var(--savia-2);
+}
+.aviso-caja .enlace {
+  white-space: nowrap;
+}
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes baja {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes brinca {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+/* ───────── nota: lo que se cuenta de una pieza, con una franja de telar en vez de la de luz */
+.nota {
+  position: fixed;
+  z-index: 5;
+  left: calc(var(--margen) + var(--seg-l));
+  bottom: calc(var(--margen) + 6px + var(--seg-b));
+  width: min(430px, calc(100vw - var(--margen) * 2 - var(--seg-l) - var(--seg-r)));
+  max-height: calc(100dvh - var(--margen) * 4 - 48px - var(--seg-t) - var(--seg-b));
+  display: flex;
+  flex-direction: column;
+  padding: 0.95rem 1.15rem 1.1rem calc(1.05rem + 14px);
+  background:
+    repeating-linear-gradient(
+        var(--flor) 0 14px,
+        var(--papel) 14px 16px,
+        #f4b400 16px 21px,
+        var(--hoja) 21px 31px,
+        #f4b400 31px 36px,
+        var(--papel) 36px 38px
+      )
+      0 0 / 14px 100% no-repeat,
+    var(--papel);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
+  animation: sube 0.4s var(--sale) backwards;
+}
+.nota-texto {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nota h2 {
+  padding-right: 46px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.014em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.nota p {
+  margin-top: 0.55rem;
+  text-wrap: pretty;
+}
+.nota-pie {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  margin-top: 0.35rem;
+  color: var(--savia-2);
+}
+.nota-pie .enlace {
+  margin-right: -0.5rem;
+}
+.nota > .redondo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+@media (orientation: portrait) {
+  .nota {
+    max-height: 64dvh;
+  }
+}
+/* de pie en un celular chico: menos cuerpo, para que arriba se siga viendo la pieza */
+@media (max-height: 700px) and (orientation: portrait) {
+  .nota h2 {
+    font-size: 1.35rem;
+  }
+  .nota p {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .nota {
+    width: min(400px, 48vw);
+    bottom: calc(8px + var(--seg-b));
+    max-height: calc(100dvh - 16px - var(--seg-t) - var(--seg-b));
+    padding-block: 0.7rem 0.8rem;
+    z-index: 7;
+  }
+  .nota h2 {
+    font-size: 1.3rem;
+  }
+  .nota p {
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+  }
+  /* el panel llega hasta arriba: lo que asomaría detrás se aparta */
+  :root:has(.nota) .barra > .marca,
+  :root:has(.ficha[data-abierta="true"]) .barra > :not(.marca) {
+    visibility: hidden;
+  }
+}
+/* con una tarjeta al costado, la barra se queda en iconos: así no asoma cortada por debajo */
+@media (max-height: 520px) and (max-width: 1099px) and (orientation: landscape) {
+  :root:has(.nota) .barra-botones .vista {
+    display: none;
+  }
+  :root:has(.nota) .barra-botones .compacto {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  :root:has(.nota) .barra-botones .compacto span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-height: 520px) and (max-width: 699px) and (orientation: landscape) {
+  :root:has(.nota) .suma {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ───────── huerto */
+.barra-botones [aria-pressed="true"].compacto {
+  box-shadow: inset 0 -4px 0 var(--flor);
+}
+.barra-botones button:disabled {
+  color: color-mix(in srgb, var(--savia) 42%, var(--papel));
+  cursor: default;
+}
+.barra-botones [aria-busy="true"] svg {
+  opacity: 0.35;
+}
+.lienzo:focus,
+.lienzo:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+.bandeja {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--margen) + var(--seg-b));
+  width: min(560px, calc(100vw - var(--margen) * 2));
+  background: var(--papel);
+  border-left: 12px solid var(--flor);
+  border-radius: 8px;
+  box-shadow: var(--sombra);
+  animation: sube 0.4s var(--sale) backwards;
+}
+.bandeja-dice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 54px;
+  padding: 0.2rem 0.3rem 0.2rem 0.95rem;
+}
+.bandeja-dice p {
+  flex: 1;
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.sobres {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 0.15rem 0.6rem 0.55rem;
+}
+.sobres button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 50px;
+  padding: 0.25rem 0.55rem 0.35rem;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: left;
+}
+/* una semilla: gota redonda del color de la cosecha */
+.sobres i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--semilla);
+  border-radius: 50% 50% 50% 12%;
+  rotate: 135deg;
+}
+.sobres small {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--savia-2);
+}
+.sobres [aria-pressed="true"] {
+  background: var(--vidrio);
+  box-shadow: inset 0 0 0 2.5px var(--savia);
+}
+.utiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--linea);
+}
+.utiles button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 56px;
+  font-weight: 700;
+}
+.utiles button + button {
+  border-left: 1px solid var(--linea);
+}
+.utiles button:last-child {
+  border-radius: 0 0 8px 0;
+}
+.utiles [aria-pressed="true"] {
+  background: var(--hoja);
+  color: #fff;
+}
+.utiles button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 359px) {
+  .utiles button {
+    flex-direction: column;
+    gap: 0.1rem;
+    min-height: 62px;
+    font-size: 1rem;
+    line-height: 1.1;
+  }
+}
+.mata,
+.correr {
+  position: fixed;
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  background: var(--papel);
+  border-radius: 50%;
+  box-shadow: var(--sombra);
+}
+.mata {
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+.mata[data-etapa="madura"] {
+  background: var(--flor);
+  color: #fff;
+}
+.mata[data-etapa="sed"] {
+  color: #1d5f8c;
+}
+.correr {
+  display: none;
+  top: 42%;
+  left: calc(6px + var(--seg-l));
+}
+.correr.derecha {
+  left: auto;
+  right: calc(6px + var(--seg-r));
+}
+.correr.derecha svg {
+  transform: scaleX(-1);
+}
+/* de pie no cabe todo el bancal: se recorre */
+@media (max-aspect-ratio: 1/1) {
+  .correr {
+    display: grid;
+  }
+}
+@media (hover: hover) {
+  .sobres button:not([aria-pressed="true"]):hover,
+  .utiles button:not([aria-pressed="true"]):hover,
+  .mata:not([data-etapa="madura"]):hover,
+  .correr:hover {
+    background: var(--vidrio);
+  }
+}
+@media (max-width: 519px) {
+  .sobres {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* celular echado: todo en una franja baja */
+@media (max-height: 480px) and (orientation: landscape) {
+  .bandeja {
+    width: min(660px, calc(100vw - var(--margen) * 2));
+    bottom: calc(6px + var(--seg-b));
+  }
+  .bandeja-dice {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .utiles button {
+    min-height: 46px;
+  }
+  .sobres {
+    padding-bottom: 0.4rem;
+  }
+  .sobres button {
+    min-height: 44px;
+  }
+}
+
+/* ───────── ajustes */
+.ajustes {
+  position: fixed;
+  inset: calc(var(--margen) * 2 + 48px + var(--seg-t)) calc(var(--margen) + var(--seg-r)) auto auto;
+  width: min(400px, calc(100vw - var(--margen) * 2));
+  max-height: calc(100dvh - var(--margen) * 3 - 48px - var(--seg-t) - var(--seg-b));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 1rem 1.25rem 1.15rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--papel);
+  color: inherit;
+  box-shadow: var(--sombra);
+}
+.ajustes > .redondo {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.ajustes h2 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.controles + h2 {
+  margin-top: 1.15rem;
+}
+.controles {
+  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.controles dt {
+  font-weight: 700;
+}
+.controles dd {
+  color: var(--savia-2);
+}
+.ajustes .opciones {
+  margin-top: 0.6rem;
+}
+.recargar {
+  margin-top: 0.6rem;
+}
+.ajustes > .menor {
+  margin-top: 0.9rem;
+}
+
+/* ───────── formularios */
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.casilla + .frena {
+  margin: -0.35rem 0 0.5rem calc(21px + 0.6rem);
+}
+.casilla input {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  flex: none;
+}
+.opciones legend {
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+.opciones label {
+  position: relative;
+  display: inline-flex;
+  margin: 0 6px 6px 0;
+  cursor: pointer;
+}
+.opciones input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.opciones span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.25rem 0.85rem 0.35rem;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+  font-weight: 500;
+}
+.opciones svg {
+  width: 20px;
+  height: 20px;
+}
+.opciones input:checked + span {
+  background: var(--hoja);
+  box-shadow: none;
+  color: #fff;
+  font-weight: 700;
+}
+.opciones input:focus-visible + span {
+  outline: 3px solid var(--savia);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .opciones input:not(:checked):hover + span {
+    background: var(--vidrio);
+  }
+}
+/* dos opciones que se reparten el ancho */
+.dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+/* Safari mete el título del grupo en la cuadrícula, como si fuera una opción más */
+.dos legend {
+  grid-column: 1 / -1;
+}
+.dos label {
+  margin: 0;
+}
+.dos span {
+  flex: 1;
+  justify-content: center;
+}
+.grandes legend {
+  font-size: 1.18rem;
+  line-height: 1.25;
+}
+.grandes span {
+  min-height: 48px;
+  padding-inline: 1rem;
+}
+.grandes small {
+  font-size: 1rem;
+  font-weight: 500;
+  padding-left: 0.55rem;
+  border-left: 1.5px solid currentColor;
+  line-height: 1.1;
+}
+.campo {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.campo label {
+  font-weight: 700;
+}
+.campo label span {
+  font-weight: 400;
+  color: var(--savia-2);
+}
+.campo input,
+.campo select,
+.campo textarea,
+.orden select,
+.buscar input,
+.para-copiar {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.8rem 0.55rem;
+  background: #fff;
+  border: 1.5px solid var(--borde);
+  border-radius: 6px;
+}
+::placeholder {
+  color: var(--savia-2);
+  opacity: 1;
+}
+/* la flecha es nuestra: cada navegador pinta la suya, y Safari además un fondo gris */
+:is(.campo, .orden) select {
+  appearance: none;
+  padding-right: 2.3rem;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2312291c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.8 6 6.2l4.5-4.4'/%3E%3C/svg%3E")
+    no-repeat right 0.85rem center / 12px 8px;
+}
+.campo textarea,
+.para-copiar {
+  resize: vertical;
+  line-height: 1.35;
+}
+.campo :is(input, select)[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+.error {
+  color: var(--error);
+  font-weight: 500;
+}
+
+/* ───────── ventanas */
+.ventana {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: var(--papel);
+  overscroll-behavior: contain;
+  overflow: hidden;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: var(--sale);
+  transition-behavior: allow-discrete;
+}
+.ventana[open]:not([data-saliendo]) {
+  opacity: 1;
+  transform: none;
+}
+.ventana[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ventana::backdrop {
+  background: rgb(10 28 18 / 0);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.26s;
+  transition-behavior: allow-discrete;
+}
+.ventana[open]:not([data-saliendo])::backdrop {
+  background: rgb(10 28 18 / 0.5);
+}
+@starting-style {
+  .ventana[open]:not([data-saliendo]) {
+    opacity: 0;
+  }
+  .ventana[open]:not([data-saliendo])::backdrop {
+    background: rgb(10 28 18 / 0);
+  }
+}
+/* data-quieto es la casilla «Menos movimiento» de Ajustes (tienda.ts) */
+:where([data-quieto="false"]) .ventana {
+  transform: translateY(18px);
+}
+:where([data-quieto="false"]) .ventana.lateral {
+  transform: translateX(60px);
+}
+@starting-style {
+  :where([data-quieto="false"]) .ventana[open]:not([data-saliendo]) {
+    transform: translateY(18px);
+  }
+  :where([data-quieto="false"]) .ventana.lateral[open]:not([data-saliendo]) {
+    transform: translateX(60px);
+  }
+}
+.ventana-cabeza {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.6rem + var(--seg-t)) 0.7rem 0.6rem 1.3rem;
+  border-bottom: 1px solid var(--linea);
+}
+.ventana-cabeza h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+}
+.ventana-cabeza .redondo {
+  order: 2;
+}
+.ventana-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ventana-pie {
+  flex: none;
+  padding: 0.9rem 1.3rem calc(1rem + var(--seg-b));
+  border-top: 1px solid var(--linea);
+}
+/* en el celular ocupan toda la pantalla */
+.ventana {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+}
+@media (min-width: 640px) and (min-height: 521px) {
+  .ventana {
+    margin: auto;
+    border-radius: 12px;
+    box-shadow: 0 30px 80px -20px rgb(6 24 14 / 0.6);
+  }
+  .ventana.amplia {
+    width: min(1180px, 100vw - 48px);
+    height: min(880px, 100dvh - 48px);
+  }
+  .ventana.media {
+    width: min(960px, 100vw - 48px);
+    height: fit-content;
+    max-height: calc(100dvh - 48px);
+  }
+  .ventana.ficha-plana {
+    width: min(760px, 100vw - 48px);
+    height: min(640px, 100dvh - 48px);
+  }
+  .ventana.lateral {
+    width: min(460px, 100vw - 48px);
+    margin: 0 0 0 auto;
+    border-radius: 12px 0 0 12px;
+  }
+}
+.nada {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.6rem;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  font-size: 1.2rem;
+}
+.nada .principal,
+.nada .secundario {
+  margin-top: 0.7rem;
+}
+
+/* ───────── catálogo */
+.catalogo {
+  container: catalogo / inline-size;
+}
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.2rem;
+  padding: 1rem 1.3rem;
+  background: var(--vidrio);
+}
+.buscar {
+  position: relative;
+  display: block;
+  flex: 1 1 100%;
+}
+.buscar svg {
+  position: absolute;
+  left: 0.75rem;
+  top: 12px;
+  color: var(--savia-2);
+  pointer-events: none;
+}
+.buscar input {
+  padding-left: 2.7rem;
+  text-overflow: ellipsis;
+}
+.filtros .opciones label {
+  margin-bottom: 0;
+}
+.filtros .opciones {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  margin: 0;
+}
+.filtros .opciones span {
+  background: var(--papel);
+}
+.filtros .opciones input:checked + span {
+  background: var(--hoja);
+}
+.orden {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  flex: 1 1 100%;
+}
+.orden select {
+  font-weight: 400;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.resultados {
+  padding: 1rem 1.3rem calc(2rem + var(--seg-b));
+}
+.resultados h2 {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 1.5rem 0 0.6rem;
+}
+.estante {
+  display: grid;
+  gap: 10px;
+  margin-top: 0.6rem;
+}
+.foto {
+  display: block;
+  background: linear-gradient(#edf4ef, #dde9e2);
+  overflow: hidden;
+}
+.retrato {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* angosto: renglones con foto a la izquierda */
+.articulo {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  background: #fff;
+  border-left: 10px solid var(--franja);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+}
+.articulo-ver {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 0.8rem;
+  text-align: left;
+}
+.articulo-ver .foto {
+  min-height: 118px;
+  height: 100%;
+}
+.articulo-texto {
+  display: block;
+  padding: 0.6rem 0.8rem 3.6rem 0;
+  min-width: 0;
+}
+.articulo-texto b,
+.articulo-texto i,
+.articulo-texto small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.articulo-texto b {
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+.articulo-texto i {
+  color: var(--savia-2);
+  line-height: 1.25;
+}
+.articulo-texto small {
+  display: none;
+}
+.articulo-pie {
+  position: absolute;
+  left: calc(104px + 0.8rem);
+  right: 0.7rem;
+  bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.articulo-pie > * {
+  pointer-events: auto;
+}
+.articulo-pie strong {
+  font-size: 1.3rem;
+  font-weight: 800;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.articulo .cantidad {
+  background: #fff;
+}
+.agregar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 46px;
+  padding: 0 0.95rem 0.1rem 0.7rem;
+  border-radius: 6px;
+  background: var(--vidrio);
+  font-weight: 700;
+}
+.agregar svg {
+  width: 20px;
+  height: 20px;
+}
+@media (hover: hover) {
+  .agregar:hover {
+    background: var(--vidrio-2);
+  }
+  .articulo-ver:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+.articulo-ver:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+/* angosto: buscar arriba, la luz en una sola fila que se desliza y el resto junto, para que se vean plantas y no filtros */
+@container catalogo (max-width: 619px) {
+  .filtros {
+    gap: 0.45rem 0.8rem;
+    padding: 0.8rem 1.3rem 0.5rem;
+  }
+  .filtros .opciones {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: -5px -1.3rem;
+    padding: 5px 1.3rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .filtros .opciones label {
+    flex: none;
+  }
+  .filtros .opciones span {
+    padding-inline: 0.7rem;
+  }
+  .orden {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .orden span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* ancho: láminas en rejilla */
+/* muy angosto: el precio y su botón bajan a una fila propia */
+@container catalogo (max-width: 379px) {
+  .articulo-ver {
+    grid-template-columns: 92px 1fr;
+    padding-bottom: 3.6rem;
+  }
+  .articulo-ver .foto {
+    min-height: 100px;
+  }
+  .articulo-texto {
+    padding-bottom: 0.4rem;
+  }
+  .articulo-pie {
+    left: 0.8rem;
+  }
+}
+@container catalogo (min-width: 620px) {
+  .buscar {
+    flex: 1 1 220px;
+  }
+  .orden {
+    flex: none;
+  }
+  .orden select {
+    width: 15.5rem;
+  }
+  .estante {
+    /* lo que piden el precio más largo y su cantidad, uno al lado del otro */
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    gap: 14px;
+  }
+  .articulo {
+    grid-template-rows: 1fr auto;
+  }
+  .articulo-ver {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+  .articulo-ver .foto {
+    min-height: 0;
+    height: auto;
+    aspect-ratio: 1 / 0.98;
+  }
+  .articulo-ver .retrato {
+    transition: transform 0.35s var(--sale);
+  }
+  .articulo-texto {
+    padding: 0.65rem 0.8rem 0.3rem;
+  }
+  .articulo-texto small {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+    color: var(--savia-2);
+  }
+  .articulo-texto small svg {
+    width: 18px;
+    height: 18px;
+  }
+  .articulo-pie {
+    position: static;
+    padding: 0 0.6rem 0.65rem 0.8rem;
+  }
+  .articulo .cantidad {
+    grid-template-columns: 44px 1.7rem 44px;
+  }
+}
+@container catalogo (min-width: 980px) {
+  .buscar {
+    flex-basis: 190px;
+  }
+  .orden select {
+    width: 11.6rem;
+  }
+}
+@media (hover: hover) {
+  :where([data-quieto="false"]) .articulo-ver:hover .retrato {
+    transform: scale(1.045);
+  }
+}
+
+/* ───────── ayúdame a elegir */
+.guia {
+  display: grid;
+}
+.guia-preguntas {
+  display: grid;
+  gap: 1.3rem;
+  align-content: start;
+  padding: 1.3rem;
+}
+.guia-respuesta {
+  padding: 1.3rem 1.3rem calc(1.5rem + var(--seg-b));
+  background: var(--vidrio);
+}
+.guia-respuesta h2 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-bottom: 0.7rem;
+}
+.guia-espera {
+  color: var(--savia-2);
+  font-size: 1.15rem;
+  text-wrap: balance;
+}
+.sugeridas {
+  display: grid;
+  gap: 10px;
+}
+.sugeridas button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 0.9rem;
+  align-items: center;
+  text-align: left;
+  background: #fff;
+  border-left: 10px solid var(--franja);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.sugeridas .foto {
+  height: 112px;
+}
+.sugeridas button > span:last-child {
+  padding: 0.6rem 0.9rem 0.7rem 0;
+  line-height: 1.25;
+}
+.sugeridas b {
+  font-size: 1.18rem;
+}
+.sugeridas em {
+  font-style: normal;
+  font-weight: 800;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+.sugeridas small {
+  display: block;
+  font-size: 1rem;
+  color: var(--savia-2);
+  margin-top: 0.15rem;
+}
+@media (hover: hover) {
+  .sugeridas button:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (min-width: 800px) {
+  .guia {
+    grid-template-columns: 1fr 1fr;
+    min-height: 460px;
+  }
+}
+
+/* ───────── cuaderno de campo */
+.cuaderno .ventana-cuerpo {
+  padding: 1.1rem 1.3rem calc(2rem + var(--seg-b));
+}
+.cuaderno-cuenta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.7rem 1.5rem;
+}
+.cuaderno-cuenta b {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.014em;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+.cuaderno-cuenta span {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--savia-2);
+  text-wrap: pretty;
+}
+.cuaderno-cuenta progress {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.cuaderno h2 {
+  margin: 1.7rem 0 0.6rem;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.hallazgos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+.hallazgo {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0.65rem;
+  text-align: left;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+}
+.hallazgo .foto {
+  width: 100%;
+  height: 142px;
+  margin-bottom: 0.5rem;
+}
+.hallazgo > :not(.foto) {
+  padding-inline: 0.75rem;
+}
+.hallazgo b {
+  line-height: 1.15;
+}
+.hallazgo small,
+.cosecha small {
+  margin-top: 0.1rem;
+  font-size: 0.97rem;
+  line-height: 1.2;
+  color: var(--savia-2);
+}
+/* la que falta conocer es solo una silueta gris */
+:is(.hallazgo, .cosecha)[data-ya="false"] .retrato {
+  filter: grayscale(1) contrast(0.82);
+  opacity: 0.45;
+}
+:is(.hallazgo, .cosecha)[data-ya="false"] .foto {
+  background: var(--vidrio);
+}
+.hallazgo .retrato {
+  transition: transform 0.35s var(--sale);
+}
+@media (hover: hover) {
+  .hallazgo:hover {
+    box-shadow: inset 0 0 0 2px var(--hoja);
+  }
+  :where([data-quieto="false"]) .hallazgo:hover .retrato {
+    transform: scale(1.05);
+  }
+}
+.cosechas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.cosecha {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: start;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+}
+.cosecha .foto {
+  height: 100%;
+  min-height: 117px;
+}
+.cosecha .retrato {
+  height: 117px;
+}
+.cosecha > div {
+  padding: 0.65rem 0.85rem 0.7rem;
+}
+.cosecha small {
+  display: block;
+}
+.cosecha h3 {
+  font: inherit;
+  font-weight: 700;
+}
+.cosecha h4 {
+  margin-top: 0.3rem;
+}
+.cosecha p {
+  text-wrap: pretty;
+}
+.cosecha .enlace {
+  margin-left: -0.25rem;
+}
+@media (max-width: 519px) {
+  .cuaderno-cuenta {
+    grid-template-columns: 1fr;
+  }
+  .cuaderno-cuenta progress {
+    grid-row: auto;
+  }
+  .hallazgos {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+}
+
+/* ───────── carretilla */
+.lineas > li {
+  display: grid;
+  grid-template-columns: 78px 1fr auto;
+  grid-template-areas: "foto texto importe" "foto cantidad quitar";
+  gap: 0.35rem 0.85rem;
+  align-items: center;
+  padding: 0.85rem 1.1rem 0.85rem 0;
+  border-left: 10px solid var(--franja);
+  border-bottom: 1px solid var(--linea);
+}
+.lineas .foto {
+  grid-area: foto;
+  height: 96px;
+  margin-left: 0;
+}
+.linea-texto {
+  grid-area: texto;
+  line-height: 1.2;
+  min-width: 0;
+}
+.linea-texto b,
+.linea-texto small {
+  display: block;
+}
+.linea-texto b {
+  font-size: 1.12rem;
+}
+.linea-texto small {
+  font-size: 1rem;
+  color: var(--savia-2);
+}
+.linea-importe {
+  grid-area: importe;
+  align-self: start;
+  padding-top: 0.05rem;
+  font-size: 1.12rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lineas .cantidad {
+  grid-area: cantidad;
+  justify-self: start;
+}
+.quitar {
+  grid-area: quitar;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--savia-2);
+}
+@media (hover: hover) {
+  .quitar:hover {
+    background: var(--vidrio);
+    color: var(--error);
+  }
+}
+.quitada {
+  padding: 0.35rem 1.3rem;
+  background: var(--vidrio);
+}
+.cierre {
+  display: grid;
+  gap: 0.45rem;
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.total strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cierre .principal {
+  margin-top: 0.35rem;
+}
+
+/* ───────── caja */
+.caja,
+.listo {
+  display: grid;
+}
+.caja-datos {
+  display: grid;
+  align-content: start;
+  gap: 1.15rem;
+  padding: 1.3rem;
+}
+.campos {
+  display: grid;
+  gap: 0.9rem;
+}
+.caja-lado {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  padding: 1.3rem 1.3rem calc(1.4rem + var(--seg-b));
+  background: var(--vidrio);
+}
+/* papel de caja registradora, con el borde cortado a dientes */
+.boleta {
+  --d: 9px;
+  padding: 1.2rem 1.15rem 1.5rem;
+  background: #fff;
+  -webkit-mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--d) * 2) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d)) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--d) * 2) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d)) no-repeat;
+  font-variant-numeric: tabular-nums;
+}
+.boleta-titulo {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.boleta-titulo b {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.boleta li,
+.boleta dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.boleta li > :last-child,
+.boleta dd {
+  white-space: nowrap;
+}
+.boleta ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.6rem 0;
+  padding: 0.6rem 0;
+  border-block: 1.5px dashed var(--linea);
+}
+.boleta-total {
+  margin-top: 0.4rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.boleta-pago {
+  margin-top: 0.6rem;
+  padding-top: 0.55rem;
+  border-top: 1.5px dashed var(--linea);
+}
+.listo .boleta-pago {
+  border-color: var(--borde);
+}
+.listo > div:first-child {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.5rem 1.3rem;
+}
+.listo > .boleta {
+  align-self: start;
+  margin: 1.3rem;
+  background: var(--vidrio);
+}
+.listo h2 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.visto {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brote);
+  color: var(--savia);
+}
+.visto svg {
+  width: 32px;
+  height: 32px;
+}
+.listo-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+@media (min-width: 800px) {
+  .caja {
+    grid-template-columns: 1fr minmax(320px, 0.72fr);
+  }
+  .listo {
+    grid-template-columns: 1fr minmax(320px, 0.8fr);
+  }
+  .campos {
+    grid-template-columns: 1fr 1.55fr;
+  }
+  .campos > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ───────── carga */
+.carga {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1.5rem;
+  background: linear-gradient(#eef5f0, #cfdfd5);
+  text-align: center;
+  transition:
+    opacity 0.6s,
+    visibility 0s 0.6s;
+}
+.carga[data-lista="true"] {
+  opacity: 0;
+  visibility: hidden;
+}
+.carga svg path {
+  transition: stroke-dashoffset 0.35s;
+}
+.carga svg g {
+  transition: transform 0.5s var(--sale);
+}
+.carga > p {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+:is(.carga, .cuaderno) progress {
+  appearance: none;
+  width: 190px;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(18 41 28 / 0.16);
+  overflow: hidden;
+}
+:is(.carga, .cuaderno) progress::-webkit-progress-bar {
+  background: transparent;
+}
+:is(.carga, .cuaderno) progress::-webkit-progress-value {
+  background: var(--hoja);
+  border-radius: 3px;
+  transition: width 0.3s;
+}
+:is(.carga, .cuaderno) progress::-moz-progress-bar {
+  background: var(--hoja);
+}
+.cuaderno progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+}
+.carga .marca {
+  font-size: 2rem;
+}
+.fallo > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+/* ───────── versión sin 3D */
+.plana {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding-top: calc(var(--margen) * 2 + 48px + var(--seg-t));
+  background: var(--papel);
+}
+.plana-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6rem;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0.6rem 1.3rem 1rem;
+  font-size: 1.15rem;
+}
+.plana .catalogo {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.plana .filtros {
+  border-radius: 8px;
+}
+.ficha-plana-cuerpo {
+  display: grid;
+}
+.ficha-plana-cuerpo::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  height: 10px;
+  background: var(--franja);
+}
+.ficha-plana-cuerpo .foto {
+  height: 260px;
+}
+.ficha-plana-cuerpo > div:last-child {
+  padding: 1rem 1.3rem 1.2rem;
+}
+.ficha-plana .pestanas {
+  margin: 0.45rem -1.3rem 0.9rem;
+  padding: 0 0.6rem;
+}
+.ficha-plana .lamina + .lamina {
+  margin-top: 1.1rem;
+}
+.ficha-plana .mal {
+  margin-top: 1.2rem;
+}
+.ficha-plana .mal h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ficha-plana .mal svg {
+  color: var(--hoja);
+}
+.plana-nota span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.9rem;
+}
+.ficha-plana .ventana-pie {
+  padding: 0;
+}
+/* la foto se queda a la vista mientras se lee al lado */
+@media (min-width: 640px) {
+  .ficha-plana .ventana-cuerpo {
+    container-type: size;
+  }
+  .ficha-plana-cuerpo {
+    grid-template-columns: 1fr 1.1fr;
+  }
+  .ficha-plana-cuerpo .foto {
+    position: sticky;
+    top: 10px;
+    align-self: start;
+    height: calc(100cqh - 10px);
+  }
+}
+
+/* ───────── movimiento */
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+:where([data-quieto="false"]) .cuenta {
+  animation: brinca 0.4s var(--sale);
+}
+:where([data-quieto="true"]) :is(.pie, .nota, .aviso-caja, .bandeja) {
+  animation-name: aparece;
+}
+:where([data-quieto="true"]) .carga :is(path, g) {
+  transition: none;
+}
+:where([data-quieto="true"]) .ficha {
+  transform: none;
+  opacity: 0;
+  transition:
+    opacity 0.16s,
+    visibility 0s 0.16s;
+}
+:where([data-quieto="true"]) .ficha[data-abierta="true"] {
+  opacity: 1;
+  transition: opacity 0.16s;
+}
+@media (forced-colors: active) {
+  .opciones input:checked + span,
+  .males [aria-pressed="true"],
+  .experimento [aria-pressed="true"] {
+    outline: 3px solid Highlight;
+  }
+  .males button,
+  .hallazgo,
+  .cosecha,
+  .parte i {
+    border: 1px solid;
+  }
+  .ficha,
+  .nota,
+  .articulo,
+  .pie,
+  .aviso-caja,
+  .barra-botones {
+    border: 1px solid;
+  }
+}

@@ -1,0 +1,7 @@
+.mientras {
+  transition: opacity 0.4s;
+}
+.mientras[data-tarda="false"] {
+  visibility: hidden;
+  opacity: 0;
+}

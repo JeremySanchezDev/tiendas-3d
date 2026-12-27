@@ -1,0 +1,544 @@
+{
+ "escalaLuz": 0.9828,
+ "rotulos": {
+  "productos": [
+   "monstera",
+   "calathea",
+   "cuna",
+   "helecho",
+   "zamio",
+   "sansevieria",
+   "geranio",
+   "lavanda",
+   "cantuta",
+   "buganvilla",
+   "echeveria",
+   "sabila",
+   "hortensia",
+   "orquidea",
+   "potus",
+   "fitonia",
+   "maceta_barro",
+   "sustrato",
+   "regadera",
+   "romero",
+   "albahaca",
+   "hierbabuena",
+   "barril",
+   "cereus",
+   "algodon",
+   "canasta_papa",
+   "canasta_maiz",
+   "canasta_quinua",
+   "canasta_aji",
+   "canasta_aguaymanto"
+  ],
+  "zonas": [
+   "interior",
+   "sol",
+   "suculentas",
+   "aromaticas",
+   "cactus",
+   "sombra",
+   "taller",
+   "huerto",
+   "chakra",
+   "clarin",
+   "canal",
+   "caballito",
+   "kene",
+   "regiones"
+  ]
+ },
+ "plantado": [
+  0.3275,
+  0.3593,
+  0.0387,
+  0.1109,
+  0.1331,
+  0.0992,
+  0.1698,
+  0.33,
+  0.1964,
+  0.1383,
+  0.0994,
+  0.114,
+  0.1725,
+  2.42,
+  0.1215,
+  0.5467,
+  0.547,
+  0.5485,
+  0.5486,
+  0.1147,
+  0.1147,
+  0.2084,
+  0.2084,
+  2.42,
+  0.462,
+  0.462,
+  1,
+  0.462,
+  0.789,
+  0.36,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.4299,
+  0,
+  0.1822,
+  0.5193,
+  0.1652,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  0.274,
+  1.1,
+  1,
+  0.9,
+  0.9,
+  0.9,
+  0.9,
+  0.9
+ ],
+ "plantas": {
+  "algodon": {
+   "radio": 0.1,
+   "maceta": 0.16,
+   "alto": 0.62,
+   "bajo": 0,
+   "copa": 0.191
+  },
+  "barril": {
+   "radio": 0.092,
+   "maceta": 0.105,
+   "alto": 0.239,
+   "bajo": 0,
+   "copa": 0.092
+  },
+  "buganvilla": {
+   "radio": 0.1,
+   "maceta": 0.16,
+   "alto": 0.466,
+   "bajo": 0,
+   "copa": 0.242
+  },
+  "canasta_papa": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.172,
+   "bajo": 0.002,
+   "copa": 0.135
+  },
+  "canasta_maiz": {
+   "radio": 0.117,
+   "maceta": 0.125,
+   "alto": 0.21,
+   "bajo": 0.002,
+   "copa": 0.12
+  },
+  "canasta_quinua": {
+   "radio": 0.117,
+   "maceta": 0.125,
+   "alto": 0.353,
+   "bajo": 0.002,
+   "copa": 0.114
+  },
+  "canasta_aji": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.175,
+   "bajo": 0.002,
+   "copa": 0.136
+  },
+  "torito": {
+   "radio": 0.105,
+   "maceta": 0,
+   "alto": 0.192,
+   "bajo": 0,
+   "copa": 0.108
+  },
+  "maceta_chulucanas": {
+   "radio": 0.098,
+   "maceta": 0.141,
+   "alto": 0.142,
+   "bajo": 0,
+   "copa": 0.097
+  },
+  "chaquitaclla": {
+   "radio": 0.06,
+   "maceta": 0,
+   "alto": 1.566,
+   "bajo": 0.005,
+   "copa": 0.135
+  },
+  "palita": {
+   "radio": 0.04,
+   "maceta": 0,
+   "alto": 0.327,
+   "bajo": 0,
+   "copa": 0.065
+  },
+  "papa_cosecha": {
+   "radio": 0.031,
+   "maceta": 0,
+   "alto": 0.03,
+   "bajo": -0.028,
+   "copa": 0.031
+  },
+  "mazorca": {
+   "radio": 0.143,
+   "maceta": 0,
+   "alto": 0.055,
+   "bajo": -0.122,
+   "copa": 0.143
+  },
+  "aji_cosecha": {
+   "radio": 0.054,
+   "maceta": 0,
+   "alto": 0.012,
+   "bajo": -0.018,
+   "copa": 0.054
+  },
+  "panoja": {
+   "radio": 0.329,
+   "maceta": 0,
+   "alto": 0.069,
+   "bajo": -0.066,
+   "copa": 0.329
+  },
+  "canasta_vacia": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.138,
+   "bajo": 0.002,
+   "copa": 0.141
+  },
+  "echeveria": {
+   "radio": 0.062,
+   "maceta": 0.078,
+   "alto": 0.122,
+   "bajo": 0,
+   "copa": 0.059
+  },
+  "sabila": {
+   "radio": 0.092,
+   "maceta": 0.148,
+   "alto": 0.434,
+   "bajo": 0,
+   "copa": 0.139
+  },
+  "cereus": {
+   "radio": 0.088,
+   "maceta": 0.14,
+   "alto": 0.521,
+   "bajo": 0,
+   "copa": 0.085
+  },
+  "romero": {
+   "radio": 0.072,
+   "maceta": 0.12,
+   "alto": 0.393,
+   "bajo": 0,
+   "copa": 0.11
+  },
+  "albahaca": {
+   "radio": 0.072,
+   "maceta": 0.12,
+   "alto": 0.256,
+   "bajo": 0,
+   "copa": 0.099
+  },
+  "hierbabuena": {
+   "radio": 0.072,
+   "maceta": 0.12,
+   "alto": 0.273,
+   "bajo": 0,
+   "copa": 0.103
+  },
+  "fitonia": {
+   "radio": 0.064,
+   "maceta": 0.092,
+   "alto": 0.159,
+   "bajo": 0,
+   "copa": 0.131
+  },
+  "totora": {
+   "radio": 0.285,
+   "maceta": 0,
+   "alto": 1.868,
+   "bajo": 0.017,
+   "copa": 0.447
+  },
+  "caballito": {
+   "radio": 0.34,
+   "maceta": 0,
+   "alto": 3.012,
+   "bajo": -0.005,
+   "copa": 0.377
+  },
+  "tinaja": {
+   "radio": 0.212,
+   "maceta": 0.507,
+   "alto": 0.506,
+   "bajo": 0,
+   "copa": 0.211
+  },
+  "tela_kene": {
+   "radio": 0.7,
+   "maceta": 0,
+   "alto": 0.64,
+   "bajo": -0.864,
+   "copa": 0.675
+  },
+  "hortensia": {
+   "radio": 0.108,
+   "maceta": 0.165,
+   "alto": 0.52,
+   "bajo": 0,
+   "copa": 0.216
+  },
+  "clarin": {
+   "radio": 1.6,
+   "maceta": 0,
+   "alto": 0.078,
+   "bajo": -1.059,
+   "copa": 1.621
+  },
+  "canasta_aguaymanto": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.168,
+   "bajo": 0.002,
+   "copa": 0.13
+  },
+  "lavanda": {
+   "radio": 0.08,
+   "maceta": 0.13,
+   "alto": 0.474,
+   "bajo": 0,
+   "copa": 0.143
+  },
+  "maceta_vivero": {
+   "radio": 0.089,
+   "maceta": 0.15,
+   "alto": 0.15,
+   "bajo": 0,
+   "copa": 0.089
+  },
+  "maceta_barro": {
+   "radio": 0.088,
+   "maceta": 0.157,
+   "alto": 0.156,
+   "bajo": 0,
+   "copa": 0.087
+  },
+  "monstera": {
+   "radio": 0.125,
+   "maceta": 0.2,
+   "alto": 0.506,
+   "bajo": 0,
+   "copa": 0.427
+  },
+  "calathea": {
+   "radio": 0.105,
+   "maceta": 0.16,
+   "alto": 0.41,
+   "bajo": 0,
+   "copa": 0.275
+  },
+  "cuna": {
+   "radio": 0.1,
+   "maceta": 0.155,
+   "alto": 0.594,
+   "bajo": 0,
+   "copa": 0.275
+  },
+  "helecho": {
+   "radio": 0.105,
+   "maceta": 0.16,
+   "alto": 0.369,
+   "bajo": 0,
+   "copa": 0.315
+  },
+  "zamio": {
+   "radio": 0.105,
+   "maceta": 0.17,
+   "alto": 0.566,
+   "bajo": 0,
+   "copa": 0.287
+  },
+  "sansevieria": {
+   "radio": 0.1,
+   "maceta": 0.15,
+   "alto": 0.647,
+   "bajo": 0,
+   "copa": 0.103
+  },
+  "potus": {
+   "radio": 0.105,
+   "maceta": 0.15,
+   "alto": 0.236,
+   "bajo": 0,
+   "copa": 0.263
+  },
+  "orquidea": {
+   "radio": 0.07,
+   "maceta": 0.115,
+   "alto": 0.547,
+   "bajo": 0,
+   "copa": 0.287
+  },
+  "geranio": {
+   "radio": 0.09,
+   "maceta": 0.145,
+   "alto": 0.475,
+   "bajo": 0,
+   "copa": 0.143
+  },
+  "cantuta": {
+   "radio": 0.1,
+   "maceta": 0.16,
+   "alto": 0.502,
+   "bajo": 0,
+   "copa": 0.265
+  },
+  "potus_colgante": {
+   "radio": 0.105,
+   "maceta": 0.15,
+   "alto": 0.243,
+   "bajo": -0.907,
+   "copa": 0.215
+  },
+  "papa": {
+   "radio": 0.34,
+   "maceta": 0,
+   "alto": 0.517,
+   "bajo": -0.004,
+   "copa": 0.34
+  },
+  "maiz": {
+   "radio": 0.537,
+   "maceta": 0,
+   "alto": 1.805,
+   "bajo": 0,
+   "copa": 0.537
+  },
+  "quinua": {
+   "radio": 0.138,
+   "maceta": 0,
+   "alto": 1.153,
+   "bajo": 0,
+   "copa": 0.138
+  },
+  "aji": {
+   "radio": 0.27,
+   "maceta": 0,
+   "alto": 0.525,
+   "bajo": 0,
+   "copa": 0.27
+  },
+  "sustrato": {
+   "radio": 0.15,
+   "maceta": 0.4,
+   "alto": 0.4,
+   "bajo": 0,
+   "copa": 0.149
+  },
+  "regadera": {
+   "radio": 0.074,
+   "maceta": 0.147,
+   "alto": 0.221,
+   "bajo": 0,
+   "copa": 0.257
+  },
+  "palmera": {
+   "radio": 0.1,
+   "maceta": 0,
+   "alto": 1.87,
+   "bajo": -0.001,
+   "copa": 1.141
+  },
+  "platano": {
+   "radio": 0.07,
+   "maceta": 0,
+   "alto": 1.753,
+   "bajo": -0.001,
+   "copa": 1.032
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client", "node"],
+    "paths": { "@motor/*": ["./motor/src/*"] }
+  },
+  "include": [
+    "motor",
+    "vivero/src",
+    "zocalo/src",
+    "vivero/pruebas",
+    "zocalo/pruebas",
+    "vite.comun.ts",
+    "vitest.config.ts",
+    "vivero/vite.config.ts",
+    "zocalo/vite.config.ts"
+  ]
+}

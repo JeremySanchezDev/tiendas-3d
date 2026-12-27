@@ -1,0 +1,40 @@
+/* Lo que se desliza se desvanece solo del lado donde queda algo por ver: a lo ancho en las filas, a lo alto con `vertical`. De qué lado, lo dice desliza.ts.
+   Hacerlo con `animation-timeline: scroll()` no sirve: en Chrome y Edge 159 la animación del inicio se queda terminada y el borde sale siempre desvanecido. */
+@property --velo-a {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --velo-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.desliza {
+  --velo: 2.2rem;
+  scroll-padding-inline: var(--velo);
+  mask:
+    linear-gradient(#000, #000) no-clip subtract,
+    linear-gradient(to right, #000, #0000) 0 0 / var(--velo-a) 100% no-repeat no-clip,
+    linear-gradient(to right, #0000, #000) 100% 0 / var(--velo-b) 100% no-repeat no-clip;
+  transition:
+    --velo-a 0.2s,
+    --velo-b 0.2s;
+}
+.desliza[data-antes="true"] {
+  --velo-a: var(--velo);
+}
+.desliza[data-despues="true"] {
+  --velo-b: var(--velo);
+}
+.desliza.vertical {
+  scroll-padding: var(--velo) 0;
+  mask:
+    linear-gradient(#000, #000) no-clip subtract,
+    linear-gradient(to bottom, #000, #0000) 0 0 / 100% var(--velo-a) no-repeat no-clip,
+    linear-gradient(to bottom, #0000, #000) 0 100% / 100% var(--velo-b) no-repeat no-clip;
+}
+.desliza.vertical:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}

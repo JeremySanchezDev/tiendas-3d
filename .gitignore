@@ -1,0 +1,7 @@
+node_modules/
+salida/
+__pycache__/
+.ruff_cache/
+.vercel/
+.env*
+*.log

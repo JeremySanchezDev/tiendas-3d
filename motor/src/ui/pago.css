@@ -1,0 +1,412 @@
+/* Pagos: compartido por las dos tiendas. Toma los colores de cada una. */
+.medios-pago,
+.pagar {
+  --p-tinta: var(--tinta, var(--savia));
+  --p-suave: var(--tinta-2, var(--savia-2));
+  --p-panel: var(--panel, var(--vidrio));
+  --p-fuerte: var(--hoja, var(--tinta));
+  --p-acento: var(--senal, var(--brote));
+  --p-canto: var(--canto, 4px);
+  --p-marca: var(--p-fuerte);
+}
+[data-pago="yape"] {
+  --p-marca: #73207f;
+}
+[data-pago="plin"] {
+  --p-marca: #007a87;
+}
+.medios-pago {
+  container-type: inline-size;
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.medios-pago legend {
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 680;
+  line-height: 1.25;
+}
+.medios {
+  display: grid;
+  gap: 6px;
+}
+.medio {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.medio input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.medio > span {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  column-gap: 0.75rem;
+  align-content: center;
+  min-height: 58px;
+  padding: 0.4rem 0.8rem 0.4rem 0.6rem;
+  border-radius: var(--p-canto);
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+  line-height: 1.2;
+}
+.medio i {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--p-canto) - 1px);
+  background: var(--p-panel);
+}
+.medio:is([data-pago="yape"], [data-pago="plin"]) i {
+  background: var(--p-marca);
+  color: #fff;
+}
+.medio b {
+  align-self: end;
+  font-weight: 700;
+}
+.medio small {
+  font-size: 0.93rem;
+  color: var(--p-suave);
+}
+.medio input:checked + span {
+  background: var(--p-fuerte);
+  box-shadow: none;
+  color: #fff;
+}
+.medio input:checked + span small {
+  color: inherit;
+}
+.medio input:checked + span i {
+  background: #fff;
+  color: var(--p-tinta);
+}
+.medio:is([data-pago="yape"], [data-pago="plin"]) input:checked + span i {
+  color: var(--p-marca);
+}
+.medio input:focus-visible + span {
+  outline: 3px solid var(--p-tinta);
+  outline-offset: 2px;
+}
+.medio:has(input:disabled) {
+  cursor: not-allowed;
+}
+.medio input:disabled + span {
+  box-shadow: inset 0 0 0 1.5px var(--linea);
+}
+.medio input:disabled + span b {
+  color: var(--p-suave);
+}
+.medio input:disabled + span i {
+  background: var(--p-panel);
+  color: var(--p-suave);
+}
+@media (hover: hover) {
+  .medio:hover input:not(:checked, :disabled) + span {
+    background: var(--p-panel);
+  }
+  .medio:not([data-pago="yape"], [data-pago="plin"]):hover input:not(:checked, :disabled) + span i {
+    background: #fff;
+  }
+}
+@container (min-width: 470px) {
+  .medios {
+    grid-template-columns: 1fr 1fr;
+  }
+  .medio:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* el momento de pagar */
+.listo > .pagar:first-child {
+  gap: 0.95rem;
+  min-width: 0;
+}
+.pagar > .enlace {
+  margin-bottom: -0.5rem;
+}
+.pagar > .principal {
+  min-width: min(100%, 15.5rem);
+}
+.pagar > .principal[aria-disabled="true"] {
+  cursor: progress;
+}
+.pagar > .menor {
+  margin-top: -0.35rem;
+}
+.pagar-partes {
+  display: grid;
+  gap: 0.35rem;
+  width: min(100%, 25rem);
+  font-weight: 640;
+}
+.pagar-partes span {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+.pagar-partes i {
+  height: 7px;
+  border-radius: 1px;
+  background: var(--linea);
+  transition: background-color 0.3s;
+}
+.pagar-partes [data-va="ahora"] {
+  background: var(--p-acento);
+}
+.pagar-partes [data-va="si"] {
+  background: var(--p-fuerte);
+}
+.pagar-escena {
+  display: grid;
+  gap: 1.1rem 1.6rem;
+  width: 100%;
+  align-items: center;
+}
+.pagar-pasos {
+  display: grid;
+  gap: 0.7rem;
+  counter-reset: paso;
+  line-height: 1.32;
+}
+.pagar-pasos li {
+  display: grid;
+  grid-template-columns: 1.7rem 1fr;
+}
+.pagar-pasos li::before {
+  counter-increment: paso;
+  content: counter(paso);
+  font-weight: 760;
+}
+.pagar-tarjeta {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+@media (min-width: 560px) {
+  .pagar-escena {
+    grid-template-columns: auto 1fr;
+  }
+}
+
+/* el cartelito con el código que hay en cualquier mostrador */
+.cartel-qr {
+  justify-self: center;
+  width: 216px;
+  overflow: hidden;
+  border-radius: calc(var(--p-canto) + 4px);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--linea),
+    0 14px 26px -16px rgb(0 0 0 / 0.5);
+  text-align: center;
+  line-height: 1.2;
+}
+.cartel-marca {
+  padding: 0.5rem;
+  background: var(--p-marca);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 760;
+}
+.cartel-codigo {
+  position: relative;
+  width: 176px;
+  margin: 0.55rem auto 0.35rem;
+}
+.cartel-codigo > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: #101214;
+}
+.cartel-codigo::after {
+  content: "";
+  position: absolute;
+  inset: 5% -4px auto;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--p-marca);
+  box-shadow: 0 0 12px 2px var(--p-marca);
+  opacity: 0;
+}
+.cartel-qr[data-pasa] .cartel-codigo::after {
+  opacity: 1;
+  animation: lee-codigo 0.72s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes lee-codigo {
+  to {
+    transform: translateY(154px);
+  }
+}
+.cartel-visto {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.82);
+}
+.cartel-visto svg {
+  box-sizing: content-box;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--p-marca);
+  color: #fff;
+}
+.cartel-visto path {
+  stroke-dasharray: 1;
+  animation: traza-visto 0.36s 0.08s ease-out backwards;
+}
+@keyframes traza-visto {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.cartel-monto {
+  padding: 0.1rem 0 0.75rem;
+  font-size: 1.4rem;
+  font-weight: 780;
+  font-variant-numeric: tabular-nums;
+}
+
+/* el aparato de las tarjetas */
+.pos {
+  position: relative;
+  justify-self: center;
+  width: 232px;
+  height: 236px;
+}
+.pos-cuerpo {
+  position: absolute;
+  left: 18px;
+  top: 0;
+  width: 148px;
+  height: 100%;
+  padding: 11px;
+  border-radius: 16px 16px 22px 22px;
+  background: linear-gradient(100deg, #3a3e44, #25282c 55%, #1b1d20);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 16px 26px -14px rgb(0 0 0 / 0.65);
+}
+.pos-pantalla {
+  height: 78px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #e8f1ec;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 0 3px 8px rgb(0 0 0 / 0.16);
+  color: #14231c;
+  font-size: 0.82rem;
+  line-height: 1.15;
+}
+.pos-pantalla b {
+  font-size: 1.12rem;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.pos[data-hecho] .pos-pantalla {
+  background: #bfe6c4;
+}
+.pos-teclas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px 8px;
+  margin-top: 13px;
+}
+.pos-teclas i {
+  height: 24px;
+  border-radius: 6px;
+  background: #d5d9dd;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.22);
+}
+.pos-teclas i:nth-child(10) {
+  background: #d8483c;
+}
+.pos-teclas i:nth-child(11) {
+  background: #eab93a;
+}
+.pos-teclas i:nth-child(12) {
+  background: #3f9a57;
+}
+.pos-tarjeta {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  width: 128px;
+  height: 81px;
+  border-radius: 8px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in oklab, var(--p-acento), #fff 18%),
+    var(--p-acento) 60%,
+    color-mix(in oklab, var(--p-acento), #000 14%)
+  );
+  box-shadow:
+    0 12px 20px -10px rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  transform: rotate(-9deg);
+  transition: transform 0.55s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.pos-tarjeta i {
+  position: absolute;
+  left: 13px;
+  top: 27px;
+  width: 23px;
+  height: 17px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, #0000 32%, rgb(0 0 0 / 0.35) 32% 36%, #0000 36% 64%, rgb(0 0 0 / 0.35) 64% 68%, #0000 68%),
+    #e9dcae;
+}
+.pos[data-pasa] .pos-tarjeta {
+  transform: translate(-62px, -118px) rotate(-3deg);
+}
+.cuenta-banco {
+  width: 100%;
+  border-top: 1px solid var(--linea);
+  line-height: 1.3;
+}
+.cuenta-banco > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--linea);
+}
+.cuenta-banco dt {
+  color: var(--p-suave);
+}
+.cuenta-banco dd {
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+.cuenta-banco .hueco {
+  padding: 0 0.5rem;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, var(--p-panel) 0 6px, #0000 6px 11px);
+  color: var(--p-suave);
+  font-weight: 500;
+}
+:where([data-quieto="true"]) :is(.pos-tarjeta, .pagar-partes i) {
+  transition: none;
+}
+:where([data-quieto="true"]) :is(.cartel-codigo::after, .cartel-visto path) {
+  animation: none !important;
+}

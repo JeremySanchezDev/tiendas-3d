@@ -1,0 +1,50 @@
+{
+  "name": "tiendas-3d",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Dos tiendas en 3D que se recorren y funcionan: Retoño (vivero) y Zócalo (computadoras por piezas).",
+  "scripts": {
+    "vivero": "vite --config vivero/vite.config.ts",
+    "zocalo": "vite --config zocalo/vite.config.ts",
+    "construir": "vite build --config vivero/vite.config.ts && vite build --config zocalo/vite.config.ts",
+    "ver:vivero": "vite preview --config vivero/vite.config.ts",
+    "ver:zocalo": "vite preview --config zocalo/vite.config.ts",
+    "celular:vivero": "vite preview --config vivero/vite.config.ts --host",
+    "celular:zocalo": "vite preview --config zocalo/vite.config.ts --host",
+    "pruebas": "vitest run",
+    "tipos": "tsc -p .",
+    "formato": "prettier --write ."
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource/alegreya-sans": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "uqr": "^0.1.3",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsqr": "^1.4.0",
+    "ktx2-encoder": "^0.6.0",
+    "meshoptimizer": "^1.3.0",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

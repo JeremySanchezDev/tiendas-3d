@@ -1,0 +1,426 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { soles, total, unidades } from "@motor/dinero";
+import type { Palanca } from "@motor/entrada";
+import { huecoDe } from "@motor/recuadro";
+import { Corte, insistir, reabrir, sinRed } from "@motor/red";
+import { desliza } from "@motor/ui/desliza";
+import { ensayarVentanas } from "@motor/ui/Dialogo";
+import { Fallo } from "@motor/ui/Fallo";
+import { cuidarFoco, useVuelta } from "@motor/ui/foco";
+import { Fotogramas } from "@motor/ui/Fotogramas";
+import { Mientras } from "@motor/ui/Mientras";
+import { Muestras } from "@motor/ui/Muestras";
+import { costo } from "../datos/compat";
+import { piezasDe } from "../datos/equipos";
+import { NOTAS } from "../datos/notas";
+import { PERSONAS } from "../datos/personas";
+import { producto } from "../datos/productos";
+import { empezada } from "../mesa/clase";
+import {
+  abrirAsesoria,
+  abrirPanel,
+  avisosDelMundo,
+  callar,
+  cerrarNota,
+  conectar,
+  deshacer,
+  elMundo,
+  equipoDe,
+  esEquipo,
+  esPersona,
+  hablar,
+  irACaja,
+  irAClase,
+  irAMesa,
+  irANota,
+  tapada,
+  useTienda,
+} from "../tienda";
+import { Barra, Marca, PanelAjustes, Pines } from "./Barra";
+import { PanelCaja } from "./Caja";
+import { PanelCarrito } from "./Carrito";
+import { Catalogo, PanelCatalogo } from "./Catalogo";
+import { Charla, Globo } from "./Charla";
+import { Clase, PanelClase } from "./Clase";
+import { Ficha, FichaEquipo, FichaPlana } from "./Ficha";
+import { PanelGuia } from "./Guia";
+import { Armar, Cerrar } from "./iconos";
+import { Mesa } from "./Mesa";
+import { CORTO } from "./piezas";
+
+/** Mientras abre la tienda se van llenando los contactos de un zócalo. */
+function Carga() {
+  const fase = useTienda((s) => s.fase),
+    motivo = useTienda((s) => s.motivo),
+    cortada = useSyncExternalStore(sinRed.oir, sinRed.hay),
+    p = useTienda((s) => s.avance),
+    n = Math.round(p * 100);
+  useEffect(() => (fase === "carga" ? ensayarVentanas() : undefined), [fase]);
+  if (fase === "fallo")
+    return (
+      <Fallo marca={<Marca />} que="La tienda" motivo={motivo} alSeguir={() => useTienda.setState({ fase: "plana" })} />
+    );
+  return (
+    <section
+      className="carga"
+      data-lista={fase === "lista"}
+      aria-hidden={fase === "lista"}
+      aria-label="Abriendo la tienda"
+    >
+      <Pines n={11} llenos={Math.round(p * 72)} />
+      <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo la tienda"}</p>
+      <progress className="oculto" max={100} value={n} aria-label="Abriendo la tienda">
+        {n}%
+      </progress>
+      <Mientras key={fase} avance={p} alVer={() => abrirPanel("catalogo")} />
+    </section>
+  );
+}
+
+function Aviso() {
+  const a = useTienda((s) => s.aviso),
+    [encima, setEncima] = useState(false);
+  useEffect(() => {
+    if (!a || encima) return;
+    const id = setTimeout(() => callar(a.n), a.accion ? 6500 : 4500);
+    return () => clearTimeout(id);
+  }, [a, encima]);
+  return (
+    <div className="aviso" role="status" onPointerEnter={() => setEncima(true)} onPointerLeave={() => setEncima(false)}>
+      {a && (
+        <div key={a.n} className="aviso-caja">
+          <p>
+            <b>{a.texto}</b>
+            {a.detalle && <span>{a.detalle}</span>}
+          </p>
+          {a.accion && (
+            <button
+              type="button"
+              className="enlace"
+              onClick={() =>
+                a.accion === "carrito" ? abrirPanel("carrito") : a.accion === "mesa" ? irAMesa() : deshacer()
+              }
+            >
+              {{ carrito: "Ver carrito", mesa: "Armarla", deshacer: "Deshacer" }[a.accion]}
+            </button>
+          )}
+          <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
+            <Cerrar />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lo que toca hacer ahora, abajo al centro: una sola cosa a la vez. */
+function Pie() {
+  const {
+      fase,
+      ficha,
+      nota,
+      charla,
+      equipo,
+      mesa,
+      pista,
+      enCaja,
+      yendoACaja,
+      carro,
+      cercaMesa,
+      cerca,
+      junto,
+      clase,
+      enClase,
+    } = useTienda(),
+    n = unidades(carro);
+  if (fase !== "lista" || ficha || nota || charla || equipo || mesa) return null;
+  if (yendoACaja)
+    return (
+      <div className="pie">
+        <p>Yendo a la caja</p>
+        <button type="button" className="enlace" onClick={() => abrirPanel("caja")}>
+          Abrirla ya
+        </button>
+      </div>
+    );
+  if (enCaja)
+    return n ? (
+      <div className="pie accion">
+        <button type="button" className="principal" onClick={irACaja}>
+          Pasar por caja<span className="importe">{soles(total(carro, (id) => producto(id).precio))}</span>
+        </button>
+      </div>
+    ) : (
+      <div className="pie solo">
+        <p>Aquí se paga. Tu carrito está vacío.</p>
+      </div>
+    );
+  if (cercaMesa && !enClase) {
+    const aprender = empezada(clase) ? "Seguir con la clase" : "Aprender a armar";
+    return (
+      <div className="pie accion">
+        {n > 0 && (
+          <button type="button" className="principal" onClick={irAMesa}>
+            <Armar />
+            Armar aquí
+          </button>
+        )}
+        <button type="button" className={n ? "secundario" : "principal"} onClick={() => irAClase()}>
+          {n ? null : <Armar />}
+          {aprender}
+        </button>
+      </div>
+    );
+  }
+  if (junto)
+    return (
+      <div className="pie suelto">
+        <button type="button" className="enlace" onClick={() => hablar(junto)}>
+          Hablar con {PERSONAS[junto].nombre}
+        </button>
+      </div>
+    );
+  if (cerca)
+    return (
+      <div className="pie suelto">
+        <button type="button" className="enlace" onClick={() => irANota(cerca)}>
+          {cerca === "guia" ? "Qué tiene que coincidir" : "Qué cuenta este mural"}
+        </button>
+      </div>
+    );
+  if (pista)
+    return (
+      <div className="pie">
+        <p>
+          <span className="con-raton">Haz clic en el piso para caminar y en una pieza para verla de cerca.</span>
+          <span className="con-dedo">
+            Toca el piso para caminar y una pieza para verla de cerca. Arrastra para mirar.
+          </span>
+        </p>
+        <button
+          type="button"
+          className="redondo"
+          onClick={() => useTienda.setState({ pista: false })}
+          aria-label="Ocultar ayuda"
+        >
+          <Cerrar />
+        </button>
+      </div>
+    );
+  return null;
+}
+/** Lo que cuenta una pared. No la tapa: se lee mirándola. */
+function Nota() {
+  const id = useTienda((s) => s.nota),
+    ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const e = ref.current;
+    if (!id || !e) return;
+    elMundo()?.leer({ nota: id, hueco: () => huecoDe(e) });
+    return () => elMundo()?.leer(null);
+  }, [id]);
+  useVuelta(!!id);
+  if (!id) return null;
+  const n = NOTAS[id];
+  return (
+    <section ref={ref} className="nota" data-teclado="camina" role="status" aria-labelledby="nota-titulo">
+      <div ref={desliza} className="nota-texto desliza vertical">
+        <h2 id="nota-titulo">{n.titulo}</h2>
+        {n.parrafos.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="enlace"
+        onClick={() => (n.accion === "armar" ? irAMesa() : abrirAsesoria("nueva"))}
+      >
+        {n.accion === "armar" ? "Ir a la mesa de armado" : "Ayúdame a elegir"}
+      </button>
+      <button type="button" className="redondo" onClick={cerrarNota} aria-label="Cerrar">
+        <Cerrar />
+      </button>
+    </section>
+  );
+}
+function Senalada() {
+  const id = useTienda((s) => (s.ficha ? null : s.senalada)),
+    enClase = useTienda((s) => s.enClase && s.mesa !== null),
+    [visto, setVisto] = useState(id);
+  if (id && id !== visto) setVisto(id);
+  const e = visto ? esEquipo(visto) : null,
+    q = visto ? esPersona(visto) : null,
+    nombre = q ? PERSONAS[q].nombre : e ? equipoDe(e).nombre : visto ? producto(visto).nombre : "",
+    precio = q || !visto ? null : e ? costo(piezasDe(e)) : producto(visto).precio;
+  if (enClase && visto && !e && !q)
+    return (
+      <span className="senalada" data-abierta={!!id}>
+        <b>{CORTO[producto(visto).categoria]}</b>
+        <span>{nombre}</span>
+      </span>
+    ); // en la clase importa qué es, no cuánto cuesta
+  return (
+    <span className="senalada" data-abierta={!!id}>
+      {visto && (
+        <>
+          <span>{nombre}</span>
+          <b>{q ? PERSONAS[q].cargo : soles(precio!)}</b>
+        </>
+      )}
+    </span>
+  );
+}
+
+function Taller() {
+  const caja = useRef<HTMLDivElement>(null),
+    etiqueta = useRef<HTMLDivElement>(null),
+    globo = useRef<HTMLDivElement>(null),
+    aro = useRef<HTMLDivElement>(null),
+    panel = useTienda((s) => s.panel),
+    fps = useTienda((s) => s.ajustes.fps),
+    fase = useTienda((s) => s.fase),
+    enClase = useTienda((s) => s.enClase && s.mesa !== null);
+  useEffect(() => {
+    let vivo = true,
+      quita = (): void => undefined;
+    const lienzo = document.createElement("canvas");
+    caja.current!.append(lienzo);
+    /** La palanca sigue al dedo en cada movimiento: se mueve directo, sin pasar por React. */
+    const palanca = (p: Palanca | null): void => {
+      const e = aro.current;
+      if (!e) return;
+      e.dataset.abierta = String(!!p);
+      if (!p) return;
+      const x = p.x - p.x0,
+        y = p.y - p.y0,
+        r = Math.max(1, Math.hypot(x, y) / 44);
+      e.style.transform = `translate(${p.x0}px, ${p.y0}px)`;
+      (e.firstElementChild as HTMLElement).style.transform = `translate(${x / r}px, ${y / r}px)`;
+    };
+    (async () => {
+      const { Mundo } = await insistir(() => import("../escena/mundo"), [600]);
+      if (!vivo) return;
+      const s = useTienda.getState(),
+        m = new Mundo(
+          lienzo,
+          {
+            nivel: s.ajustes.calidad,
+            quieto: s.ajustes.quieto,
+            sonido: s.ajustes.sonido,
+            lejos: s.ajustes.lejos,
+            recursos: "./recursos/",
+            carro: s.carro,
+          },
+          { ...avisosDelMundo, palanca },
+        );
+      quita = () => m.destruir();
+      m.etiqueta = etiqueta.current;
+      m.globo = globo.current;
+      await m.cargar();
+      if (!vivo) return;
+      conectar(m, s.carro);
+      m.empezar();
+      if (useTienda.getState().panel) m.pausar(true);
+    })().catch((e: unknown) => {
+      if (!vivo) return;
+      console.error(e);
+      const corte = e instanceof Corte;
+      if (!corte || !reabrir()) useTienda.setState({ fase: "fallo", motivo: corte ? "red" : "equipo" });
+    });
+    return () => {
+      vivo = false;
+      conectar(null);
+      quita();
+      lienzo.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (fase === "lista") elMundo()?.pausar(!!panel);
+  }, [panel, fase]);
+  return (
+    <>
+      <div
+        ref={caja}
+        className="lienzo"
+        tabIndex={-1}
+        role="application"
+        aria-label="Tienda de computadoras en 3D. Con las flechas o W A S D se camina. En el catálogo están las mismas piezas."
+      />
+      <div ref={etiqueta} className="sigue" aria-hidden="true">
+        <Senalada />
+      </div>
+      <Globo caja={globo} />
+      <div ref={aro} className="palanca" data-abierta="false" aria-hidden="true">
+        <i />
+      </div>
+      <Ficha />
+      <FichaEquipo />
+      {enClase ? <Clase /> : <Mesa />}
+      <Nota />
+      <Charla />
+      <Pie />
+      {fps && fase === "lista" && <Fotogramas lee={() => elMundo()?.estadisticas() ?? null} />}
+    </>
+  );
+}
+
+export function Tienda() {
+  const plana = useTienda((s) => s.fase === "plana"),
+    sin3D = useTienda((s) => s.motivo === "navegador"),
+    cargando = useTienda((s) => s.fase === "carga"),
+    atras = useTienda(tapada);
+  useEffect(cuidarFoco, []);
+  return (
+    <>
+      {!plana && (
+        <button type="button" className="saltar" onClick={() => abrirPanel("catalogo")}>
+          Ir al catálogo
+        </button>
+      )}
+      <Barra />
+      {plana ? (
+        <main className="plana">
+          <h1 className="oculto" tabIndex={-1}>
+            Zócalo, tienda de computadoras
+          </h1>
+          <p className="plana-nota">
+            {sin3D && "Este navegador no muestra la tienda en 3D. "}
+            Aquí tienes el catálogo completo{sin3D ? "" : ", sin 3D"}: se compra igual.{" "}
+            <button type="button" className="enlace" onClick={() => abrirAsesoria()}>
+              Pedir asesoría
+            </button>{" "}
+            <button type="button" className="enlace" onClick={() => abrirPanel("clase")}>
+              Aprender a armar una PC
+            </button>
+            {!sin3D && (
+              <button type="button" className="enlace" onClick={() => location.reload()}>
+                Abrir en 3D
+              </button>
+            )}
+          </p>
+          <Catalogo />
+        </main>
+      ) : (
+        <main inert={atras}>
+          <h1 className="oculto">Zócalo, tienda de computadoras en 3D</h1>
+          <Taller />
+        </main>
+      )}
+      <Aviso />
+      {plana ? (
+        <FichaPlana />
+      ) : (
+        <>
+          <PanelCatalogo />
+          <PanelAjustes />
+          {cargando && <Muestras />}
+          <Carga />
+        </>
+      )}
+      <PanelGuia />
+      <PanelClase />
+      <PanelCarrito />
+      <PanelCaja />
+    </>
+  );
+}

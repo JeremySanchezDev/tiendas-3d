@@ -1,0 +1,29 @@
+{
+  "nota": "Metros. x: entrada (-) a mesa de armado (+). z: norte (-) a sur (+). Lo usan arte/zocalo y la web: si algo se mueve aquí, se mueve en los dos lados.",
+  "sala": { "x0": -7, "x1": 7, "z0": -4.2, "z1": 4.2, "alto": 3.5 },
+  "inicio": { "x": -5.0, "z": 0, "giro": -1.5707963 },
+  "sol": [0.42, -0.80, 0.30],
+  "modulo": { "ancho": 2.4, "fondo": 0.52, "alto": 2.3 },
+  "modulos": [
+    { "id": "cpu", "x": -3.45, "lado": "n" },
+    { "id": "placa", "x": -0.95, "lado": "n" },
+    { "id": "ram", "x": 1.55, "lado": "n" },
+    { "id": "frio", "x": 4.05, "lado": "n" },
+    { "id": "gpu", "x": 4.05, "lado": "s" },
+    { "id": "disco", "x": 1.55, "lado": "s" },
+    { "id": "fuente", "x": -0.95, "lado": "s" },
+    { "id": "gabinete", "x": -3.45, "lado": "s" }
+  ],
+  "mesa": { "x": 5.72, "z": 0, "ancho": 2.1, "fondo": 0.92, "alto": 0.92 },
+  "isla": { "x": -1.75, "z": 0, "ancho": 2.3, "fondo": 0.72, "alto": 0.66 },
+  "caja": { "x": -5.7, "z": 3.12, "ancho": 1.9, "fondo": 0.64, "alto": 1.05 },
+  "tarima": { "x": 1.75, "z": 0, "lado": 1.0, "alto": 0.13 },
+  "tragaluces": [{ "z": -1.95, "ancho": 1.1, "x0": -6, "x1": 6 }, { "z": 1.95, "ancho": 1.1, "x0": -6, "x1": 6 }],
+  "vigas": [-6, -4, -2, 0, 2, 4, 6],
+  "guia": { "x": -5.83, "y": 1.62, "ancho": 1.96, "alto": 0.5775 },
+  "equipos": [
+    { "id": "estudio", "nombre": "Para estudiar", "dz": 0.76, "piezas": ["kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-m"] },
+    { "id": "juego", "nombre": "Para jugar", "dz": 0, "piezas": ["kuntur-9", "pacha-x67", "yachay-d5-32", "wayra-agua", "inti-90", "yachay-m2-2", "qori-850", "rumi-xl"] },
+    { "id": "viaje", "nombre": "Para llevar", "dz": -0.76, "piezas": ["puma-3", "pacha-b76i", "yachay-d5-32", "wayra-baja", "inti-50", "yachay-m2-1", "qori-600s", "rumi-mini"] }
+  ]
+}

@@ -1,0 +1,68 @@
+/* La primera vez que el navegador pinta un degradado, un recorte o un desvanecido prepara la gráfica para él y se detiene hasta medio segundo.
+   Todo eso se ensaya debajo de la portada, donde el parón no se nota: las ventanas enteras (ensayarVentanas) y, de lo demás, una muestra diminuta. */
+.carga[data-lista="false"] {
+  opacity: 0.996; /* si fuera opaca, el navegador se saltaría lo que tapa */
+  transition: none; /* si vuelve porque se perdió la gráfica, que tape de una vez */
+}
+.carga[data-lista="true"] {
+  pointer-events: none; /* mientras se desvanece ya se puede tocar la tienda */
+}
+.ventana[data-ensayo] {
+  position: fixed;
+  inset-block: 0;
+}
+.ventana[data-ensayo]:not([open]) {
+  transition: none;
+}
+.muestras {
+  position: fixed;
+  z-index: 6;
+  right: 0;
+  bottom: 0;
+  display: flex;
+}
+.muestras > * {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  background-color: #fff;
+}
+.muestras > .desliza {
+  --velo-a: 9px;
+  --velo-b: 9px;
+}
+.muestras > .punteado {
+  border: 1.5px dashed #888;
+  border-radius: 4px;
+}
+.muestras .foto {
+  min-height: 0;
+  height: 100%;
+}
+/* un panel de esquinas redondas que se desliza por dentro */
+.muestras > .zona {
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: 6px;
+}
+/* los aros que laten sobre la escena */
+.muestras > .late {
+  border: 2.5px solid #888;
+  border-radius: 50%;
+  background: none;
+  box-shadow:
+    0 3px 9px rgb(0 0 0 / 0.5),
+    inset 0 0 0 1.5px #888;
+  animation: muestra-late 0.7s linear infinite;
+}
+@keyframes muestra-late {
+  from {
+    transform: scale(0.8);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0.3;
+  }
+}

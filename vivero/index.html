@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Retoño, vivero en 3D</title>
+    <meta
+      name="description"
+      content="Pasea por un vivero en 3D, conoce cada planta por sus partes y aprende a cuidarla. Siembra en el huerto y arma tu pedido."
+    />
+    <meta name="theme-color" content="#cfdfd5" />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <script>
+      // lo más pesado empieza a bajar sin esperar a la aplicación, que lo recoge en red.ts (con «preload», Safari lo bajaba dos veces)
+      window.adelanto = {};
+      for (const n of ["plantas.bin", "entorno.bin"]) adelanto[n] = fetch("./recursos/" + n).catch(() => null);
+      // si la conexión se corta mientras baja la aplicación, la página se abre otra vez en lugar de quedarse en blanco (después de eso, red.ts)
+      addEventListener(
+        "error",
+        ({ target: t }) => {
+          if (t.tagName !== "SCRIPT" && t.rel !== "stylesheet") return;
+          const otra = () => location.reload();
+          let hace = 0;
+          try {
+            hace = Date.now() - (sessionStorage.reabierta || 0);
+            if (navigator.onLine) sessionStorage.reabierta = Date.now();
+          } catch {}
+          addEventListener("online", otra);
+          if (navigator.onLine && hace > 6e4) setTimeout(otra, 1500);
+          else
+            document.body.innerHTML =
+              '<p style="margin: 30vh 1rem; text-align: center; font: 1.1rem system-ui">Se cortó la conexión. <a href="">Volver a intentar</a></p>';
+        },
+        true,
+      );
+    </script>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <noscript>Para pasear por el vivero hace falta activar JavaScript en el navegador.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

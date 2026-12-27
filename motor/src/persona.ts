@@ -1,0 +1,750 @@
+import {
+  Bone,
+  DetachedBindMode,
+  Group,
+  Matrix4,
+  MeshBasicMaterial,
+  type MeshStandardMaterial,
+  Quaternion,
+  Skeleton,
+  SkinnedMesh,
+  type Texture,
+  Vector3,
+  type Vector4,
+} from "three";
+import { materialGente, materialPlanta } from "./materiales";
+import type { Malla } from "./paquete";
+import { giro, hacia, lim, mezcla, muelle, suave } from "./suave";
+
+/** Donde se agarra una mano, en el mundo: centro del puño y hacia dónde apunta la barra (hacia delante). */
+export interface Manija {
+  p: Vector3;
+  d: Vector3;
+}
+/** A dónde va una mano, en el mundo: la muñeca, hacia dónde apuntan los dedos y hacia dónde queda el pulgar. k: cuánto se acerca (0 cuelga, 1 está ahí). */
+export interface Mano {
+  p: Vector3;
+  d: Vector3;
+  u: Vector3;
+  k: number;
+}
+export interface Postura {
+  x: number;
+  z: number;
+  /** rumbo del cuerpo */ giro: number;
+  /** hacia dónde mira y cuánto levanta la vista */ mira: number;
+  cabeceo: number;
+  /** derecha e izquierda */ manijas?: readonly [Manija, Manija];
+  /** true mientras empuja el carro */ empuja?: boolean;
+  /** lo que hace con las manos quien no empuja nada */ manos?: readonly [Mano, Mano];
+  /** lo que mira, en el mundo: lo sigue con el pecho, la cabeza y los ojos */ foco?: Vector3 | null;
+  /** si habla y cuánto sonríe, de 0 a 1 */ habla?: number;
+  sonrie?: number;
+}
+interface Esqueleto {
+  huesos: [string, number, [number, number, number]][];
+  gestos?: string[];
+}
+/** Medidas de la persona: altura de la cadera, del tobillo y del talón a la punta; dónde pone los pies parada y andando. */
+interface Talla {
+  cadera: number;
+  tobillo: number;
+  punta: number;
+  largo: number;
+  talon: number;
+  parada: number;
+  andando: number;
+  atras: number;
+  k: number;
+}
+interface Pie {
+  /** apoyo en el mundo */ x: number;
+  z: number;
+  g: number;
+  /** recorrido por el aire; 1 = pisa */ t: number;
+  dx: number;
+  dz: number;
+  dg: number;
+  /** inclinación de la planta: + punta arriba, - talón arriba */ a: number;
+  a0: number;
+  /** cuánto va levantado */ alto: number;
+}
+
+const V = (x = 0, y = 0, z = 0): Vector3 => new Vector3(x, y, z),
+  EY = V(0, 1, 0),
+  EX = V(1, 0, 0),
+  EZ = V(0, 0, 1);
+/** Largo de cada paso según la rapidez (m/s, m), como al caminar o trotar de verdad. */
+const PASO: readonly (readonly [number, number])[] = [
+  [0, 0.28],
+  [0.5, 0.42],
+  [1.2, 0.62],
+  [2.25, 0.84],
+  [3.7, 1.16],
+  [4.6, 1.36],
+];
+export function largoPaso(v: number): number {
+  for (let i = 1; i < PASO.length; i++) {
+    const [b, y] = PASO[i]!,
+      [a, x] = PASO[i - 1]!;
+    if (v <= b) return mezcla(x, y, (v - a) / (b - a));
+  }
+  return PASO.at(-1)![1];
+}
+/** Lo que un pie recorre bajo el cuerpo mientras pisa. */
+const apoyo = (v: number): number => Math.min(0.8, largoPaso(v) * 1.2);
+
+const _d = V(),
+  _e = V(),
+  _n = V(),
+  _m = new Matrix4(),
+  _q = new Quaternion(),
+  _a = V(),
+  _b = V(),
+  _c = V(),
+  _z = V();
+/** Articulación de en medio de dos huesos que van de a hasta b. `polo` es hacia donde dobla. Si no llega, se estira lo justo. */
+export function doblar(a: Vector3, b: Vector3, l1: number, l2: number, polo: Vector3, sal: Vector3): number {
+  _d.subVectors(b, a);
+  const d = Math.max(_d.length(), 1e-5),
+    m = l1 + l2;
+  _d.divideScalar(d);
+  if (d >= m) {
+    sal.copy(a).addScaledVector(_d, (d * l1) / m);
+    return d - m;
+  }
+  const x = (d * d + l1 * l1 - l2 * l2) / (2 * d),
+    h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  _e.copy(polo).addScaledVector(_d, -polo.dot(_d)).normalize();
+  sal.copy(a).addScaledVector(_d, x).addScaledVector(_e, h);
+  return 0;
+}
+/** Orientación de un hueso a partir de su eje y del plano en que dobla. */
+function marco(eje: Vector3, plano: Vector3, sal: Quaternion): Quaternion {
+  _a.copy(eje).normalize();
+  _b.copy(plano).addScaledVector(_a, -plano.dot(_a)).normalize();
+  _c.crossVectors(_a, _b);
+  return sal.setFromRotationMatrix(_m.makeBasis(_a, _b, _c));
+}
+interface Miembro {
+  a: number;
+  b: number;
+  c: number;
+  l1: number;
+  l2: number;
+  /** orientación en reposo, invertida */ q1: Quaternion;
+  q2: Quaternion;
+  lado: number;
+}
+
+/**
+ * La persona en tercera persona. No lleva animaciones grabadas: los pies se plantan en el suelo y ahí se quedan hasta que les toca dar el paso
+ * (por eso nunca resbalan), las piernas y los brazos se doblan para llegar a su sitio y el tronco compensa.
+ */
+export class Persona {
+  readonly grupo = new Group();
+  readonly malla: SkinnedMesh;
+  /** 0 invisible, 1 entera */ opacidad = 1;
+  /** se movió algo que cambia su sombra */ sucia = true;
+  alPisar: ((fuerza: number) => void) | null = null;
+  private readonly R: Vector3[];
+  private readonly P: Vector3[];
+  private readonly Q: Quaternion[];
+  private readonly n: Record<string, number> = {};
+  private readonly esqueleto: Skeleton;
+  private readonly piernas: Miembro[];
+  private readonly brazos: Miembro[];
+  private readonly manoRep: Quaternion[] = [];
+  private readonly normal: MeshStandardMaterial;
+  private readonly velo: MeshStandardMaterial;
+  private readonly negro: MeshBasicMaterial;
+  private readonly uVelo = { value: 1 };
+  private readonly pies: [Pie, Pie];
+  private x = 0;
+  private z = 0;
+  private g = 0;
+  private vx = 0;
+  private vz = 0;
+  private w = 0;
+  private reloj = 0;
+  private anda = false;
+  private ax = 0;
+  private yCadera = { p: 0.93, v: 0 };
+  private doblez = 0;
+  private agarra = 0;
+  private quieta = 9;
+  private t = 0;
+  private cuello = { p: 0, v: 0 };
+  private mirada = { p: 0, v: 0 };
+  private primera = true;
+
+  readonly talla: Talla;
+  private readonly cara: boolean;
+  private readonly niveles: Malla["niveles"];
+  private readonly peso = { p: 0, v: 0, a: 0, t: 3 };
+  private readonly pecho_ = { p: 0, v: 0 };
+  private readonly ojos = { g: 0, a: 0, sg: 0, sa: 0, t: 1 };
+  private parpadeo = 2;
+  private boca = 0;
+  private risa = 0;
+  private readonly cola = { x: 0, vx: 0, z: 0, vz: 0 };
+
+  constructor(m: Malla, map: Texture, nra: Texture) {
+    const H = (m.extras as Esqueleto).huesos;
+    this.R = H.map(([, , p]) => V(...p));
+    this.P = this.R.map((r) => r.clone());
+    this.Q = H.map(() => new Quaternion());
+    H.forEach(([n], i) => (this.n[n] = i));
+    this.cara = Boolean((m.extras as Esqueleto).gestos?.length);
+    this.niveles = m.niveles;
+    const C = this.de("cadera"),
+      T = this.de("pieD"),
+      U = this.de("puntaD");
+    this.talla = {
+      cadera: C.y,
+      tobillo: T.y,
+      punta: U.y,
+      largo: T.z - U.z,
+      talon: this.cara ? 0.055 : 0.045,
+      parada: T.x * 0.98,
+      andando: T.x * 0.78,
+      atras: T.z - 0.008,
+      k: C.y / 0.93,
+    };
+    this.yCadera.p = C.y;
+    this.normal = this.cara ? materialGente({ map, nra, velo: this.uVelo }) : materialPlanta({ map, nra, opaco: true });
+    this.velo = this.cara ? this.normal : materialPlanta({ map, nra, opaco: true, velo: this.uVelo });
+    this.negro = new MeshBasicMaterial({ colorWrite: false });
+    this.negro.allowOverride = false;
+    const huesos = H.map(() => new Bone());
+    this.esqueleto = new Skeleton(
+      huesos,
+      this.R.map((r) => new Matrix4().makeTranslation(-r.x, -r.y, -r.z)),
+    );
+    this.malla = new SkinnedMesh(m.geo, this.normal);
+    this.malla.bindMode = DetachedBindMode;
+    this.malla.bind(this.esqueleto, new Matrix4());
+    this.malla.frustumCulled = false;
+    this.malla.receiveShadow = true;
+    this.malla.name = "persona";
+    this.grupo.add(this.malla);
+    const miembro = (a: string, b: string, c: string, lado: number): Miembro => {
+      const A = this.R[this.n[a]!]!,
+        B = this.R[this.n[b]!]!,
+        C = this.R[this.n[c]!]!,
+        eje = C.clone().sub(A).normalize(),
+        dobla = B.clone().sub(A),
+        n = V().crossVectors(eje, dobla.addScaledVector(eje, -dobla.dot(eje)).normalize());
+      return {
+        a: this.n[a]!,
+        b: this.n[b]!,
+        c: this.n[c]!,
+        l1: A.distanceTo(B),
+        l2: B.distanceTo(C),
+        q1: marco(B.clone().sub(A), n, new Quaternion()).invert(),
+        q2: marco(C.clone().sub(B), n, new Quaternion()).invert(),
+        lado,
+      };
+    };
+    this.piernas = [miembro("musloD", "piernaD", "pieD", 1), miembro("musloI", "piernaI", "pieI", -1)];
+    this.brazos = [miembro("brazoD", "anteD", "manoD", 1), miembro("brazoI", "anteI", "manoI", -1)];
+    for (const b of this.brazos) {
+      const x = this.R[b.c]!.clone().sub(this.R[b.b]!).normalize(),
+        z = V(this.cara ? -b.lado * 0.35 : 0, 0, -1).normalize();
+      z.addScaledVector(x, -x.dot(z)).normalize();
+      this.manoRep.push(marco(x, z, new Quaternion()).invert());
+    }
+    const pie = (): Pie => ({ x: 0, z: 0, g: 0, t: 1, dx: 0, dz: 0, dg: 0, a: 0, a0: 0, alto: 0 });
+    this.pies = [pie(), pie()];
+  }
+  private de(n: string): Vector3 {
+    return this.R[this.n[n]!]!;
+  }
+  private lugar(i: number, ancho: number): [number, number] {
+    const l = i ? -1 : 1;
+    return [l * ancho, this.talla.atras];
+  }
+  /** Aparece de pie en un sitio, sin haber caminado hasta él. */
+  colocar(x: number, z: number, g: number): void {
+    this.x = x;
+    this.z = z;
+    this.g = g;
+    this.vx = this.vz = this.w = this.ax = 0;
+    this.anda = false;
+    const s = Math.sin(g),
+      c = Math.cos(g);
+    this.pies.forEach((p, i) => {
+      const [a, b] = this.lugar(i, this.talla.parada);
+      p.x = x + a * c + b * s;
+      p.z = z - a * s + b * c;
+      p.g = g;
+      p.t = 1;
+      p.a = p.alto = 0;
+    });
+    this.primera = false;
+    this.sucia = true;
+  }
+  private despegar(p: Pie): void {
+    if (p.t < 1) return;
+    p.t = 0;
+    p.dx = p.x;
+    p.dz = p.z;
+    p.dg = p.g;
+    p.a0 = p.a;
+  }
+
+  /** Decide cuándo y dónde pisa cada pie. */
+  private caminar(dt: number, rap: number): void {
+    const v = rap,
+      s = Math.sin(this.g),
+      c = Math.cos(this.g),
+      anda = v > (this.anda ? 0.12 : 0.2),
+      ux = v > 0.01 ? this.vx / v : 0,
+      uz = v > 0.01 ? this.vz / v : 0,
+      cruza = Math.abs(ux * c - uz * s),
+      corto = 1 - 0.42 * cruza,
+      paso = largoPaso(v) * corto,
+      ap = apoyo(v) * corto,
+      ciclo = paso * 2,
+      aire = 1 - ap / ciclo,
+      f = v / ciclo,
+      [A, B] = this.pies; // de lado, pasos más cortos
+    if (anda) {
+      if (!this.anda) {
+        const atras = (p: Pie): number => (p.x - this.x) * ux + (p.z - this.z) * uz;
+        this.reloj = atras(A) <= atras(B) ? -1e-6 : 0.5 - 1e-6;
+      } // sale primero el pie que quedó atrás
+      const r = this.reloj;
+      this.reloj += Math.max(f * dt, 1e-5);
+      if (Math.floor(this.reloj) !== Math.floor(r)) this.despegar(A);
+      if (Math.floor(this.reloj + 0.5) !== Math.floor(r + 0.5)) this.despegar(B);
+    }
+    this.anda = anda;
+    const delante = anda ? ap * 0.44 : 0,
+      ritmo = Math.max(anda ? f / aire : 0, 1 / 0.38),
+      corre = suave(2.4, 4.4, v);
+    const lejos: number[] = [];
+    this.pies.forEach((p, i) => {
+      const [a, b] = this.lugar(i, anda ? this.talla.andando : this.talla.parada);
+      if (p.t < 1) p.t = Math.min(1, p.t + dt * ritmo);
+      const falta = p.t < 1 ? (1 - p.t) / ritmo : 0,
+        g = this.g + lim(this.w * falta, -0.6, 0.6),
+        S = Math.sin(g),
+        C = Math.cos(g),
+        mx = this.x + this.vx * falta + a * C + b * S + ux * delante,
+        mz = this.z + this.vz * falta - a * S + b * C + uz * delante,
+        mg = g + (i ? 0.07 : -0.07);
+      if (p.t < 1) {
+        const e = p.t * p.t * (3 - 2 * p.t);
+        p.x = mezcla(p.dx, mx, e);
+        p.z = mezcla(p.dz, mz, e);
+        p.g = p.dg + giro(p.dg, mg) * e;
+        p.alto = (0.03 + 0.05 * suave(0.4, 2.2, v) + 0.11 * corre) * Math.sin(Math.PI * p.t ** 0.8);
+        const llega = 0.3 * suave(0.14, 0.36, delante);
+        p.a = mezcla(p.a0, llega, suave(0.2, 0.92, p.t)) - corre * 0.5 * Math.sin(Math.PI * Math.min(1, p.t * 1.5));
+        lejos[i] = 0;
+        return;
+      }
+      if (p.alto > 0) {
+        p.x = mx;
+        p.z = mz;
+        p.g = mg;
+        p.alto = 0;
+        this.alPisar?.(lim(0.3 + v / 5, 0.3, 1));
+      }
+      const dx = p.x - this.x - (a * c + b * s),
+        dz = p.z - this.z - (-a * s + b * c);
+      lejos[i] = Math.hypot(dx, dz) + Math.abs(giro(p.g, this.g)) * 0.12;
+      const fs = -Math.sin(p.g),
+        fc = -Math.cos(p.g),
+        va = dx * fs + dz * fc;
+      p.a = va > 0 ? 0.3 * suave(0.14, 0.36, va) : -0.8 * suave(0.1, 0.5, -va);
+    });
+    // al arrancar o cambiar de ritmo, el pie que se quedó atrás sale ya, y el reloj se pone en hora con él
+    if (anda)
+      this.pies.forEach((p, i) => {
+        if (p.t < 1 || (p.x - this.x) * ux + (p.z - this.z) * uz > 0 || lejos[i]! < ap * 0.56 + 0.05) return;
+        this.despegar(p);
+        this.reloj = i ? Math.round(this.reloj - 0.5) + 0.5 : Math.round(this.reloj);
+      });
+    // al detenerse, cada pie vuelve a su sitio de uno en uno; y si uno quedó demasiado lejos, da el paso ya
+    const i = lejos[0]! >= lejos[1]! ? 0 : 1,
+      p = this.pies[i]!,
+      otro = this.pies[1 - i]!;
+    if (p.t >= 1 && ((!anda && lejos[i]! > 0.045 && otro.t >= 1) || lejos[i]! > 0.66)) this.despegar(p);
+  }
+
+  paso(dt: number, q: Postura): void {
+    const { talla } = this,
+      empuja = q.empuja ?? false;
+    if (this.primera || Math.hypot(q.x - this.x, q.z - this.z) > 0.7) this.colocar(q.x, q.z, q.giro);
+    if (dt <= 0) dt = 1e-4;
+    this.t += dt;
+    const k = hacia(0.045, dt),
+      v0 = this.vx * -Math.sin(this.g) + this.vz * -Math.cos(this.g);
+    this.vx += ((q.x - this.x) / dt - this.vx) * k;
+    this.vz += ((q.z - this.z) / dt - this.vz) * k;
+    this.w += (giro(this.g, q.giro) / dt - this.w) * k;
+    this.x = q.x;
+    this.z = q.z;
+    this.g = q.giro;
+    const rap = Math.hypot(this.vx, this.vz),
+      s = Math.sin(this.g),
+      c = Math.cos(this.g);
+    this.ax = mezcla(this.ax, (this.vx * -s + this.vz * -c - v0) / dt, hacia(0.12, dt));
+    this.caminar(dt, rap);
+    this.quieta = rap > 0.12 || empuja ? 0 : this.quieta + dt;
+    const antes = this.agarra;
+    this.agarra = mezcla(
+      this.agarra,
+      q.manijas && (empuja || this.quieta < 0.12) ? 1 : 0,
+      hacia(empuja ? 0.06 : 0.16, dt),
+    );
+    if (this.agarra < 0.002) this.agarra = 0;
+    const { R, P, Q, n, pies } = this,
+      [D, I] = pies,
+      corre = suave(2.4, 4.4, rap),
+      aD = D.t < 1 ? Math.sin(Math.PI * D.t) : 0,
+      aI = I.t < 1 ? Math.sin(Math.PI * I.t) : 0;
+    // ── pies en el sistema del cuerpo: el tobillo gira sobre el talón o sobre la punta, según cómo pise
+    const tob: Vector3[] = [_t0, _t1],
+      gp = [0, 0],
+      loc = (x: number, z: number, y: number, sal: Vector3): Vector3 => {
+        const dx = x - this.x,
+          dz = z - this.z;
+        return sal.set(dx * c - dz * s, y, dx * s + dz * c);
+      };
+    pies.forEach((p, i) => {
+      loc(p.x, p.z, 0, tob[i]!);
+      const g = (gp[i] = giro(this.g, p.g)),
+        S = Math.sin(p.a),
+        C = Math.cos(p.a),
+        { tobillo: H, punta: U, largo: l, talon: e } = talla,
+        y = p.a < 0 ? U + (H - U) * C - l * S : H * C + e * S,
+        z = p.a < 0 ? -l + (H - U) * S + l * C : e + H * S - e * C;
+      tob[i]!.x += z * Math.sin(g);
+      tob[i]!.z += z * Math.cos(g);
+      tob[i]!.y = y + p.alto;
+    });
+    // ── tronco: se inclina con la marcha, al acelerar y lo que haga falta para alcanzar las manijas
+    // quien espera de pie descansa en una pierna y al rato en la otra
+    const des = this.peso;
+    if (this.cara) {
+      des.t -= dt;
+      if (rap > 0.1) {
+        des.a = 0;
+        des.t = 1.2;
+      } else if (des.t <= 0) {
+        des.a = (des.a > 0 ? -1 : 1) * (0.55 + Math.random() * 0.45);
+        des.t = 5 + Math.random() * 6;
+      }
+      muelle(des, des.a, 2.6, dt);
+    }
+    const inclina =
+        0.02 * suave(0, 1, rap) +
+        0.055 * this.agarra +
+        0.1 * suave(1.8, 3.6, rap) +
+        lim(this.ax * 0.012, -0.05, 0.07) +
+        Math.sin(this.t * 1.55) * 0.004,
+      do_ = this.doblez,
+      vaiven = lim((tob[1]!.z - tob[0]!.z) * 0.2, -0.15, 0.15),
+      ladeo = (aI - aD) * 0.035 * suave(0.2, 1.2, rap) + des.p * 0.038;
+    const cad = n.cadera!,
+      col = n.columna!,
+      pec = n.pecho!;
+    Q[cad]!.setFromAxisAngle(EY, vaiven)
+      .multiply(_q.setFromAxisAngle(EZ, ladeo))
+      .multiply(_q.setFromAxisAngle(EX, -inclina * 0.35 - do_ * 0.86));
+    P[cad]!.set((aI - aD) * 0.016 * suave(0.2, 1.2, rap) + des.p * 0.026 * talla.k, 0, R[cad]!.z + do_ * 0.05);
+    let y = talla.cadera - 0.01 * suave(0, 0.5, rap) - 0.034 * suave(1, 3.4, rap);
+    if (corre > 0 && this.anda) {
+      const ap = apoyo(rap) / (largoPaso(rap) * 2);
+      y += 0.026 * corre * Math.cos(4 * Math.PI * (this.reloj - (1.5 - ap) / 2));
+    }
+    let techo = 9;
+    this.piernas.forEach((m, i) => {
+      _a.copy(R[m.a]!).sub(R[cad]!).applyQuaternion(Q[cad]!).add(P[cad]!);
+      const p = tob[i]!,
+        h2 = (_a.x - p.x) ** 2 + (_a.z - p.z) ** 2,
+        L = (m.l1 + m.l2) * 0.996;
+      if (pies[i]!.t >= 1) techo = Math.min(techo, p.y + Math.sqrt(Math.max(0.05, L * L - h2)) - _a.y);
+    });
+    muelle(this.yCadera, Math.min(y, techo), 30, dt);
+    P[cad]!.y = Math.min(this.yCadera.p, techo + 0.002);
+    const hijo = (i: number, p: number): void => {
+      P[i]!.copy(R[i]!).sub(R[p]!).applyQuaternion(Q[p]!).add(P[p]!);
+    };
+    hijo(col, cad);
+    Q[col]!.setFromAxisAngle(EY, vaiven * 0.35)
+      .multiply(_q.setFromAxisAngle(EZ, -ladeo * 0.4))
+      .multiply(_q.setFromAxisAngle(EX, -inclina * 0.68 - do_ * 0.95));
+    hijo(pec, col);
+    Q[pec]!.setFromAxisAngle(EY, -vaiven * 0.22 + this.pecho_.p)
+      .multiply(_q.setFromAxisAngle(EZ, -ladeo * 0.5))
+      .multiply(_q.setFromAxisAngle(EX, -inclina - do_ + Math.sin(this.t * 1.55) * 0.006));
+    // ── cabeza: sigue la mirada mientras no quede demasiado de lado
+    const cue = n.cuello!,
+      cab = n.cabeza!;
+    hijo(cue, pec);
+    if (this.cara) this.mirar(dt, q, inclina + do_);
+    else {
+      const dif = giro(this.g, q.mira),
+        sigue = lim(dif, -1, 1) * (1 - suave(1.5, 2.3, Math.abs(dif)));
+      muelle(this.cuello, sigue, 7, dt);
+      muelle(this.mirada, lim(q.cabeceo * 0.55 + 0.02, -0.4, 0.3), 7, dt);
+      Q[cab]!.setFromAxisAngle(EY, this.cuello.p).multiply(
+        _q.setFromAxisAngle(EX, this.mirada.p - (inclina + do_) * 0.15),
+      );
+    }
+    Q[cue]!.copy(Q[pec]!).slerp(Q[cab]!, 0.45);
+    hijo(cab, cue);
+    if (this.cara) this.rostro(dt, q, rap, hijo);
+    // ── piernas
+    this.piernas.forEach((m, i) => {
+      hijo(m.a, cad);
+      const g = gp[i]! * 0.55,
+        A = P[m.a]!,
+        F = P[m.c]!.copy(tob[i]!);
+      _z.set(-Math.sin(g) + m.lado * 0.07, 0, -Math.cos(g));
+      this.extender(m, A, F, _z, true);
+      const p = pies[i]!,
+        dedo = m.c + 1;
+      Q[m.c]!.setFromAxisAngle(EY, gp[i]!).multiply(_q.setFromAxisAngle(EX, p.a));
+      hijo(dedo, m.c);
+      Q[dedo]!.setFromAxisAngle(EY, gp[i]!).multiply(
+        _q.setFromAxisAngle(EX, p.a < 0 ? p.a * (p.t < 1 ? 0.75 * suave(0, 0.35, p.t) : 0) : p.a),
+      );
+    });
+    // ── brazos: entre colgar a los lados y sujetar el carro
+    let falta = -1;
+    const e = this.agarra * this.agarra * (3 - 2 * this.agarra);
+    this.brazos.forEach((m, i) => {
+      hijo(m.a, pec);
+      const A = P[m.a]!,
+        L = m.lado;
+      const va = this.cara ? L * (tob[1]!.z - tob[0]!.z) * suave(0.1, 0.6, rap) : 0;
+      _u.set(L * (this.cara ? 0.215 : 0.16), -0.984, this.cara ? 0.02 + va * 0.46 : 0.055)
+        .applyQuaternion(Q[pec]!)
+        .normalize();
+      _w.set(L * 0.06, -0.955, this.cara ? -0.25 + va * 0.62 - Math.max(0, -va) * 0.25 : -0.29)
+        .applyQuaternion(Q[pec]!)
+        .normalize();
+      const M = _g.copy(A).addScaledVector(_u, m.l1).addScaledVector(_w, m.l2);
+      _z.set(-L * 0.1, -0.3, -1)
+        .addScaledVector(_w, -(_w.x * -L * 0.1 + _w.y * -0.3 - _w.z))
+        .normalize();
+      marco(_w, _z, _qr);
+      _qr.multiply(this.manoRep[i]!);
+      if (e > 0 && q.manijas) {
+        // la muñeca queda a un puño de la barra
+        const h = q.manijas[i]!;
+        loc(h.p.x, h.p.z, h.p.y, _u);
+        _z.set(h.d.x * c - h.d.z * s, h.d.y, h.d.x * s + h.d.z * c).normalize();
+        _w.subVectors(_u, A).normalize();
+        _w.addScaledVector(_z, -_w.dot(_z) * 0.55).normalize();
+        /* la muñeca cede algo: el antebrazo no va a escuadra con la barra */ _u.addScaledVector(_w, -0.083);
+        const largo = (m.l1 + m.l2) * 0.992,
+          d = _u.distanceTo(A),
+          cede = lim(d - largo, 0, 0.038) * e;
+        if (cede) A.addScaledVector(_v.subVectors(_u, A), cede / d);
+        /* el hombro también se estira hacia la barra */ falta = Math.max(falta, d - cede - largo);
+        marco(_w, _z, _qs);
+        _qs.multiply(this.manoRep[i]!);
+        M.lerp(_u, e);
+        _qr.slerp(_qs, e);
+      }
+      const o = q.manos?.[i];
+      if (o && o.k > 0) {
+        // va a su destino en arco, por delante del cuerpo, hasta donde alcanza el brazo
+        const k = o.k * o.k * (3 - 2 * o.k),
+          L_ = (m.l1 + m.l2) * 0.985;
+        loc(o.p.x, o.p.z, o.p.y, _u);
+        _w.subVectors(_u, A);
+        const d = _w.length();
+        if (d > L_) _u.copy(A).addScaledVector(_w, L_ / d);
+        const arco = Math.sin(Math.PI * k);
+        M.lerp(_u, k);
+        M.x += L * 0.05 * arco;
+        M.z -= 0.07 * arco;
+        _w.set(o.d.x * c - o.d.z * s, o.d.y, o.d.x * s + o.d.z * c).normalize();
+        _z.set(o.u.x * c - o.u.z * s, o.u.y, o.u.x * s + o.u.z * c);
+        marco(_w, _z, _qs);
+        _qs.multiply(this.manoRep[i]!);
+        _qr.slerp(_qs, k);
+      }
+      const f = P[m.c]!.copy(M),
+        sube = this.cara ? suave(-0.3, 0.02, f.y - A.y) : 0;
+      _z.set(L * mezcla(0.42, 0.75, sube), mezcla(-0.18, -0.95, sube), mezcla(1, 0.15, sube)).applyQuaternion(Q[pec]!);
+      this.extender(m, A, f, _z, false);
+      Q[m.c]!.copy(_qr); // media vuelta de la mano la da el antebrazo
+      _qs.copy(Q[m.b]!).invert().multiply(_qr);
+      _u.copy(R[m.c]!).sub(R[m.b]!).normalize();
+      const tw = 2 * Math.atan2(_qs.x * _u.x + _qs.y * _u.y + _qs.z * _u.z, _qs.w);
+      Q[m.b]!.multiply(_q.setFromAxisAngle(_u, lim(giro(0, tw), -1.4, 1.4) * 0.5));
+    });
+    this.doblez = lim(this.doblez + lim((falta * 2.4 + (falta < 0 ? -0.02 : 0)) * e, -1.6 * dt, 3.2 * dt), 0, 0.42);
+    if (e < 1) this.doblez *= Math.exp((-dt * (1 - e)) / 0.1);
+    this.P.forEach((p, i) => {
+      this.esqueleto.bones[i]!.matrixWorld.compose(p, Q[i]!, UNO);
+    });
+    this.grupo.position.set(this.x, 0, this.z);
+    this.grupo.rotation.y = this.g;
+    this.sucia =
+      rap > 0.01 ||
+      Math.abs(this.w) > 0.01 ||
+      D.t < 1 ||
+      I.t < 1 ||
+      Math.abs(antes - this.agarra) > 1e-3 ||
+      this.quieta < 0.6;
+    this.malla.visible = this.opacidad > 0.02;
+    this.uVelo.value = this.opacidad;
+    const mat = this.opacidad > 0.995 ? this.normal : this.velo;
+    if (this.malla.material !== mat) this.malla.material = mat;
+  }
+  /** Reparte la mirada: un poco el pecho, sobre todo la cabeza, y lo que falta los ojos, que además saltan de un punto a otro. */
+  private mirar(dt: number, q: Postura, inclina: number): void {
+    const { P, Q, n, ojos, t } = this,
+      cab = n.cabeza!;
+    let g = giro(this.g, q.mira),
+      a = q.cabeceo;
+    if (q.foco) {
+      const s = Math.sin(this.g),
+        c = Math.cos(this.g),
+        h = P[cab]!,
+        dx = q.foco.x - this.x,
+        dz = q.foco.z - this.z,
+        x = dx * c - dz * s - h.x,
+        z = dx * s + dz * c - h.z;
+      g = Math.atan2(-x, -z);
+      a = Math.atan2(q.foco.y - h.y - (this.de("ojoD").y - this.de("cabeza").y), Math.hypot(x, z));
+    }
+    g *= 1 - suave(1.9, 2.6, Math.abs(g));
+    muelle(this.pecho_, lim(g * 0.28, -0.34, 0.34), 3.2, dt);
+    muelle(this.cuello, lim(g * 0.8, -1.22, 1.22), 6.5, dt);
+    muelle(this.mirada, lim(a * 0.72, -0.62, 0.42), 6.5, dt);
+    Q[cab]!.setFromAxisAngle(EY, this.cuello.p)
+      .multiply(_q.setFromAxisAngle(EX, this.mirada.p - inclina * 0.15 + Math.sin(t * 3.4) * 0.035 * this.boca))
+      .multiply(_q.setFromAxisAngle(EZ, Math.sin(t * 0.37) * 0.03 + Math.sin(t * 2.3 + 1) * 0.02 * this.boca));
+    if ((ojos.t -= dt) <= 0) {
+      ojos.sg = (Math.random() - 0.5) * 0.1;
+      ojos.sa = (Math.random() - 0.5) * 0.06;
+      ojos.t = 0.4 + Math.random() * 1.9;
+    }
+    const k = hacia(0.022, dt),
+      antes = ojos.g;
+    ojos.g = mezcla(ojos.g, lim(g - this.cuello.p + ojos.sg, -0.52, 0.52), k);
+    ojos.a = mezcla(ojos.a, lim(a - this.mirada.p + ojos.sa, -0.36, 0.3), k);
+    if (Math.abs(ojos.g - antes) > 0.09 && this.parpadeo > 0.5) this.parpadeo = 0; // un cambio grande de mirada suele venir con un parpadeo
+  }
+  /** Ojos, párpados, boca y el pelo recogido, que se queda atrás y vuelve. */
+  private rostro(dt: number, q: Postura, rap: number, hijo: (i: number, p: number) => void): void {
+    const { Q, n, ojos, cola, t } = this,
+      cab = n.cabeza!,
+      I = this.malla.morphTargetInfluences!;
+    for (const k of [n.ojoD!, n.ojoI!]) {
+      hijo(k, cab);
+      Q[k]!.copy(Q[cab]!).multiply(_q.setFromAxisAngle(EY, ojos.g)).multiply(_q.setFromAxisAngle(EX, ojos.a));
+    }
+    if ((this.parpadeo -= dt) < -0.17) this.parpadeo = Math.random() < 0.12 ? 0.1 : 1.8 + Math.random() * 4.2;
+    this.boca = mezcla(this.boca, q.habla ?? 0, hacia(0.07, dt));
+    this.risa = mezcla(this.risa, q.sonrie ?? 0, hacia(0.22, dt));
+    I[0] = Math.max(
+      this.parpadeo < 0 ? Math.sin((Math.PI * -this.parpadeo) / 0.17) ** 0.6 : 0,
+      lim(-ojos.a - this.mirada.p * 0.25 - 0.06, 0, 0.34),
+    );
+    const voz = this.boca < 0.01 ? 0 : this.boca * suave(-1.05, -0.65, Math.sin(t * 1.7) + 0.6 * Math.sin(t * 3.3 + 1));
+    /* sílabas, con pausas entre frases */ I[1] =
+      voz * lim(0.2 + 0.2 * Math.sin(t * 11.3) + 0.16 * Math.sin(t * 7.1 + 1.3) + 0.1 * Math.sin(t * 17.9), 0, 0.6);
+    I[2] = this.risa < 0.01 && voz < 0.01 ? 0 : lim(this.risa + voz * 0.16 * Math.sin(t * 5.3), 0, 1);
+    const h = Math.min(dt, 0.033),
+      mx = -this.mirada.p * 0.75 + lim(this.ax * 0.03, -0.2, 0.2),
+      mz =
+        lim(-this.cuello.v * 0.1 - this.w * 0.12, -0.5, 0.5) +
+        Math.sin(this.reloj * 2 * Math.PI) * 0.07 * suave(0.3, 1.2, rap);
+    cola.vx += ((mx - cola.x) * 70 - cola.vx * 6) * h;
+    cola.x += cola.vx * h;
+    cola.vz += ((mz - cola.z) * 70 - cola.vz * 6) * h;
+    cola.z += cola.vz * h;
+    const k = n.cola!;
+    hijo(k, cab);
+    Q[k]!.copy(Q[cab]!)
+      .multiply(_q.setFromAxisAngle(EX, lim(cola.x, -0.35, 0.5)))
+      .multiply(_q.setFromAxisAngle(EZ, lim(cola.z, -0.6, 0.6)));
+  }
+  /** Cuánto detalle hace falta: 0 de cerca, 2 de lejos. */
+  nivel(k: number): void {
+    const [a, c] = this.niveles[Math.min(k, this.niveles.length - 1)]!;
+    this.malla.geometry.setDrawRange(a, c);
+  }
+  private readonly dibujada = [V(9), V(9), V(9), V(9), V(9), V(9)];
+  /** Si algo se movió lo bastante desde la última vez que se dibujó su sombra. */
+  cambio(margen = 0.008): boolean {
+    const L = ["cabeza", "manoD", "manoI", "cadera", "pieD", "pieI"];
+    let si = false;
+    L.forEach((n, i) => {
+      if (!si && this.articulacion(n, _v).distanceTo(this.dibujada[i]!) > margen) si = true;
+    });
+    if (si) L.forEach((n, i) => this.articulacion(n, this.dibujada[i]!));
+    return si;
+  }
+  /** Coloca los dos huesos de un brazo o una pierna. En las piernas el pie se queda donde el hueso alcance. */
+  private extender(m: Miembro, a: Vector3, b: Vector3, polo: Vector3, corta: boolean): void {
+    if (corta) {
+      _n.subVectors(b, a);
+      const d = _n.length(),
+        L = (m.l1 + m.l2) * 0.9995;
+      if (d > L) b.copy(a).addScaledVector(_n, L / d);
+    }
+    const M = this.P[m.b]!;
+    doblar(a, b, m.l1, m.l2, polo, M);
+    _d.subVectors(b, a).normalize();
+    _e.copy(polo).addScaledVector(_d, -polo.dot(_d)).normalize();
+    _n.crossVectors(_d, _e);
+    marco(_v.subVectors(M, a), _n, this.Q[m.a]!).multiply(m.q1);
+    marco(_v.subVectors(b, M), _n, this.Q[m.b]!).multiply(m.q2);
+  }
+  /** Mientras se dibuja su sombra usa un material negro propio (deforma su malla). */
+  enSombra(si: boolean): void {
+    this.malla.material = si ? this.negro : this.opacidad > 0.995 ? this.normal : this.velo;
+  }
+  /** Dónde queda una articulación con el cuerpo en reposo, medida desde el suelo. */
+  reposo(nombre: string): Vector3 {
+    return this.de(nombre);
+  }
+  /** Dónde apoya los pies, para oscurecer el suelo debajo. */
+  apoyos(sal: Vector4): void {
+    const [a, b] = this.pies;
+    sal.set(a.x, a.z, b.x, b.z);
+  }
+  /** Dónde están los tobillos en el mundo y si pisan: para comprobar que no resbalan. */
+  huellas(): { x: number; z: number; pisa: boolean }[] {
+    return this.pies.map((p) => ({ x: p.x, z: p.z, pisa: p.t >= 1 }));
+  }
+  /** Posición de una articulación en el mundo. */
+  articulacion(nombre: string, sal: Vector3): Vector3 {
+    sal.copy(this.P[this.n[nombre]!]!).applyAxisAngle(EY, this.g);
+    sal.x += this.x;
+    sal.z += this.z;
+    return sal;
+  }
+  /** Todos los materiales, para compilarlos antes de que haga falta. */
+  get materiales(): MeshStandardMaterial[] {
+    return this.cara ? [this.normal] : [this.normal, this.velo];
+  }
+  destruir(): void {
+    this.normal.dispose();
+    this.velo.dispose();
+    this.negro.dispose();
+    this.esqueleto.dispose();
+    this.malla.geometry.dispose();
+  }
+}
+const UNO = V(1, 1, 1),
+  _t0 = V(),
+  _t1 = V(),
+  _u = V(),
+  _w = V(),
+  _g = V(),
+  _v = V(),
+  _qr = new Quaternion(),
+  _qs = new Quaternion();

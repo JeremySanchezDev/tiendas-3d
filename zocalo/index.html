@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Zócalo, computadoras por piezas en 3D</title>
+    <meta
+      name="description"
+      content="Aprende a armar una computadora paso a paso en una tienda en 3D. Reconoce la tuya, te dice qué mejorar y te avisa si una pieza no encaja."
+    />
+    <meta name="theme-color" content="#dfe1e3" />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <script>
+      // lo más pesado empieza a bajar sin esperar a la aplicación, que lo recoge en red.ts (con «preload», Safari lo bajaba dos veces)
+      window.adelanto = {};
+      for (const n of ["piezas.bin", "entorno.bin"]) adelanto[n] = fetch("./recursos/" + n).catch(() => null);
+      // si la conexión se corta mientras baja la aplicación, la página se abre otra vez en lugar de quedarse en blanco (después de eso, red.ts)
+      addEventListener(
+        "error",
+        ({ target: t }) => {
+          if (t.tagName !== "SCRIPT" && t.rel !== "stylesheet") return;
+          const otra = () => location.reload();
+          let hace = 0;
+          try {
+            hace = Date.now() - (sessionStorage.reabierta || 0);
+            if (navigator.onLine) sessionStorage.reabierta = Date.now();
+          } catch {}
+          addEventListener("online", otra);
+          if (navigator.onLine && hace > 6e4) setTimeout(otra, 1500);
+          else
+            document.body.innerHTML =
+              '<p style="margin: 30vh 1rem; text-align: center; font: 1.1rem system-ui">Se cortó la conexión. <a href="">Volver a intentar</a></p>';
+        },
+        true,
+      );
+    </script>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <noscript>Para recorrer la tienda hace falta activar JavaScript en el navegador.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

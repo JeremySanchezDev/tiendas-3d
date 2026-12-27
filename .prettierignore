@@ -1,0 +1,6 @@
+# lo que se genera o se baja
+salida
+*/public
+package-lock.json
+# datos que escriben las herramientas de arte
+*/src/datos/*.json
