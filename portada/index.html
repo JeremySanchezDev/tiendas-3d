@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Retoño y Zócalo, dos tiendas en 3D</title>
+    <meta
+      name="description"
+      content="Dos tiendas en 3D que se recorren caminando: un vivero para conocer plantas y una tienda para aprender a armar una PC."
+    />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        font:
+          1.0625rem/1.5 system-ui,
+          sans-serif;
+        color: #1d1f23;
+        background: #fff;
+      }
+      header {
+        padding: 1.25rem clamp(1.25rem, 3vw, 2.5rem);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.375rem;
+        line-height: 1.25;
+      }
+      header p {
+        margin: 0.25rem 0 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      a {
+        display: grid;
+        grid-template-rows: minmax(12rem, 1fr) auto;
+        color: inherit;
+        text-decoration: none;
+        overflow: hidden;
+      }
+      .foto {
+        position: relative;
+        overflow: hidden;
+      }
+      img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: scale 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+      }
+      a:is(:hover, :focus-visible) img {
+        scale: 1.04;
+      }
+      .texto {
+        padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) max(1.75rem, env(safe-area-inset-bottom));
+      }
+      .retono {
+        background: #1f5a3a;
+        color: #fff;
+      }
+      .zocalo {
+        background: #ffc531;
+      }
+      h2 {
+        margin: 0;
+        font-size: clamp(2rem, 4.5vw, 3.5rem);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      .texto p {
+        margin: 0.5rem 0 1rem;
+        max-width: 34rem;
+      }
+      .entrar {
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+      a:focus-visible {
+        outline: 4px solid #1d1f23;
+        outline-offset: -8px;
+      }
+      .retono:focus-visible {
+        outline-color: #fff;
+      }
+      @media (max-width: 700px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Dos tiendas en 3D que se recorren caminando</h1>
+      <p>Son de demostración: puedes hacer un pedido completo y nada se cobra.</p>
+    </header>
+    <main>
+      <a class="retono" href="./retono/">
+        <span class="foto"><img src="./retono.webp" alt="" width="1600" height="733" /></span>
+        <div class="texto">
+          <h2>Retoño</h2>
+          <p>Un vivero para conocer plantas de la costa, la sierra y la selva, y sembrar en su huerto.</p>
+          <span class="entrar">Entrar al vivero</span>
+        </div>
+      </a>
+      <a class="zocalo" href="./zocalo/">
+        <span class="foto"><img src="./zocalo.webp" alt="" width="1600" height="733" /></span>
+        <div class="texto">
+          <h2>Zócalo</h2>
+          <p>Una tienda de computadoras donde aprendes a armar una PC y te asesoran sobre la tuya.</p>
+          <span class="entrar">Entrar a la tienda</span>
+        </div>
+      </a>
+    </main>
+  </body>
+</html>

@@ -8,6 +8,8 @@ Dos webs que se recorren caminando y funcionan de principio a fin, en computador
 
 Son tiendas de demostración: marcas, precios y pagos son de práctica, y nada se cobra ni se envía a ningún servidor.
 
+**Pruébalas:** [Retoño](https://jeremysanchezdev.github.io/tiendas-3d/retono/) y [Zócalo](https://jeremysanchezdev.github.io/tiendas-3d/zocalo/). Se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
+
 ## Ponerlas en marcha
 
 Hace falta [Node](https://nodejs.org) 22.12 o más nuevo.
