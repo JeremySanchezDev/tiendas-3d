@@ -69,6 +69,9 @@ node herramientas/retratos.mjs T/retratos_z zocalo/public/retratos 400
 python arte/comun/persona.py tela T/persona camisa      # y pantalon
 python arte/comun/persona.py armar T/persona T/persona T/tex vivero      # y zocalo
 node herramientas/empacar-persona.mjs T && node herramientas/ktx.mjs T/ktx_persona.json
+HUMANOS=humanos/anny/data/mpfb2 python arte/comun/manos.py T/persona T/tex      # las manos con dedos, iguales en las dos tiendas
+node herramientas/empacar-manos.mjs T && node herramientas/ktx.mjs T/ktx_manos.json
+python arte/comun/andar.py      # el ciclo de andar; ver las opciones en el archivo
 ```
 
 **La gente** (`asesora`, `cajero`, `cliente` y `clienta` en la tienda; `viverista`, `cobrador`, `vecino` y `vecina` en el vivero) parte de la malla base de MakeHuman, que viene dentro del paquete `anny`. Quién viste qué está en `VISTE`, dentro de `comun/ropa.py`:
@@ -83,7 +86,9 @@ node herramientas/empacar-gente.mjs T vivero viverista=asesora cobrador=cajero v
 node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 ```
 
-Los rasgos, la edad y la talla de cada quien están en `PERSONAS`, dentro de `comun/gente.py`. Cada mano tiene tres huesos además de la muñeca (nudillos, puntas y pulgar) y cada codo uno que gira a medias, para que la manga no se parta. El andar y los gestos no se guardan: los calcula la web (`motor/src/persona.ts` y `motor/src/gente.ts`), que mide el bulto del tronco con ropa (`contorno.ts`) para que ningún brazo entre en él. Para juzgarlos, `herramientas/banco.ts` saca una tira de cuadros de cualquier persona; `motor/pruebas/andar.test.ts` comprueba que nadie se atraviese.
+Quien visita lleva manos aparte (`comun/manos.py`), con un hueso por falange, porque en primera persona se ven a un palmo: mirando al frente solo se dibujan ellas y al bajar la vista aparece el cuerpo, sin la cabeza (`motor/src/manos.ts` y `Persona.partes`). `motor/pruebas/manos.test.ts` comprueba que queden derechas y dentro de la vista.
+
+Los rasgos, la edad y la talla de cada quien están en `PERSONAS`, dentro de `comun/gente.py`. Cada mano tiene tres huesos además de la muñeca (nudillos, puntas y pulgar) y cada codo uno que gira a medias, para que la manga no se parta. El ciclo de andar se anima en Blender (`comun/andar.py` deja sus curvas en `motor/src/andar.json`); dónde pisa cada pie, los giros y los gestos los calcula la web (`motor/src/persona.ts` y `motor/src/gente.ts`), que mide el bulto del tronco con ropa (`contorno.ts`) para que ningún brazo entre en él. Para juzgarlos, `herramientas/banco.ts` saca una tira de cuadros de cualquier persona; `motor/pruebas/andar.test.ts` comprueba que nadie se atraviese.
 
 ## Para revisar sin abrir la web
 

@@ -1,10 +1,12 @@
 import {
   Bone,
+  type BufferAttribute,
   DetachedBindMode,
   Group,
   Matrix4,
   MeshBasicMaterial,
   type MeshStandardMaterial,
+  type PerspectiveCamera,
   Quaternion,
   Skeleton,
   SkinnedMesh,
@@ -14,6 +16,7 @@ import {
 } from "three";
 import CICLOS from "./andar.json";
 import { Contorno } from "./contorno";
+import { Manos } from "./manos";
 import { materialGente, materialPlanta } from "./materiales";
 import type { Malla } from "./paquete";
 import { giro, hacia, lim, mezcla, muelle, suave } from "./suave";
@@ -32,6 +35,8 @@ export interface Mano {
   /** cuánto se cierran los nudillos, las puntas y el pulgar desde la mano suelta (radianes; negativo, abre) */ c?: Cierre;
 }
 export type Cierre = readonly [number, number, number];
+/** Dónde están los puños en la textura del visitante (la carta «mano» de arte/comun/persona_armar.py): esquinas de u y v. */
+const PUNO = [0.5732, 0.7832, 0.7207, 0.9453] as const;
 /** Alrededor de una barra. */
 const AGARRE: Cierre = [0.75, 0.95, 0.5],
   /** colgando, los dedos se recogen solos */ SUELTA: Cierre = [0.2, 0.34, -0.12];
@@ -47,6 +52,8 @@ export interface Postura {
   /** lo que mira, en el mundo: lo sigue con el pecho, la cabeza y los ojos */ foco?: Vector3 | null;
   /** si habla y cuánto sonríe, de 0 a 1 */ habla?: number;
   sonrie?: number;
+  /** la cámara, si se mira con sus propios ojos: sin cabeza que tape; de frente se ven solo las manos, y al bajar la vista, el cuerpo */ ojos?:
+    PerspectiveCamera | undefined;
 }
 interface Esqueleto {
   huesos: [string, number, [number, number, number]][];
@@ -219,6 +226,9 @@ export class Persona {
   private cuello = { p: 0, v: 0 };
   private mirada = { p: 0, v: 0 };
   private primera = true;
+  private manos: Manos | null = null;
+  private readonly tramos: [number, number, number] | null;
+  /** la cabeza no se dibuja: la cámara está dentro */ private sinCabeza = false;
 
   readonly talla: Talla;
   private readonly cara: boolean;
@@ -245,6 +255,7 @@ export class Persona {
     H.forEach(([n], i) => (this.n[n] = i));
     this.cara = Boolean((m.extras as Esqueleto).gestos?.length);
     this.niveles = m.niveles;
+    this.tramos = this.cara ? null : this.separar(m);
     const C = this.de("cadera"),
       T = this.de("pieD"),
       U = this.de("puntaD");
@@ -453,6 +464,7 @@ export class Persona {
 
   paso(dt: number, q: Postura): void {
     const { talla } = this,
+      propia = q.ojos ? 1 : 0,
       empuja = q.empuja ?? false;
     if (this.primera || Math.hypot(q.x - this.x, q.z - this.z) > 0.7) this.colocar(q.x, q.z, q.giro);
     if (dt <= 0) dt = 1e-4;
@@ -474,7 +486,7 @@ export class Persona {
     const antes = this.agarra;
     this.agarra = mezcla(
       this.agarra,
-      q.manijas && (empuja || this.quieta < 0.12) ? 1 : 0,
+      q.manijas && (empuja || propia || this.quieta < 0.12) ? 1 : 0,
       hacia(empuja ? 0.06 : 0.16, dt),
     );
     if (this.agarra < 0.002) this.agarra = 0;
@@ -594,7 +606,8 @@ export class Persona {
     });
     // ── brazos: entre colgar a los lados y sujetar el carro
     let falta = -1;
-    const e = this.agarra * this.agarra * (3 - 2 * this.agarra);
+    const e = this.agarra * this.agarra * (3 - 2 * this.agarra),
+      frente = q.ojos ? 1 - suave(0.62, 1.08, -q.ojos.rotation.x) : 0;
     this.brazos.forEach((m, i) => {
       hijo(m.a, pec);
       const A = P[m.a]!,
@@ -602,8 +615,9 @@ export class Persona {
       // va en contra de su pierna; el codo se recoge delante y casi se estira detrás, un instante más tarde
       const fb = fase + (i ? 0.5 : 0),
         f_ = curva("brazo", fb, k_) * m_ * ru,
-        vaiv = 0.05 * (1 - m_) - f_ + Math.sin(this.t * 1.55 + i) * 0.006,
-        dobla = mezcla(0.2, curva("codo", fb, k_), Math.min(1, m_)),
+        yo = propia * Math.min(1, m_),
+        vaiv = 0.05 * (1 - m_) - f_ - yo * 0.26 + Math.sin(this.t * 1.55 + i) * 0.006,
+        dobla = mezcla(0.2, curva("codo", fb, k_), Math.min(1, m_)) + yo * 0.95 + propia * 0.5,
         ante = vaiv - dobla,
         abre = this.cara ? 0 : 0.03;
       _u.set(L * (0.13 + abre), -Math.cos(vaiv), Math.sin(vaiv));
@@ -611,11 +625,24 @@ export class Persona {
       _u.applyQuaternion(Q[pec]!).normalize();
       _w.applyQuaternion(Q[pec]!).normalize();
       const M = _g.copy(A).addScaledVector(_u, m.l1).addScaledVector(_w, m.l2);
+      // vista desde arriba, la mano se endereza hacia delante
+      if (propia) _w.add(_v.set(L * 0.2, 0.3, -0.45).applyQuaternion(Q[pec]!)).normalize();
       // la palma mira al muslo y el pulgar, adelante
-      _z.set(L * (this.cara ? 0.22 : -0.1), -0.3, -1);
+      _z.set(L * (this.cara ? 0.22 : -0.1 - 1.9 * propia), -0.3, -1);
       _z.addScaledVector(_w, -_w.dot(_z)).normalize();
       marco(_w, _z, _qr);
       _qr.multiply(this.manoRep[i]!);
+      if (frente > 0) {
+        this.alFrente(q.ojos!, L, i, f_, s, c);
+        M.lerp(_u, frente);
+        _u.subVectors(M, A);
+        // si no llega se estira el hombro, que no se ve
+        const d = _u.length() - (m.l1 + m.l2) * 0.985;
+        if (d > 0) A.addScaledVector(_u.normalize(), d);
+        marco(_w, _z, _qs);
+        _qs.multiply(this.manoRep[i]!);
+        _qr.slerp(_qs, frente);
+      }
       if (e > 0 && q.manijas) {
         // la muñeca queda a un puño de la barra
         const h = q.manijas[i]!;
@@ -626,7 +653,8 @@ export class Persona {
         /* la muñeca cede algo: el antebrazo no va a escuadra con la barra */ _u.addScaledVector(_w, -0.083);
         const largo = (m.l1 + m.l2) * 0.992,
           d = _u.distanceTo(A),
-          cede = lim(d - largo, 0, 0.038) * e;
+          // con los propios ojos el hombro no se ve: que llegue la mano importa más
+          cede = lim(d - largo, 0, propia ? 0.4 : 0.038) * e;
         if (cede) A.addScaledVector(_v.subVectors(_u, A), cede / d);
         /* el hombro también se estira hacia la barra */ falta = Math.max(falta, d - cede - largo);
         marco(_w, _z, _qs);
@@ -656,6 +684,7 @@ export class Persona {
       const f = P[m.c]!.copy(M),
         sube = this.cara ? suave(-0.3, 0.02, f.y - A.y) : 0;
       _z.set(L * mezcla(0.42, 0.75, sube), mezcla(-0.18, -0.95, sube), mezcla(1, 0.15, sube)).applyQuaternion(Q[pec]!);
+      if (frente > 0) _z.lerp(_v.set(L * 0.5, -1, 0.2), frente * (1 - e));
       if (this.contorno && e === 0) this.librar(m, A, f, _z);
       this.extender(m, A, f, _z, false);
       Q[m.c]!.copy(_qr); // media vuelta de la mano la da el antebrazo
@@ -664,6 +693,7 @@ export class Persona {
       const tw = 2 * Math.atan2(_qs.x * _u.x + _qs.y * _u.y + _qs.z * _u.z, _qs.w);
       Q[m.b]!.multiply(_q.setFromAxisAngle(_u, lim(giro(0, tw), -1.4, 1.4) * 0.5));
       if (this.n.dedosD) this.dedos(i, dt, e, o, hijo);
+      this.manos?.poner(i, P[m.b]!, Q[m.b]!, f, Q[m.c]!, e, frente, dt);
       const codo = this.n[i ? "codoI" : "codoD"];
       if (codo) {
         P[codo]!.copy(P[m.b]!);
@@ -671,10 +701,18 @@ export class Persona {
       }
     });
     this.doblez = lim(this.doblez + lim((falta * 2.4 + (falta < 0 ? -0.02 : 0)) * e, -1.6 * dt, 3.2 * dt), 0, 0.42);
-    if (e < 1) this.doblez *= Math.exp((-dt * (1 - e)) / 0.1);
+    // inclinado, el tronco se metería delante de sus propios ojos
+    if (e < 1 || propia) this.doblez *= Math.exp((-dt * (propia ? 3 : 1 - e)) / 0.1);
     this.P.forEach((p, i) => {
       this.esqueleto.bones[i]!.matrixWorld.compose(p, Q[i]!, UNO);
     });
+    this.sinCabeza = propia > 0;
+    if (this.manos) {
+      this.manos.asentar();
+      this.manos.cerca.value = frente * (1 - e);
+      this.manos.malla.visible = this.opacidad > 0.02;
+    }
+    this.partes();
     this.grupo.position.set(this.x, 0, this.z);
     this.grupo.rotation.y = this.g;
     this.sucia =
@@ -843,9 +881,64 @@ export class Persona {
     marco(_v.subVectors(M, a), _n, this.Q[m.a]!).multiply(m.q1);
     marco(_v.subVectors(b, M), _n, this.Q[m.b]!).multiply(m.q2);
   }
+  /** Le pone manos con dedos en lugar de los puños del cuerpo, que se quedan solo para la sombra. */
+  ponerManos(m: Malla, map: Texture, nra: Texture): void {
+    this.manos = new Manos(m, map, nra, this.uVelo);
+    this.grupo.add(this.manos.malla);
+  }
+  /** Ordena los triángulos: primero el cuerpo, luego la cabeza y al final los puños. Así se dibuja solo lo que hace falta. */
+  private separar(m: Malla): [number, number, number] {
+    const { index, attributes: a } = m.geo,
+      I = index!.array,
+      { uv, skinIndex: h, skinWeight: w } = a as Record<string, BufferAttribute>,
+      L: number[][] = [[], [], []],
+      arriba = new Set([this.n.cuello, this.n.cabeza]),
+      dentro = (i: number): boolean => {
+        const u = uv!.getX(i) * m.uv[2] + m.uv[0],
+          v = uv!.getY(i) * m.uv[3] + m.uv[1];
+        return u > PUNO[0] && u < PUNO[2] && v > PUNO[1] && v < PUNO[3];
+      },
+      alta = (i: number): boolean => {
+        let k = 0;
+        for (let j = 0; j < 4; j++) if (arriba.has(h!.getComponent(i, j))) k += w!.getComponent(i, j);
+        return k > 0.5;
+      };
+    for (let t = 0; t < I.length; t += 3) {
+      const T = [I[t]!, I[t + 1]!, I[t + 2]!];
+      L[T.every(dentro) ? 2 : T.some(alta) ? 1 : 0]!.push(...T);
+    }
+    I.set(L.flat());
+    index!.needsUpdate = true;
+    return [L[0]!.length, L[0]!.length + L[1]!.length, I.length];
+  }
+  /** Con los propios ojos no se dibuja la cabeza; con manos de verdad, tampoco los puños. Su sombra los tiene siempre. */
+  private partes(sombra = false): void {
+    if (this.tramos)
+      this.malla.geometry.setDrawRange(0, this.tramos[sombra || !this.manos ? 2 : this.sinCabeza ? 0 : 1]);
+  }
   /** Mientras se dibuja su sombra usa un material negro propio (deforma su malla). */
   enSombra(si: boolean): void {
+    this.partes(si);
+    if (this.manos) this.manos.malla.visible = !si && this.opacidad > 0.02;
     this.malla.material = si ? this.negro : this.opacidad > 0.995 ? this.normal : this.velo;
+  }
+  /** Dónde va una mano por delante de los ojos: en su esquina de abajo de la vista, derecha y con la palma hacia dentro. Deja la muñeca en _u, los dedos en _w y el pulgar en _z. */
+  private alFrente(o: PerspectiveCamera, L: number, i: number, braceo: number, s: number, c: number): void {
+    const T = Math.tan((o.fov * Math.PI) / 360),
+      F = 0.37 + braceo * 0.15,
+      aire = Math.sin(this.t * 1.55 + i * 0.6) * 0.0025;
+    _u.set(
+      L * Math.min(0.205, T * o.aspect * F * 0.74),
+      -T * 0.37 * (o.aspect < 1 ? 0.9 : 1.04) + braceo * 0.06 + aire,
+      -F,
+    );
+    _w.set(L * 0.14, 0.42, -1);
+    _z.set(-L, 0.55, 0);
+    for (const v of [_u, _w, _z]) {
+      v.applyQuaternion(o.quaternion);
+      if (v === _u) v.add(o.position).sub(_v.set(this.x, 0, this.z));
+      v.set(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+    }
   }
   /** Dónde queda una articulación con el cuerpo en reposo, medida desde el suelo. */
   reposo(nombre: string): Vector3 {
@@ -860,6 +953,10 @@ export class Persona {
   huellas(): { x: number; z: number; pisa: boolean }[] {
     return this.pies.map((p) => ({ x: p.x, z: p.z, pisa: p.t >= 1 }));
   }
+  /** En qué punto del ciclo de andar va: la mitad entera es un talón que toca el suelo. */
+  get compas(): number {
+    return this.fase;
+  }
   /** Posición de una articulación en el mundo. */
   articulacion(nombre: string, sal: Vector3): Vector3 {
     sal.copy(this.P[this.n[nombre]!]!).applyAxisAngle(EY, this.g);
@@ -872,6 +969,7 @@ export class Persona {
     return this.cara ? [this.normal] : [this.normal, this.velo];
   }
   destruir(): void {
+    this.manos?.destruir();
     this.normal.dispose();
     this.velo.dispose();
     this.negro.dispose();

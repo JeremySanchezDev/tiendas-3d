@@ -95,7 +95,10 @@ describe.each(tiendas.flatMap((t) => ids.map((id) => [t, id] as const)))("%s: %s
       p.paso(dt, q);
       const y = P("cadera").y;
       if (i > 100) {
-        const a = P("piernaD").sub(P("musloD")).angleTo(P("pieD").sub(P("piernaD"))) * 57.3;
+        const a =
+          P("piernaD")
+            .sub(P("musloD"))
+            .angleTo(P("pieD").sub(P("piernaD"))) * 57.3;
         dobla = Math.max(dobla, a);
         recta = Math.min(recta, a);
         alto = Math.max(alto, P("pieD").y - p.talla.tobillo);

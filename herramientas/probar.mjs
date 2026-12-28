@@ -192,7 +192,7 @@ const haz = async (p) => {
     q = a.split(",").map(Number);
   if (t === "hasta") {
     let ok = false;
-    const lim = Date.now() + 45000;
+    const lim = Date.now() + +(process.env.HASTA ?? 45000);
     while (Date.now() < lim && !(ok = await js(`!!(${a})`))) await pausa(80);
     if (!ok) {
       errores++;

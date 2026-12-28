@@ -31,12 +31,13 @@ import { Bandeja, type CajaFija, cargarFisica, Cosecha, type Pose, Sueltos } fro
 import { Jugador } from "@motor/jugador";
 import { VistaLejos } from "@motor/lejos";
 import { Persona } from "@motor/persona";
+import { Propio } from "@motor/propio";
 import { matriz } from "@motor/lote";
 import { materialPlanta, mecer, reloj, viva } from "@motor/materiales";
 import { abrirPaquete, type Malla } from "@motor/paquete";
 import { largo, Rejilla } from "@motor/ruta";
 import { Selector } from "@motor/seleccion";
-import { giro, hacia, lim, mezcla } from "@motor/suave";
+import { giro, hacia, lim, mezcla, suave } from "@motor/suave";
 import { type Aro, contorno, type Hueco, Vitrina } from "@motor/vitrina";
 import type { Visitante } from "@motor/vecinos";
 import { SombraViva } from "@motor/viva";
@@ -185,8 +186,9 @@ export class Mundo {
   private yendoHuerto = false;
   private readonly vista = new VistaLejos(aire, topes(), PERSONA);
   private persona: Persona | null = null;
+  private readonly propio = new Propio();
   private trae: Promise<Persona | null> | null = null;
-  private archivos: Promise<[Map<string, Malla>, Texture, Texture]> | null = null;
+  private archivos: Promise<[Map<string, Malla>, Texture, Texture, Map<string, Malla>, Texture, Texture]> | null = null;
   private sombraLejos: SombraViva | null = null;
   private vivo = true;
   private ficha: Ficha | null = null;
@@ -246,7 +248,9 @@ export class Mundo {
       atras: ATRAS,
       inclina: -0.27,
       quieto: op.quieto,
-      paso: (f) => this.sonido.paso(f),
+      paso: (f) => {
+        if (!this.persona?.grupo.visible) this.sonido.paso(f); // si no, suenan los pies que se ven
+      },
     });
     this.llevar = new Llevar(
       this.jugador,
@@ -384,6 +388,9 @@ export class Mundo {
       );
     this.etapa.aligerar();
     void llegan?.then(() => this.etapa.aligerar());
+    // en un equipo modesto el cuerpo propio llega después, sin alargar la espera
+    if (!this.persona && this.etapa.perfil.nombre !== "baja")
+      setTimeout(() => this.vivo && void this.traerPersona(), 2500);
   }
   /** Compila sombreadores sin congelar la página (si el navegador lo permite). */
   private async compilar(s: Scene, destino: WebGLRenderTarget | null): Promise<void> {
@@ -442,13 +449,16 @@ export class Mundo {
     this.carro.sucia = true;
   }
   /** Los archivos de la persona. En computadora vienen con lo demás; en celular, solo al pedir la vista. */
-  private bajarPersona(baja?: Descarga): Promise<[Map<string, Malla>, Texture, Texture]> {
+  private bajarPersona(baja?: Descarga): NonNullable<typeof this.archivos> {
     const e = this.etapa,
       t = (n: string, color: boolean): Promise<Texture> => e.textura(n, { color }, baja?.de(e.archivo(n)));
     return (this.archivos ??= Promise.all([
       abrirPaquete(`${this.op.recursos}persona.bin`, baja?.de("persona.bin")),
       t("persona_albedo", true),
       t("persona_nra", false),
+      abrirPaquete(`${this.op.recursos}manos.bin`, baja?.de("manos.bin")),
+      t("manos_albedo", true),
+      t("manos_nra", false),
     ]).catch((x: unknown) => {
       this.archivos = null;
       throw x;
@@ -459,15 +469,16 @@ export class Mundo {
       const e = this.etapa,
         r = e.r;
       try {
-        const [m, map, nra] = await this.bajarPersona();
+        const [m, map, nra, manos, piel, poros] = await this.bajarPersona();
         if (!this.vivo) return null;
         const p = new Persona(m.get("persona")!, map, nra),
           j = this.jugador;
+        p.ponerManos(manos.get("manos")!, piel, poros);
         p.alPisar = (f) => this.sonido.paso(f);
-        await siguiente();
-        r.initTexture(map);
-        await siguiente();
-        r.initTexture(nra);
+        for (const x of [map, nra, piel, poros]) {
+          await siguiente();
+          r.initTexture(x);
+        }
         p.colocar(j.p.x, j.p.z, j.cuerpo);
         for (const mat of p.materiales) {
           p.malla.material = mat;
@@ -1430,6 +1441,7 @@ export class Mundo {
     this.vitrina.paso(dt);
     if (this.ficha?.fase === "saliendo" && !this.vitrina.activa) this.terminar();
     j.camara(c);
+    this.verse(dt);
     this.vista.paso(c, j, ...this.parado(), dt);
     this.asomar(dt);
     const h = this.huerto;
@@ -1458,6 +1470,14 @@ export class Mundo {
     this.vitrina.dibujar();
     this.apuntarPartes();
   }
+  /** Con los propios ojos: si se ve el cuerpo y desde dónde. */
+  private verse(dt: number): void {
+    const j = this.jugador,
+      ocupado = this.vitrina.activa || this.huerto.activo,
+      libre = !ocupado && this.vista.t === 0 && !this.lee && (this.llevar.guardado || !j.andando);
+    j.compas = this.persona?.grupo.visible ? this.persona.compas : null;
+    this.propio.paso(this.etapa.camara, j, ...this.parado(), dt, libre, !ocupado);
+  }
   /** Mueve a la persona cuando se la ve. Devuelve si cambió algo de su sombra. */
   private seguir(dt: number): boolean {
     const p = this.persona,
@@ -1466,19 +1486,24 @@ export class Mundo {
       c = this.carro;
     if (!p) return false;
     const antes = p.grupo.visible;
-    p.grupo.visible = v.visible;
-    viva.uPersona.value.z = v.visible ? 1 : 0;
-    if (!v.visible) return antes;
-    const [x, z] = this.parado();
+    // al salir de los ojos el cuerpo se desvanece un instante, mientras la cámara lo atraviesa
+    const yo = v.t < 0.12,
+      propia = yo ? this.propio.ve * (1 - suave(0, 0.1, v.t)) : 0,
+      ve = v.visible || propia > 0.01;
+    p.grupo.visible = ve;
+    viva.uPersona.value.z = ve ? 1 : 0;
+    if (!ve) return antes;
+    const [x, z] = yo ? [this.propio.x, this.propio.z] : this.parado();
     viva.uPersona.value.x = x;
     viva.uPersona.value.y = z;
-    p.opacidad = v.opacidad;
+    p.opacidad = yo ? propia : v.opacidad;
     p.paso(dt, {
       x,
       z,
       giro: j.cuerpo,
       mira: j.giro,
       cabeceo: j.mira,
+      ojos: yo ? this.etapa.camara : undefined,
       ...(this.llevar.empuja ? { manijas: c.asas() } : {}),
       empuja: this.llevar.empuja && (j.rapidez > 0.06 || Math.abs(j.w) > 0.12 || c.levantada > 0.3),
     });
@@ -1489,7 +1514,7 @@ export class Mundo {
     const r = this.etapa.r,
       p = this.jugador.p,
       h = this.huerto,
-      q = this.vista.visible ? this.persona : null;
+      q = this.persona?.grupo.visible ? this.persona : null;
     q?.enSombra(true);
     if (h.activo) {
       h.enSombra(true);

@@ -36,7 +36,8 @@ export function esTactil(): boolean {
 
 export function elegirPerfil(nivel: Nivel, sinTarjeta = false): Perfil {
   const nav = navigator as Navigator & { deviceMemory?: number },
-    mem = nav.deviceMemory ?? 8,
+    // Brave responde una cifra al azar para que no se reconozca el equipo: no sirve para elegir
+    mem = "brave" in nav ? 8 : (nav.deviceMemory ?? 8),
     tactil = esTactil(),
     n: Perfil["nombre"] =
       nivel !== "auto" ? nivel : sinTarjeta || mem <= 2 ? "baja" : tactil || mem <= 4 ? "media" : "alta";

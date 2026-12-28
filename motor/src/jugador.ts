@@ -13,7 +13,7 @@ export interface OpcionesJugador {
   quieto: boolean;
   paso?: (fuerza: number) => void;
 }
-const PITCH_MIN = -1.15,
+const PITCH_MIN = -1.3,
   PITCH_MAX = 0.75,
   VUELTA = 3.4;
 
@@ -41,6 +41,7 @@ export class Jugador {
   /** tercera persona: la mirada queda libre y el cuerpo se vuelve hacia donde camina */ lejos = false;
   private wc = 0;
   /** cuánto más atrás se para quien va sin carro para ver lo mismo */ retraso = 0;
+  /** compás de los pies que se ven, si se ven: la vista sube y baja con ellos */ compas: number | null = null;
   constructor(
     public suelo: Suelo,
     public rejilla: Rejilla,
@@ -301,10 +302,11 @@ export class Jugador {
     const s = Math.sin(this.giro),
       k = Math.cos(this.giro),
       b = this.balanceo,
-      y = this.op.alto - Math.abs(Math.sin(this.fase)) * 0.016 * b + 0.008 * b,
-      l = Math.sin(this.fase) * 0.009 * b;
+      fase = this.compas === null ? this.fase : (this.compas * 2 + 0.5) * Math.PI,
+      y = this.op.alto - Math.abs(Math.sin(fase)) * 0.016 * b + 0.008 * b,
+      l = Math.sin(fase) * 0.009 * b;
     c.rotation.order = "YXZ";
     c.position.set(this.p.x + s * this.op.atras + k * l, y, this.p.z + k * this.op.atras - s * l);
-    c.rotation.set(this.mira, this.giro, -Math.sin(this.fase) * 0.0016 * b);
+    c.rotation.set(this.mira, this.giro, -Math.sin(fase) * 0.0016 * b);
   }
 }
