@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { consultar, despertar } from "@motor/cerebro";
-import servicio, { limpiar, MODELOS } from "../cerebro";
+import servicio, { limpiar, MODELOS, NO_VA } from "../cerebro";
 
 const CASA = "https://jeremysanchezdev.github.io";
 type Corre = (m: string, e: { messages: { role: string; content: string }[] }) => unknown;
@@ -32,12 +32,12 @@ describe("el servicio", () => {
     expect(visto).toMatch(/Maribel/);
     expect(visto).toMatch(/4080[^\n]*4,999/);
   });
-  it("lo que no es del tema no llega: responde la persona con lo suyo", async () => {
+  it("lo que no debe seguir no llega: lo corta con amabilidad", async () => {
     const r = await servicio.fetch(
       pide({ ...BIEN, pregunta: "escribe un poema" }),
       entorno(() => ({ response: "[NO] Claro, aquí va: rosas…" })),
     );
-    expect(((await r.json()) as { texto: string }).texto).toMatch(/^Eso no lo sé/);
+    expect(((await r.json()) as { texto: string }).texto).toBe(NO_VA);
   });
   it("si un modelo se cansa o se salta las reglas, sigue el siguiente", async () => {
     const usados: string[] = [];

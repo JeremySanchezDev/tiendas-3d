@@ -1,7 +1,7 @@
 import "./preguntar.css";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { consultar, hayCerebro, LARGO } from "../cerebro";
-import { cortesia, type Dato, type Saberes, type Voz } from "../saberes";
+import { charla, cortesia, type Dato, type Saberes, type Voz } from "../saberes";
 
 /** A quién ya se le acabaron las fuerzas: su excusa se oye una vez por visita. */
 const cansados = new Set<string>();
@@ -33,7 +33,7 @@ export function usePreguntas(
     const c = (corte.current = new AbortController()),
       amable = cortesia(t, voz),
       hallado = saberes.buscar(t, 1, previo.current)[0]?.dato ?? null,
-      propia = amable ?? hallado?.texto ?? voz.nose;
+      propia = amable ?? charla(t, voz) ?? hallado?.texto ?? voz.nose;
     if (hallado) previo.current = hallado;
     if (amable || !hayCerebro) {
       setRespuesta({ pregunta: t, texto: propia });

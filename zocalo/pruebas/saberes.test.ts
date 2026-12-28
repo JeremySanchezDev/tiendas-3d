@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cortesia } from "@motor/saberes";
+import { charla, cortesia } from "@motor/saberes";
 import { SABERES, VOCES } from "../src/datos/saberes";
 import { PRODUCTOS } from "../src/datos/productos";
 const di = (q: string, previo = SABERES.datos[0] ?? null): string =>
@@ -35,8 +35,19 @@ describe("lo que saben en la tienda", () => {
   );
   it("saluda y dice que es un personaje", () => {
     expect(cortesia("Hola!", VOCES.asesora)).toMatch(/Maribel/);
-    expect(cortesia("¿eres una IA?", VOCES.cliente)).toMatch(/personaje/);
+    expect(charla("¿eres una IA?", VOCES.cliente)).toMatch(/personaje/);
     expect(cortesia("hola, ¿qué es la RAM?", VOCES.asesora)).toBeNull();
+  });
+  it("conversa: un cumplido o un «¿cómo estás?» no se quedan sin respuesta", () => {
+    for (const q of ["Estás linda", "eres muy guapa!", "¿cómo estás?", "cuéntame un chiste", "¿tienes novio?"])
+      expect(charla(q, VOCES.asesora), q).not.toBeNull();
+    // y no tapa lo que sí es de la tienda
+    for (const q of [
+      "gracias, ¿y cuánto cuesta la RTX 4080?",
+      "¿cómo está de precio la RAM?",
+      "quiero una PC bonita para jugar",
+    ])
+      expect(cortesia(q, VOCES.asesora) ?? charla(q, VOCES.asesora), q).toBeNull();
   });
   it("cada pieza tiene precio y se deja preguntar por él", () => {
     for (const p of PRODUCTOS) {

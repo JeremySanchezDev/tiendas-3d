@@ -72,15 +72,56 @@ export class Saberes {
 
 export interface Voz {
   /** cómo se presenta */ soy: string;
+  /** su carácter y su día a día, para conversar de lo que sea */ vida: string;
   /** lo que dice si no lo sabe o no viene al caso */ nose: string;
   /** su excusa cuando la inteligencia artificial deja de responder; la dice una vez y sigue con lo que sabe */ cansa: string;
 }
-const SOCIALES: [RegExp, (v: Voz) => string][] = [
-  [/\b(gracias|te pasaste|muy amable)\b/, () => "De nada. Si te queda otra duda, aquí estoy."],
-  [/\b(chau|adios|hasta luego|nos vemos)\b/, () => "Nos vemos. Que te vaya bien."],
-  [/\b(quien eres|como te llamas|tu nombre|eres (una? )?(ia|bot|robot|real|humano|persona))\b/, (v) => v.soy],
-  [/^\W*(hola|buenas|buenos dias|buenas tardes|buenas noches|que tal)\W*$/, (v) => `Hola. ${v.soy}`],
+const HOLA = "(hola|buenas|buenos dias|buenas tardes|buenas noches|que tal|hey|oe|oye)",
+  LINDA = "(lind|bonit|guap|hermos|bell|simpatic|atractiv|churr|precios)[oa]s?";
+/** Lo que se contesta igual siempre y sin buscar nada: solo si el mensaje es eso y nada más. */
+const SALUDOS: [RegExp, (v: Voz) => string][] = [
+  [
+    /^(muchas |mil )?gracias( por todo| por la ayuda)?$|^muy amable$/,
+    () => "De nada. Si te queda otra duda, aquí estoy.",
+  ],
+  [/^(chau|adios|hasta luego|nos vemos)( chau| gracias)?$/, () => "Nos vemos. Que te vaya bien."],
+  [new RegExp(`^${HOLA}( ${HOLA})?$`), (v) => `¡Hola! ${v.soy}`],
 ];
-/** Saludos y despedidas, que no necesitan buscar nada. */
-export const cortesia = (pregunta: string, voz: Voz): string | null =>
-  SOCIALES.find(([r]) => r.test(llano(pregunta)))?.[1](voz) ?? null;
+/** Conversación de todos los días, para cuando no hay inteligencia artificial que la siga. */
+const CHARLAS: [RegExp, (v: Voz) => string][] = [
+  [/\b(quien eres|como te llamas|tu nombre|eres (una? )?(ia|bot|robot|real|human[oa]|persona))\b/, (v) => v.soy],
+  [
+    new RegExp(`\\b(estas|eres|te ves|que|muy) (muy |tan |bien |re )?${LINDA}\\W*$|\\bme (gustas|encantas)\\b`),
+    () => "¡Ay, gracias! Me alegraste el día. ¿Y a ti qué te trae por aquí?",
+  ],
+  [
+    /\b(como estas|como te va|como andas|que haces|que cuentas|todo bien)\b/,
+    () => "Muy bien, gracias, por aquí entre clientes. ¿Y tú, qué tal?",
+  ],
+  [
+    /\b(novi[oa]|casad[oa]|solter[oa]|salir conmigo|tu numero|cuantos anos tienes|tu edad)\b/,
+    () => "¡Qué preguntas haces! Eso me lo guardo. Mejor cuéntame qué andas buscando.",
+  ],
+  [
+    /\b(chiste|hazme reir|aburrid[oa])\b/,
+    () => "Los chistes no son lo mío, pero conversar sí. ¿Damos una vuelta y te enseño algo?",
+  ],
+  [
+    /\b(estoy (triste|cansad[oa]|mal)|mal dia)\b/,
+    () => "Uy, lo siento. Quédate un rato mirando con calma, que aquí nadie te apura.",
+  ],
+  [
+    /\b(jaja+|jeje+|eres genial|me caes bien|que crack|bacan)\b/,
+    () => "¡Tú también me caes bien! Aquí estoy para lo que quieras saber.",
+  ],
+];
+const plano = (t: string): string =>
+  llano(t)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+const primera = (L: typeof SALUDOS, pregunta: string, voz: Voz): string | null =>
+  L.find(([r]) => r.test(plano(pregunta)))?.[1](voz) ?? null;
+/** Saludos y despedidas: se contestan al momento. */
+export const cortesia = (pregunta: string, voz: Voz): string | null => primera(SALUDOS, pregunta, voz);
+/** Cumplidos, «¿cómo estás?» y bromas. */
+export const charla = (pregunta: string, voz: Voz): string | null => primera(CHARLAS, pregunta, voz);

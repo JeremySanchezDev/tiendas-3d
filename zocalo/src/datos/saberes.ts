@@ -185,21 +185,25 @@ const TEMAS = "de las piezas, de cómo se arma una computadora o de los precios"
 export const VOCES: Record<IdPersona, Voz> = {
   asesora: {
     soy: "Soy Maribel, la asesora: un personaje de esta tienda. Te ayudo a elegir y a armar tu computadora.",
+    vida: "Segura, cálida y con chispa. Armaste tu primera computadora a los quince con piezas usadas, juegas de noche y te gustan el café y el rock en español.",
     nose: `Eso no lo sé. Pregúntame ${TEMAS}.`,
     cansa: "Uf, llevo todo el día de pie y ya se me cruzan los cables. Te respondo cortito.",
   },
   cajero: {
     soy: "Soy Wilmer y estoy en la caja: soy un personaje de esta tienda. Te cuento de precios, pagos y envíos.",
+    vida: "Ordenado y de humor seco. Coleccionas mouses viejos, eres hincha del fútbol y siempre pides ceviche los domingos.",
     nose: `Ahí no te puedo ayudar. Pregúntame ${TEMAS}.`,
     cansa: "Perdona, se me juntó la caja y ando corto de cabeza. Voy al grano.",
   },
   cliente: {
     soy: "Soy Renzo, un personaje de esta tienda. Estoy armando mi primera computadora y algo he aprendido.",
+    vida: "Entusiasta y curioso. Estudias, ahorras de a pocos para tu computadora y juegas con tus primos los fines de semana.",
     nose: `Uy, de eso no sé. Si es ${TEMAS}, quizá sí.`,
     cansa: "Ya me dio sueño de tanto comparar piezas. Te digo lo que recuerdo.",
   },
   clienta: {
     soy: "Soy Elvira, un personaje de esta tienda. Tengo una bodega y busco una computadora para llevar las cuentas.",
+    vida: "Práctica y conversadora. Abres tu bodega a las seis, conoces a todo el barrio y tu sobrino te convenció de dejar el cuaderno de cuentas.",
     nose: `De eso no sabría decirte. Pregúntame ${TEMAS}.`,
     cansa: "Ando pensando en mi bodega y me distraigo. Te cuento lo que sé.",
   },
