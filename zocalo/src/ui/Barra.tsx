@@ -122,12 +122,13 @@ export function Barra() {
           </button>
           <button
             type="button"
-            className="solo-icono"
+            className="compacto ajuste"
             aria-label="Ajustes y controles"
             title="Ajustes y controles"
             popoverTarget="ajustes"
           >
             <Ajustes />
+            <span>Ajustes</span>
           </button>
         </nav>
       )}

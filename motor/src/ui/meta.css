@@ -7,6 +7,8 @@
   --m-suave: var(--tinta-2, var(--savia-2));
   --m-panel: var(--panel, var(--vidrio));
   --m-lleno: var(--senal, var(--brote));
+  --m-boton: var(--senal, var(--hoja));
+  --m-letra: var(--sobre-senal, #fff);
 }
 .meta {
   position: fixed;
@@ -14,17 +16,44 @@
   top: calc(var(--margen) + var(--seg-t) + calc(56 * var(--px)));
   left: calc(var(--margen) + var(--seg-l));
   display: flex;
-  align-items: center;
-  gap: 0.65rem;
+  align-items: stretch;
   max-width: calc(100vw - var(--margen) * 2 - var(--seg-l) - var(--seg-r));
-  min-height: calc(44 * var(--px));
-  padding: 0.2rem 0.95rem 0.25rem 0.8rem;
   background: var(--papel);
   color: var(--m-tinta);
   border-radius: var(--canto, 4px);
   box-shadow: var(--sombra);
-  text-align: left;
+}
+.meta-ver,
+.meta-ir {
+  min-height: calc(44 * var(--px));
   line-height: 1.15;
+}
+.meta-ver {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.2rem 0.85rem 0.25rem 0.8rem;
+  text-align: left;
+}
+/* lo primero que se ve al entrar: por dónde empezar */
+.meta-ir {
+  flex: none;
+  margin: 4px;
+  min-height: calc(40 * var(--px));
+  padding: 0 1rem 0.1rem;
+  background: var(--m-boton);
+  color: var(--m-letra);
+  border-radius: calc(var(--canto, 4px) - 1px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .meta-ver:hover {
+    background: var(--m-panel);
+  }
+  .meta-ir:hover {
+    filter: brightness(0.94);
+  }
 }
 .meta b {
   font-weight: 700;
@@ -53,8 +82,11 @@
   visibility: hidden;
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .meta {
+  .meta-ver {
     min-height: calc(40 * var(--px));
+  }
+  .meta-ir {
+    min-height: calc(34 * var(--px));
   }
 }
 
@@ -177,11 +209,5 @@
     grid-auto-flow: column;
     gap: 1.1rem;
     font-size: 1rem;
-  }
-}
-/* en el celular comparte la fila con dos botones */
-@media (max-width: 499px) {
-  .meta {
-    max-width: calc(100vw - var(--margen) * 2 - var(--seg-l) - var(--seg-r) - calc(112 * var(--px)));
   }
 }

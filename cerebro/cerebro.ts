@@ -8,6 +8,8 @@ interface Entorno {
   AI: { run(modelo: string, entrada: unknown): Promise<unknown> };
   FRENO?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** desde dónde se puede preguntar, separados por comas */ ORIGENES: string;
+  /** otros modelos y otro plazo, para cuando corre en el equipo de uno */ modelos?: readonly string[];
+  espera?: number;
 }
 /** Se turnan. Si uno falla o ya no tiene cuota, sigue el otro. */
 export const MODELOS = [
@@ -124,17 +126,18 @@ export default {
           content: `${antes.length ? `Antes preguntó: ${antes.map((a) => `«${a}»`).join(", ")}.\n` : ""}Pregunta del visitante: «${pregunta}»`,
         },
       ],
+      L = e.modelos ?? MODELOS,
       desde = turno++;
-    for (let i = 0; i < MODELOS.length; i++) {
+    for (let i = 0; i < L.length; i++) {
       try {
         const r = await plazo(
-          e.AI.run(MODELOS[(desde + i) % MODELOS.length]!, {
+          e.AI.run(L[(desde + i) % L.length]!, {
             messages: mensajes,
             max_tokens: 220,
             temperature: 0.3,
             chat_template_kwargs: { enable_thinking: false },
           }),
-          ESPERA,
+          e.espera ?? ESPERA,
         );
         const t = limpiar(textoDe(r));
         if (t !== null) return di(200, { texto: t || voz.nose });

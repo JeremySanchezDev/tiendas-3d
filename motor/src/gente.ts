@@ -17,7 +17,7 @@ import type { Punto } from "./choques";
 import type { Etapa } from "./etapa";
 import { gente } from "./materiales";
 import { abrirPaquete, type Malla } from "./paquete";
-import { type Mano, Persona, type Postura } from "./persona";
+import { type Cierre, type Mano, Persona, type Postura } from "./persona";
 import { muelle, suave } from "./suave";
 import { SombraGente } from "./viva";
 import { type Gesto, type IdPersona, type Local, type Vecino, Vecinos, type Visitante } from "./vecinos";
@@ -48,30 +48,45 @@ const _r = V(),
   _f = new Frustum(),
   _m = new Matrix4(),
   _a = V();
+/** Manos según el gesto: nudillos, puntas y pulgar. */
+const PUÑO: Cierre = [1.05, 1.2, 0.5],
+  CINTURA: Cierre = [0.1, 0.25, -0.35],
+  ABIERTA: Cierre = [-0.28, -0.42, -0.15],
+  SEÑALA: Cierre = [-0.08, -0.1, 0];
 /** Una mano en cada gesto, en el sistema del cuerpo (x derecha, y arriba, z atrás): muñeca, dedos y pulgar. Devuelve false si esa mano no participa. */
-function gesto(g: Gesto, c: Cuerpo, i: number, t: number, o: Mano, teclas: Vector3 | null): boolean {
+export function gesto(
+  g: Gesto,
+  c: Pick<Cuerpo, "p" | "v">,
+  i: number,
+  t: number,
+  o: Mano,
+  teclas: Vector3 | null,
+): boolean {
   const { p } = c,
     l = i ? -1 : 1,
     H = p.reposo("brazoD"),
     E = p.reposo("cabeza").y,
     k = H.y / 1.36,
+    costado = (y: number): number => p.contorno?.costado(y) ?? 0.17,
     w = i * 1.7;
   switch (g) {
-    case "junta":
-      o.p.set(l * 0.05, H.y - 0.385 * k + i * 0.012, -0.205 - i * 0.018);
-      o.d.set(-l * 0.8, -0.42, -0.22);
-      o.u.set(l * 0.05, 0.62, -0.75);
+    // escucha: unos con una mano en la cintura, otros con los brazos sueltos. Las manos nunca se tocan entre sí: siempre se cruzaría algún dedo
+    case "junta": {
+      if (!i || c.v.id === "cajero" || c.v.id === "clienta") return false;
+      const y = H.y - 0.405 * k;
+      o.p.set(l * (costado(y) + 0.035), y, 0.012);
+      o.d.set(-l * 0.42, -0.36, -0.83);
+      o.u.set(l * 0.1, 0.9, -0.36);
+      o.c = CINTURA;
       return true;
+    }
+    // el puño flojo bajo el mentón; el otro brazo descansa
     case "piensa":
-      if (i) {
-        o.p.set(0.075, H.y - 0.315 * k, -0.175);
-        o.d.set(0.96, 0.1, -0.05);
-        o.u.set(0, 0.95, -0.25);
-      } else {
-        o.p.set(0.058, E - 0.234, -0.158);
-        o.d.set(-0.28, 0.93, 0.14);
-        o.u.set(0.85, 0.12, -0.3);
-      }
+      if (i) return false;
+      o.p.set(0.05, E - 0.158, -0.158);
+      o.d.set(-0.42, 0.84, 0.22);
+      o.u.set(-0.62, 0.05, 0.75);
+      o.c = PUÑO;
       return true;
     case "saluda":
       if (i) return false;
@@ -80,15 +95,17 @@ function gesto(g: Gesto, c: Cuerpo, i: number, t: number, o: Mano, teclas: Vecto
         o.p.set(0.315 + s * 0.028, H.y + 0.115 * k, -0.215);
         o.d.set(s * 0.4, 1, -0.1);
         o.u.set(-1, 0, -0.12);
+        o.c = ABIERTA;
       }
       return true;
     case "explica": {
       const s = Math.sin(t * 2.3 + w),
         r = Math.sin(t * 3.7 + w * 2.1),
         a = i ? 0.8 : 1;
-      o.p.set(l * (0.15 + 0.045 * s * a), H.y - 0.285 * k + 0.04 * r * a, -0.29 - 0.03 * s);
-      o.d.set(-l * (0.12 - 0.22 * s), 0.2 + 0.26 * r, -1);
+      o.p.set(l * (0.2 + 0.035 * s * a), H.y - 0.285 * k + 0.04 * r * a, -0.29 - 0.03 * s);
+      o.d.set(-l * (0.02 - 0.2 * s), 0.16 + 0.22 * r, -1);
       o.u.set(l * (0.55 + 0.2 * r), 0.8, 0);
+      o.c = r > 0 ? ABIERTA : SEÑALA;
       return true;
     }
     case "teclea": {
@@ -98,6 +115,7 @@ function gesto(g: Gesto, c: Cuerpo, i: number, t: number, o: Mano, teclas: Vecto
       aCuerpo(c, _a.set(teclas.x + l * 0.085 + m, teclas.y + a, teclas.z), o.p);
       o.d.set(-l * 0.16, -0.2, -1);
       o.u.set(-l, 0.1, -0.1);
+      o.c = undefined;
       return true;
     }
     case "toca": {
@@ -107,13 +125,14 @@ function gesto(g: Gesto, c: Cuerpo, i: number, t: number, o: Mano, teclas: Vecto
       o.d.subVectors(_a, _r).normalize();
       o.p.copy(_a).addScaledVector(o.d, -0.172 + Math.sin(t * 1.7) * 0.006);
       o.u.set(-l * 0.45, 0.88, 0);
+      o.c = SEÑALA;
       return true;
     }
     default:
       return false;
   }
 }
-function aCuerpo(c: Cuerpo, m: Vector3, sal: Vector3): void {
+function aCuerpo(c: Pick<Cuerpo, "v">, m: Vector3, sal: Vector3): void {
   const { p, giro } = c.v.a,
     s = Math.sin(giro),
     k = Math.cos(giro),

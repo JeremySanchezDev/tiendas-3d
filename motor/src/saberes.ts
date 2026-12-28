@@ -73,6 +73,7 @@ export class Saberes {
 export interface Voz {
   /** cómo se presenta */ soy: string;
   /** lo que dice si no lo sabe o no viene al caso */ nose: string;
+  /** su excusa cuando la inteligencia artificial deja de responder; la dice una vez y sigue con lo que sabe */ cansa: string;
 }
 const SOCIALES: [RegExp, (v: Voz) => string][] = [
   [/\b(gracias|te pasaste|muy amable)\b/, () => "De nada. Si te queda otra duda, aquí estoy."],

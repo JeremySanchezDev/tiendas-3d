@@ -12,6 +12,7 @@ import {
   Vector3,
   type Vector4,
 } from "three";
+import { Contorno } from "./contorno";
 import { materialGente, materialPlanta } from "./materiales";
 import type { Malla } from "./paquete";
 import { giro, hacia, lim, mezcla, muelle, suave } from "./suave";
@@ -27,7 +28,12 @@ export interface Mano {
   d: Vector3;
   u: Vector3;
   k: number;
+  /** cuánto se cierran los nudillos, las puntas y el pulgar desde la mano suelta (radianes; negativo, abre) */ c?: Cierre;
 }
+export type Cierre = readonly [number, number, number];
+/** Alrededor de una barra. */
+const AGARRE: Cierre = [0.75, 0.95, 0.5],
+  SUELTA: Cierre = [0, 0, 0];
 export interface Postura {
   x: number;
   z: number;
@@ -155,6 +161,11 @@ export class Persona {
   private readonly piernas: Miembro[];
   private readonly brazos: Miembro[];
   private readonly manoRep: Quaternion[] = [];
+  /** eje de los nudillos y dirección de los dedos, en reposo */ private readonly filo: [Vector3, Vector3][] = [];
+  private readonly cierre = [
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
   private readonly normal: MeshStandardMaterial;
   private readonly velo: MeshStandardMaterial;
   private readonly negro: MeshBasicMaterial;
@@ -188,6 +199,9 @@ export class Persona {
   private parpadeo = 2;
   private boca = 0;
   private risa = 0;
+  /** el bulto del cuerpo, para no meter los brazos en él */ readonly contorno: Contorno | null;
+  /** cuánto mueve la cadera al andar: más quien la tiene ancha para sus hombros */ private readonly contoneo: number;
+  /** el antebrazo llega un poco después que el brazo */ private readonly vuelo = [0, 0];
   private readonly cola = { x: 0, vx: 0, z: 0, vz: 0 };
 
   constructor(m: Malla, map: Texture, nra: Texture) {
@@ -213,6 +227,9 @@ export class Persona {
       k: C.y / 0.93,
     };
     this.yCadera.p = C.y;
+    const tronco = new Set(["cadera", "columna", "pecho", "musloD", "musloI"].map((n) => this.n[n]!));
+    this.contorno = this.cara ? new Contorno(m.geo, tronco, C.y - 0.14, this.de("brazoD").y - 0.05) : null;
+    this.contoneo = this.cara ? suave(0.44, 0.6, this.de("musloD").x / this.de("brazoD").x) : 0;
     this.normal = this.cara
       ? materialGente({ map, nra, velo: this.uVelo, foco: this.foco })
       : materialPlanta({ map, nra, opaco: true });
@@ -256,6 +273,7 @@ export class Persona {
         z = V(this.cara ? -b.lado * 0.35 : 0, 0, -1).normalize();
       z.addScaledVector(x, -x.dot(z)).normalize();
       this.manoRep.push(marco(x, z, new Quaternion()).invert());
+      this.filo.push([z.clone().multiplyScalar(b.lado), x.clone().multiplyScalar(-b.lado)]);
     }
     const pie = (): Pie => ({ x: 0, z: 0, g: 0, t: 1, dx: 0, dz: 0, dg: 0, a: 0, a0: 0, alto: 0 });
     this.pies = [pie(), pie()];
@@ -451,14 +469,15 @@ export class Persona {
         Math.sin(this.t * 1.55) * 0.004,
       do_ = this.doblez,
       vaiven = lim((tob[1]!.z - tob[0]!.z) * 0.2, -0.15, 0.15),
-      ladeo = (aI - aD) * 0.035 * suave(0.2, 1.2, rap) + des.p * 0.038;
+      cad_ = this.cara ? 1 + 0.7 * this.contoneo : 1,
+      ladeo = (aI - aD) * 0.035 * cad_ * suave(0.2, 1.2, rap) + des.p * (this.cara ? 0.052 : 0.038);
     const cad = n.cadera!,
       col = n.columna!,
       pec = n.pecho!;
     Q[cad]!.setFromAxisAngle(EY, vaiven)
       .multiply(_q.setFromAxisAngle(EZ, ladeo))
       .multiply(_q.setFromAxisAngle(EX, -inclina * 0.35 - do_ * 0.86));
-    P[cad]!.set((aI - aD) * 0.016 * suave(0.2, 1.2, rap) + des.p * 0.026 * talla.k, 0, R[cad]!.z + do_ * 0.05);
+    P[cad]!.set((aI - aD) * 0.016 * cad_ * suave(0.2, 1.2, rap) + des.p * 0.032 * talla.k, 0, R[cad]!.z + do_ * 0.05);
     let y = talla.cadera - 0.01 * suave(0, 0.5, rap) - 0.034 * suave(1, 3.4, rap);
     if (corre > 0 && this.anda) {
       const ap = apoyo(rap) / (largoPaso(rap) * 2);
@@ -482,8 +501,9 @@ export class Persona {
       .multiply(_q.setFromAxisAngle(EZ, -ladeo * 0.4))
       .multiply(_q.setFromAxisAngle(EX, -inclina * 0.68 - do_ * 0.95));
     hijo(pec, col);
-    Q[pec]!.setFromAxisAngle(EY, -vaiven * 0.22 + this.pecho_.p)
-      .multiply(_q.setFromAxisAngle(EZ, -ladeo * 0.5))
+    // los hombros giran al revés que la cadera, y se quedan casi a nivel
+    Q[pec]!.setFromAxisAngle(EY, -vaiven * mezcla(0.75, 0.22, this.agarra) + this.pecho_.p)
+      .multiply(_q.setFromAxisAngle(EZ, -ladeo * mezcla(0.75, 0.5, this.agarra)))
       .multiply(_q.setFromAxisAngle(EX, -inclina - do_ + Math.sin(this.t * 1.55) * 0.006));
     // ── cabeza: sigue la mirada mientras no quede demasiado de lado
     const cue = n.cuello!,
@@ -525,13 +545,18 @@ export class Persona {
       hijo(m.a, pec);
       const A = P[m.a]!,
         L = m.lado;
-      const va = this.cara ? L * (tob[1]!.z - tob[0]!.z) * suave(0.1, 0.6, rap) : 0;
-      _u.set(L * (this.cara ? 0.215 : 0.16), -0.984, this.cara ? 0.02 + va * 0.46 : 0.055)
-        .applyQuaternion(Q[pec]!)
-        .normalize();
-      _w.set(L * 0.06, -0.955, this.cara ? -0.25 + va * 0.62 - Math.max(0, -va) * 0.25 : -0.29)
-        .applyQuaternion(Q[pec]!)
-        .normalize();
+      // el brazo va más hacia atrás que hacia delante; el codo apenas dobla detrás y se recoge delante, un instante más tarde
+      const va = L * (tob[1]!.z - tob[0]!.z) * suave(0.1, 0.6, rap);
+      this.vuelo[i] = mezcla(this.vuelo[i]!, va, hacia(0.055, dt));
+      const f_ = this.vuelo[i]!,
+        vaiv = 0.05 + va * 0.66 + Math.sin(this.t * 1.55 + i) * 0.006,
+        dobla = 0.2 + Math.max(0, -f_) * 0.62 + 0.9 * corre,
+        ante = vaiv - dobla,
+        abre = this.cara ? 0 : 0.03;
+      _u.set(L * (0.13 + abre), -Math.cos(vaiv), Math.sin(vaiv));
+      _w.set(L * (0.02 + abre - Math.max(0, -f_) * 0.16), -Math.cos(ante), Math.sin(ante));
+      _u.applyQuaternion(Q[pec]!).normalize();
+      _w.applyQuaternion(Q[pec]!).normalize();
       const M = _g.copy(A).addScaledVector(_u, m.l1).addScaledVector(_w, m.l2);
       _z.set(-L * 0.1, -0.3, -1)
         .addScaledVector(_w, -(_w.x * -L * 0.1 + _w.y * -0.3 - _w.z))
@@ -578,12 +603,19 @@ export class Persona {
       const f = P[m.c]!.copy(M),
         sube = this.cara ? suave(-0.3, 0.02, f.y - A.y) : 0;
       _z.set(L * mezcla(0.42, 0.75, sube), mezcla(-0.18, -0.95, sube), mezcla(1, 0.15, sube)).applyQuaternion(Q[pec]!);
+      if (this.contorno && e === 0) this.librar(m, A, f, _z);
       this.extender(m, A, f, _z, false);
       Q[m.c]!.copy(_qr); // media vuelta de la mano la da el antebrazo
       _qs.copy(Q[m.b]!).invert().multiply(_qr);
       _u.copy(R[m.c]!).sub(R[m.b]!).normalize();
       const tw = 2 * Math.atan2(_qs.x * _u.x + _qs.y * _u.y + _qs.z * _u.z, _qs.w);
       Q[m.b]!.multiply(_q.setFromAxisAngle(_u, lim(giro(0, tw), -1.4, 1.4) * 0.5));
+      if (this.n.dedosD) this.dedos(i, dt, e, o, hijo);
+      const codo = this.n[i ? "codoI" : "codoD"];
+      if (codo) {
+        P[codo]!.copy(P[m.b]!);
+        Q[codo]!.copy(Q[m.a]!).slerp(Q[m.b]!, 0.5);
+      }
     });
     this.doblez = lim(this.doblez + lim((falta * 2.4 + (falta < 0 ? -0.02 : 0)) * e, -1.6 * dt, 3.2 * dt), 0, 0.42);
     if (e < 1) this.doblez *= Math.exp((-dt * (1 - e)) / 0.1);
@@ -690,6 +722,57 @@ export class Persona {
     if (si) L.forEach((n, i) => this.articulacion(n, this.dibujada[i]!));
     return si;
   }
+  /** Los dedos: sueltos con un movimiento mínimo, cerrados en la barra o como pida el gesto. Llegan un poco después que la mano. */
+  private dedos(i: number, dt: number, e: number, o: Mano | undefined, hijo: (i: number, p: number) => void): void {
+    const l = i ? "I" : "D",
+      mano = this.n[`mano${l}`]!,
+      A = this.n[`dedos${l}`]!,
+      B = this.n[`puntas${l}`]!,
+      C = this.n[`pulgar${l}`]!,
+      [filo, largo] = this.filo[i]!,
+      c = this.cierre[i]!,
+      pide = o && o.k > 0.3 ? (o.c ?? SUELTA) : SUELTA,
+      vivo = Math.sin(this.t * 0.9 + i * 2.3) * 0.035;
+    for (let k = 0; k < 3; k++)
+      c[k] = mezcla(c[k]!, mezcla(pide[k]! + (k < 2 ? vivo : 0), AGARRE[k]!, e), hacia(k === 1 ? 0.13 : 0.09, dt));
+    const { Q } = this;
+    Q[A]!.copy(Q[mano]!).multiply(_q.setFromAxisAngle(filo, c[0]!));
+    hijo(A, mano);
+    Q[B]!.copy(Q[A]!).multiply(_q.setFromAxisAngle(filo, c[1]!));
+    hijo(B, A);
+    Q[C]!.copy(Q[mano]!).multiply(_q.setFromAxisAngle(largo, c[2]!));
+    hijo(C, mano);
+  }
+  /** Aparta la muñeca, el codo y el antebrazo del tronco. Trabaja con el cuerpo en reposo, que es donde está medido. */
+  private librar(m: Miembro, a: Vector3, b: Vector3, polo: Vector3): void {
+    const C = this.contorno!,
+      pec = this.n.pecho!,
+      sacar = (p: Vector3, r: number): boolean => {
+        _l.copy(p).sub(this.P[pec]!).applyQuaternion(_qi).add(this.R[pec]!);
+        if (!C.sacar(_l, r)) return false;
+        p.copy(_l).sub(this.R[pec]!).applyQuaternion(this.Q[pec]!).add(this.P[pec]!);
+        return true;
+      };
+    _qi.copy(this.Q[pec]!).invert();
+    sacar(b, 0.03);
+    for (let n = 0; n < 4; n++) {
+      doblar(a, b, m.l1, m.l2, polo, _codo);
+      _sale.copy(_codo);
+      const codo = sacar(_codo, 0.048);
+      // con el brazo casi recto, girar el codo lo haría saltar: se aparta el brazo entero
+      if (codo) {
+        _codo.sub(_sale);
+        b.add(_codo);
+        polo.normalize().addScaledVector(_codo, 5);
+        continue;
+      }
+      _medio.copy(_codo).add(b).multiplyScalar(0.5);
+      _sale.copy(_medio);
+      const medio = sacar(_medio, 0.038);
+      if (medio) b.add(_medio.sub(_sale));
+      if (!medio) return;
+    }
+  }
   /** Coloca los dos huesos de un brazo o una pierna. En las piernas el pie se queda donde el hueso alcance. */
   private extender(m: Miembro, a: Vector3, b: Vector3, polo: Vector3, corta: boolean): void {
     if (corta) {
@@ -748,6 +831,11 @@ const UNO = V(1, 1, 1),
   _u = V(),
   _w = V(),
   _g = V(),
+  _l = V(),
+  _codo = V(),
+  _medio = V(),
+  _sale = V(),
+  _qi = new Quaternion(),
   _v = V(),
   _qr = new Quaternion(),
   _qs = new Quaternion();

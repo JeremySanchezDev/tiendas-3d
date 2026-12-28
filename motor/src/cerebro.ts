@@ -8,7 +8,8 @@ export interface Consulta {
   pregunta: string;
   /** lo que preguntó antes, para entender «¿y esa?» */ antes: string[];
 }
-const ESPERA = 10_000,
+/** el de casa arranca con la primera pregunta: se le da más tiempo */
+const ESPERA = URL_CEREBRO.startsWith("/") ? 30_000 : 10_000,
   DESCANSO = 5 * 60_000;
 let vuelve = 0;
 /** Le pregunta al servicio. null si no hay, tarda, falla o ya gastó lo del día: entonces responde la tienda con lo suyo. */

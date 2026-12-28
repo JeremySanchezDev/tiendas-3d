@@ -11,7 +11,8 @@ export const tramos = (cuaderno: Record<string, number>, curadas: readonly Mal[]
     detalle: "Toma una, recorre sus partes y mira de dónde viene. Cada una queda en tu cuaderno.",
     va: Math.min(CUANTAS, SABERES.filter((s) => seConoce(s.id) && conocida(cuaderno, s.id)).length),
     de: CUANTAS,
-    boton: "Buscar una",
+    boton: "Buscar otra",
+    empieza: "Empezar",
   },
   {
     id: "curar",

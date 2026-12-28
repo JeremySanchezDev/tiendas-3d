@@ -72,7 +72,9 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 
 A cualquiera de la tienda se le puede escribir una pregunta. Responde con lo que la propia tienda sabe: fichas, cuidados, pasos de armado y precios. Eso ocurre dentro del navegador, sin costo ni conexión.
 
-Si se activa el servicio de `cerebro/`, contesta una inteligencia artificial con ese mismo contenido delante. Corre en [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), de Cloudflare, dentro de su cuota gratis diaria, y turna tres modelos. Cuando se cansan, tardan o se acaba la cuota, vuelve a responder la tienda sola. El papel de cada persona se fija en el servicio, que solo atiende a estas dos webs, limita las preguntas por minuto y descarta lo que no es del tema.
+Al abrir una tienda en un equipo que tiene [OpenCode](https://opencode.ai/docs/) instalado (`npm run vivero` o `npm run zocalo`), contesta una inteligencia artificial con ese mismo contenido delante. Usa los modelos gratis de OpenCode, que arranca oculto con la primera pregunta, solo atiende a ese equipo, no puede leer archivos ni ejecutar nada y se cierra con la tienda. Cuando su cuota gratis se acaba, vuelve a responder la tienda sola y se reintenta a los diez minutos. OpenCode no va incluido aquí ni en la web publicada: su programa tiene [licencia MIT](https://github.com/anomalyco/opencode/blob/dev/LICENSE), y sus modelos gratis son un servicio aparte, con [condiciones propias](https://opencode.ai/legal/terms-of-service).
+
+En la web publicada contesta el servicio de `cerebro/`. Corre en [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), de Cloudflare, dentro de su cuota gratis diaria, y turna tres modelos. Cuando se cansan, tardan o se acaba la cuota, cada persona da su excusa una vez y sigue contestando con lo que sabe; la cuota se renueva cada día. El papel de cada persona se fija en el servicio, que solo atiende a estas dos webs, limita las preguntas por minuto y descarta lo que no es del tema.
 
 ```sh
 npm run cerebro
@@ -80,7 +82,7 @@ npx wrangler login
 npx wrangler deploy --config cerebro/wrangler.jsonc
 ```
 
-La dirección que devuelve se guarda como variable `VITE_CEREBRO` en los ajustes de Actions del repositorio, y la siguiente publicación ya la usa.
+La dirección que devuelve está guardada como variable `VITE_CEREBRO` en los ajustes de Actions del repositorio. Si cambian los datos de una tienda, hay que repetir el primer y el último paso para que la inteligencia artificial también los conozca.
 
 ### Si algo tarda o falla
 

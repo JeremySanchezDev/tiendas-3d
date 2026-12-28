@@ -367,39 +367,26 @@ h2:focus {
     background: var(--hoja-2);
   }
 }
-@media (max-width: 1079px) {
+@media (max-width: 1199px) {
   .barra .solo-ancho {
     display: none;
   }
-}
-@media (max-width: 859px) {
-  /* el nombre deja de verse, pero un lector de pantalla lo sigue leyendo */
-  .barra-botones .compacto span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  /* sin ancho para una fila larga, el nombre baja debajo de su dibujo: nunca queda un icono sin nombre */
   .barra-botones .compacto {
-    width: 2.8235rem;
-    padding: 0;
+    flex-direction: column;
     justify-content: center;
+    gap: 2px;
+    min-width: 3.9rem;
+    padding: 0 0.55rem;
+    font-size: 0.8rem;
+    line-height: 1.1;
   }
   .barra .marca {
     font-size: 1.28rem;
     padding: 0 1.55rem 0.1rem 0.65rem;
   }
 }
-@media (max-width: 499px) {
-  .mi-carretilla {
-    padding: 0 0.7rem;
-  }
-  /* el botón llega al borde: si la cuenta crece, que sea hacia dentro */
-  .cuenta {
-    left: auto;
-    right: 0;
-  }
+@media (max-width: 819px) {
   .suma {
     position: absolute;
     width: 1px;
@@ -407,49 +394,83 @@ h2:focus {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* el botón llega al borde: si la cuenta crece, que sea hacia dentro */
+  .cuenta {
+    left: auto;
+    right: 0;
+  }
+  .mi-carretilla {
+    padding: 0 0.7rem;
+  }
   .barra {
     gap: 6px;
   }
-  /* no caben en la fila: bajan un piso, a mano del pulgar derecho */
-  .barra-botones .baja {
-    position: absolute;
-    top: calc(100% + 0.4706rem);
-    right: 3.2941rem;
-    background: var(--papel);
-    border-radius: 6px;
-    box-shadow: var(--sombra);
+}
+/* celular acostado y angosto: del nombre de la tienda queda el dibujo */
+@media (min-width: 500px) and (max-width: 699px) and (max-height: 520px) {
+  .barra .marca {
+    max-width: 3.4rem;
+    overflow: hidden;
+    white-space: nowrap;
   }
-  .barra-botones .vista {
-    right: 0;
+  .barra-botones .compacto {
+    min-width: 3.3rem;
+    padding: 0 0.3rem;
   }
-  /* a quien habla no se le tapa la cara */
-  body:has(.charla) .barra-botones .baja {
-    display: none;
+}
+/* celular: las acciones van abajo, a mano del pulgar y con su nombre */
+@media (max-width: 499px), (max-width: 699px) and (min-height: 521px) {
+  :root {
+    --barra-baja: 3.6rem;
+  }
+  .barra-botones {
+    position: fixed;
+    inset: auto 0 0;
+    padding: 0 var(--seg-r) var(--seg-b) var(--seg-l);
+    border-radius: 0;
+  }
+  .barra-botones button:is(:first-child, :last-child) {
+    border-radius: 0;
+  }
+  .barra-botones .compacto {
+    flex: 1 1 0;
+    min-width: 0;
+    height: var(--barra-baja);
+    padding: 0 2px;
+    gap: 3px;
   }
   .barra-botones .manos {
-    position: absolute;
-    top: calc(200% + 0.9412rem);
-    right: 0;
+    position: fixed;
+    top: calc(var(--margen) + var(--seg-t) + 110 * var(--px));
+    right: calc(var(--margen) + var(--seg-r));
+    flex-direction: row;
+    gap: 0.45rem;
+    width: auto;
+    height: calc(44 * var(--px));
+    padding: 0 0.8rem 0 0.65rem;
     background: var(--papel);
     border-radius: 6px;
     box-shadow: var(--sombra);
+    font-size: 0.92rem;
   }
-  .barra-botones .manos:disabled,
-  body:has(.ficha[data-abierta="true"], .nota) .barra-botones .manos {
+  .barra-botones .manos:disabled {
     display: none;
   }
-  /* detrás de los ajustes asomarían por arriba */
-  :root:has(#ajustes:popover-open) .barra-botones :is(.baja, .manos) {
+  /* con algo abierto, el sitio es para eso; y detrás de los ajustes no asoma nada */
+  body:has(.charla, .nota, .bandeja, .ficha[data-abierta="true"]) .barra-botones {
+    display: none;
+  }
+  :root:has(#ajustes:popover-open) .barra-botones {
     visibility: hidden;
   }
 }
 @media (max-width: 359px) {
-  .barra .marca svg {
-    display: none;
-  }
-  .barra-botones .solo-icono,
   .barra-botones .compacto {
-    width: 2.5882rem;
+    font-size: 0.72rem;
+  }
+  /* ahí la meta ocupa tres renglones */
+  .barra-botones .manos {
+    top: calc(var(--margen) + var(--seg-t) + 128 * var(--px));
   }
 }
 
@@ -1150,7 +1171,7 @@ h2:focus {
   z-index: 4;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(var(--margen) + 6px + var(--seg-b));
+  bottom: calc(var(--margen) + 6px + var(--seg-b) + var(--barra-baja, 0px));
   width: max-content;
   max-width: min(35.2941rem, calc(100vw - var(--margen) * 2));
   display: flex;

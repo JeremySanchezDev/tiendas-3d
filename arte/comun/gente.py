@@ -39,7 +39,7 @@ PERSONAS = {
             peso=0.42,
             alto=1.67,
             ideal=0.85,
-            etnia=(0.22, 0.66, 0.12),
+            etnia=(0.0, 0.90, 0.10),
             detalles={
                 "nose/nose-scale-horiz-decr": 0.35,
                 "nose/nose-scale-vert-decr": 0.30,
@@ -101,39 +101,39 @@ PERSONAS = {
     "cajero": dict(
         cuerpo=dict(
             hombre=1,
-            vejez=0.14,
-            musculo=0.52,
-            peso=0.62,
-            alto=1.69,
-            etnia=(0.45, 0.37, 0.18),
+            vejez=0.08,
+            musculo=0.60,
+            peso=0.52,
+            alto=1.78,
+            etnia=(0.0, 0.12, 0.88),
             detalles={
-                "nose/nose-hump-incr": 0.45,
-                "cheek/*-cheek-bones-incr": 0.4,
-                "head/head-round": 0.3,
-                "nose/nose-scale-horiz-incr": 0.15,
+                "head/head-oval": 0.35,
+                "chin/chin-jaw-drop-incr": 0.20,
+                "cheek/*-cheek-bones-incr": 0.35,
+                "eyes/*-eye-scale-incr": 0.30,
             },
         ),
         cara=dict(
             sem=11,
-            piel=(168, 114, 84),
-            rubor=(166, 88, 70),
-            sombra=(112, 70, 54),
-            labios=(146, 88, 76),
-            pelo=((17, 13, 12), (62, 46, 38)),
-            ceja=1.25,
-            arco=0.55,
-            densa=1.25,
+            piel=(104, 66, 48),
+            rubor=(118, 58, 46),
+            sombra=(66, 40, 31),
+            labios=(112, 64, 58),
+            pelo=((12, 10, 10), (40, 32, 28)),
+            ceja=1.15,
+            arco=0.6,
+            densa=1.3,
             cejas=0.74,
-            brillo=0.46,
-            lunares=6,
-            ojera=0.30,
-            vejez=0.35,
-            barba=0.55,
-            sonroja=0.75,
+            brillo=0.50,
+            lunares=2,
+            ojera=0.14,
+            barba=0.45,
+            sonroja=0.4,
+            tersa=0.3,
         ),
         linea="hombre",
-        gesto=sonrie(0.26),
-        estilo=dict(hacia=(0.10, 8.30, -0.10), borde=0.05, alza=0.004, copete="lado", rapado=(6.95, 7.62)),
+        gesto=sonrie(0.30),
+        estilo=dict(hacia=(0.0, 8.30, -0.10), borde=0.05, alza=0.0055, rapado=(6.95, 7.62)),
         lentes=True,
     ),
     # un cliente que mira tarjetas gráficas
@@ -141,79 +141,84 @@ PERSONAS = {
         cuerpo=dict(
             hombre=1,
             vejez=0,
-            musculo=0.48,
-            peso=0.42,
-            alto=1.73,
-            etnia=(0.36, 0.48, 0.16),
-            detalles={"nose/nose-hump-incr": 0.3, "head/head-oval": 0.3, "chin/chin-jaw-drop-incr": 0.15},
+            musculo=0.54,
+            peso=0.44,
+            alto=1.80,
+            etnia=(0.0, 1.0, 0.0),
+            detalles={
+                "eyes/*-eye-scale-incr": 0.35,
+                "nose/nose-hump-incr": 0.25,
+                "head/head-oval": 0.30,
+                "chin/chin-jaw-drop-incr": 0.25,
+                "chin/chin-width-incr": 0.15,
+            },
         ),
         cara=dict(
             sem=21,
-            piel=(182, 128, 98),
-            rubor=(182, 96, 78),
-            sombra=(124, 78, 60),
-            labios=(160, 96, 86),
-            pelo=((22, 15, 12), (92, 62, 42)),
-            ceja=1.1,
-            arco=0.7,
+            piel=(222, 176, 152),
+            rubor=(220, 124, 108),
+            sombra=(164, 112, 92),
+            labios=(184, 108, 100),
+            pelo=((66, 42, 26), (164, 116, 74)),
+            ceja=1.05,
+            arco=0.65,
             densa=1.1,
             cejas=0.68,
-            brillo=0.44,
-            lunares=5,
-            ojera=0.20,
-            barba=0.10,
-            pecas=0.0,
+            brillo=0.34,
+            lunares=3,
+            ojera=0.12,
+            barba=0.32,
+            vello=(98, 66, 44),
+            pecas=0.20,
+            iris=((44, 62, 74), (120, 150, 164)),
         ),
         linea="hombre",
-        gesto=sonrie(0.10),
-        estilo=dict(hacia=(0.06, 8.30, -0.14), borde=0.05, alza=0.005, copete="flequillo", rapado=(6.85, 7.45)),
+        gesto=sonrie(0.14),
+        estilo=dict(hacia=(0.10, 8.30, -0.10), borde=0.05, alza=0.005, copete="lado", rapado=(6.85, 7.45)),
     ),
     # una clienta que compra para su familia
     "clienta": dict(
         cuerpo=dict(
             hombre=0,
-            vejez=0.34,
-            musculo=0.48,
-            peso=0.64,
-            alto=1.55,
-            etnia=(0.55, 0.29, 0.16),
+            vejez=0.26,
+            musculo=0.50,
+            peso=0.56,
+            alto=1.63,
+            ideal=0.75,
+            etnia=(0.0, 0.70, 0.30),
             detalles={
-                "nose/nose-hump-incr": 0.5,
-                "cheek/*-cheek-bones-incr": 0.45,
-                "head/head-round": 0.45,
-                "chin/chin-width-decr": 0.40,
-                "chin/chin-prominent-decr": 0.35,
-                "chin/chin-height-decr": 0.20,
-                "eyes/*-eye-scale-incr": 0.30,
-                "mouth/mouth-upperlip-volume-incr": 0.30,
+                "nose/nose-scale-horiz-decr": 0.20,
+                "nose/nose-point-width-decr": 0.20,
+                "head/head-oval": 0.40,
+                "head/head-fat-decr": 0.20,
+                "chin/chin-width-decr": 0.45,
+                "chin/chin-triangle": 0.15,
+                "eyes/*-eye-scale-incr": 0.60,
+                "cheek/*-cheek-bones-incr": 0.40,
+                "mouth/mouth-upperlip-volume-incr": 0.35,
                 "mouth/mouth-lowerlip-volume-incr": 0.35,
-                "eyebrows/eyebrows-trans-up": 0.35,
-                "eyebrows/eyebrows-trans-backward": 0.45,
-                "forehead/forehead-trans-backward": 0.25,
-                "cheek/*-cheek-volume-incr": 0.40,
-                "nose/nose-scale-horiz-decr": 0.15,
             },
         ),
         cara=dict(
             sem=31,
-            piel=(158, 104, 76),
-            rubor=(166, 84, 68),
-            sombra=(106, 66, 52),
-            labios=(148, 78, 72),
-            pelo=((22, 17, 16), (92, 76, 68)),
-            ceja=0.62,
-            arco=1.0,
-            cejas=0.40,
-            brillo=0.40,
-            lunares=6,
-            ojera=0.26,
-            vejez=0.62,
+            piel=(186, 132, 102),
+            rubor=(186, 98, 82),
+            sombra=(126, 82, 64),
+            labios=(164, 84, 80),
+            pelo=((38, 24, 18), (112, 72, 48)),
+            ceja=0.80,
+            arco=0.95,
+            cejas=0.72,
+            brillo=0.34,
+            lunares=2,
+            ojera=0.12,
+            vejez=0.25,
+            tersa=0.4,
+            delineado=0.5,
         ),
         linea="mujer",
         gesto=sonrie(0.30),
-        estilo=dict(
-            hacia=(0, 6.95, -0.42), borde=0.06, alza=0.0135, trenza=True, raya=True, sueltos=0.75, aretes=0.0072
-        ),
+        estilo=dict(hacia=(0, 6.95, -0.42), borde=0.06, alza=0.0110, melena=0.17, onda=0.75, aretes=0.0055),
     ),
     # ── la gente del vivero
     # quien cuida las plantas y asesora
@@ -226,7 +231,7 @@ PERSONAS = {
             peso=0.40,
             alto=1.69,
             ideal=0.85,
-            etnia=(0.08, 0.86, 0.06),
+            etnia=(0.0, 1.0, 0.0),
             detalles={
                 "nose/nose-scale-horiz-decr": 0.45,
                 "nose/nose-point-width-decr": 0.40,
@@ -287,40 +292,41 @@ PERSONAS = {
         casa="vivero",
         cuerpo=dict(
             hombre=1,
-            vejez=0.42,
-            musculo=0.50,
-            peso=0.58,
-            alto=1.66,
-            etnia=(0.42, 0.30, 0.28),
+            vejez=0.40,
+            musculo=0.54,
+            peso=0.56,
+            alto=1.74,
+            etnia=(0.0, 1.0, 0.0),
             detalles={
                 "nose/nose-hump-incr": 0.35,
-                "nose/nose-scale-horiz-incr": 0.25,
-                "cheek/*-cheek-bones-incr": 0.35,
-                "head/head-oval": 0.35,
-                "chin/chin-width-incr": 0.2,
+                "head/head-oval": 0.25,
+                "chin/chin-width-incr": 0.25,
+                "chin/chin-jaw-drop-incr": 0.15,
             },
         ),
         cara=dict(
             sem=57,
-            piel=(142, 94, 68),
-            rubor=(148, 76, 60),
-            sombra=(94, 58, 46),
-            labios=(132, 78, 68),
-            pelo=((46, 42, 41), (150, 144, 140)),
+            piel=(206, 156, 130),
+            rubor=(206, 114, 98),
+            sombra=(148, 100, 82),
+            labios=(168, 100, 92),
+            pelo=((96, 92, 90), (206, 202, 198)),
             ceja=1.0,
             arco=0.5,
             densa=1.0,
             cejas=0.62,
-            brillo=0.44,
-            lunares=8,
-            ojera=0.32,
-            vejez=0.70,
-            barba=0.30,
-            sonroja=0.7,
+            brillo=0.36,
+            lunares=4,
+            ojera=0.22,
+            vejez=0.60,
+            barba=0.62,
+            vello=(98, 92, 88),
+            sonroja=0.8,
+            iris=((52, 66, 58), (134, 150, 128)),
         ),
         linea="hombre",
-        gesto=sonrie(0.30),
-        estilo=dict(hacia=(-0.10, 8.30, -0.10), borde=0.05, alza=0.004, copete="lado", rapado=(6.95, 7.62)),
+        gesto=sonrie(0.34),
+        estilo=dict(hacia=(-0.10, 8.30, -0.10), borde=0.05, alza=0.005, copete="lado", rapado=(6.95, 7.62)),
     ),
     # un vecino que siembra en su azotea
     "vecino": dict(
@@ -328,38 +334,39 @@ PERSONAS = {
         polera=(C_(62, 84, 96), C_(222, 206, 172)),
         cuerpo=dict(
             hombre=1,
-            vejez=0.06,
+            vejez=0.05,
             musculo=0.56,
-            peso=0.52,
-            alto=1.75,
-            etnia=(0.30, 0.34, 0.36),
+            peso=0.48,
+            alto=1.77,
+            etnia=(0.0, 0.80, 0.20),
             detalles={
-                "nose/nose-scale-horiz-incr": 0.35,
-                "head/head-round": 0.2,
+                "nose/nose-hump-incr": 0.55,
+                "nose/nose-scale-vert-incr": 0.15,
+                "head/head-oval": 0.35,
                 "chin/chin-jaw-drop-incr": 0.2,
-                "mouth/mouth-lowerlip-volume-incr": 0.4,
-                "mouth/mouth-upperlip-volume-incr": 0.3,
+                "eyes/*-eye-scale-incr": 0.30,
+                "mouth/mouth-lowerlip-volume-incr": 0.25,
             },
         ),
         cara=dict(
             sem=66,
-            piel=(122, 80, 58),
-            rubor=(136, 70, 56),
-            sombra=(82, 52, 42),
-            labios=(122, 72, 64),
-            pelo=((15, 12, 11), (54, 42, 36)),
-            ceja=1.2,
+            piel=(168, 116, 86),
+            rubor=(168, 90, 72),
+            sombra=(112, 72, 55),
+            labios=(144, 84, 76),
+            pelo=((18, 14, 12), (66, 48, 38)),
+            ceja=1.45,
             arco=0.6,
-            densa=1.2,
-            cejas=0.72,
-            brillo=0.46,
-            lunares=4,
-            ojera=0.18,
-            barba=0.62,
+            densa=1.4,
+            cejas=0.80,
+            brillo=0.42,
+            lunares=3,
+            ojera=0.20,
+            barba=0.80,
         ),
         linea="hombre",
-        gesto=sonrie(0.18),
-        estilo=dict(hacia=(0.10, 8.30, -0.10), borde=0.05, alza=0.004, copete="lado", rapado=(6.85, 7.50)),
+        gesto=sonrie(0.22),
+        estilo=dict(hacia=(0.06, 8.30, -0.14), borde=0.05, alza=0.006, copete="lado", rapado=(6.75, 7.35)),
         lentes=True,
     ),
     # una vecina que cocina con lo que siembra
@@ -367,38 +374,43 @@ PERSONAS = {
         casa="vivero",
         cuerpo=dict(
             hombre=0,
-            vejez=0.10,
-            musculo=0.48,
-            peso=0.47,
-            alto=1.63,
-            etnia=(0.34, 0.50, 0.16),
+            vejez=0.02,
+            musculo=0.54,
+            peso=0.44,
+            alto=1.70,
+            ideal=0.8,
+            etnia=(0.0, 0.15, 0.85),
             detalles={
-                "nose/nose-hump-incr": 0.18,
                 "head/head-oval": 0.45,
-                "chin/chin-width-decr": 0.35,
-                "eyes/*-eye-scale-incr": 0.25,
-                "cheek/*-cheek-bones-incr": 0.3,
-                "mouth/mouth-upperlip-volume-incr": 0.25,
-                "eyebrows/eyebrows-trans-up": 0.2,
+                "head/head-fat-decr": 0.30,
+                "chin/chin-width-decr": 0.40,
+                "chin/chin-triangle": 0.15,
+                "nose/nose-scale-horiz-decr": 0.20,
+                "eyes/*-eye-scale-incr": 0.60,
+                "eyes/*-eye-corner2-up": 0.20,
+                "cheek/*-cheek-bones-incr": 0.50,
             },
         ),
         cara=dict(
             sem=72,
-            piel=(204, 154, 124),
-            rubor=(196, 112, 94),
-            sombra=(148, 98, 76),
-            labios=(172, 92, 86),
-            pelo=((40, 25, 18), (126, 84, 54)),
-            ceja=0.9,
-            arco=1.1,
-            brillo=0.34,
-            lunares=9,
-            ojera=0.18,
-            pecas=0.35,
+            piel=(122, 78, 56),
+            rubor=(142, 70, 56),
+            sombra=(78, 48, 37),
+            labios=(136, 70, 66),
+            pelo=((14, 11, 10), (54, 38, 30)),
+            ceja=0.90,
+            arco=0.95,
+            cejas=0.78,
+            brillo=0.44,
+            lunares=1,
+            ojera=0.06,
+            sonroja=0.5,
+            tersa=0.6,
+            delineado=0.7,
         ),
         linea="mujer",
-        gesto=sonrie(0.28),
-        estilo=dict(hacia=(0, 7.72, -0.62), borde=0.06, alza=0.0115, cola=True, sueltos=1.1, aretes=0.0050),
+        gesto=sonrie(0.34, 0.12),
+        estilo=dict(hacia=(0, 7.72, -0.62), borde=0.06, alza=0.0150, cola=True, sueltos=0.5, aretes=0.0085),
     ),
 }
 
@@ -490,13 +502,24 @@ class Atlas:
         return self.L[-1]
 
     def reparte(self):
+        """Coloca las cartas. Si a alguien ancho no le caben, todas pierden un poco de detalle por igual."""
+        tam = dict(self.tam)
+        for e in (1, 0.97, 0.94, 0.91, 0.88):
+            self.tam = {n: (a, b, k * e) for n, (a, b, k) in tam.items()}
+            self.sitio.clear()
+            falta = self.intenta()
+            if not falta:
+                return
+        raise SystemExit(falta)
+
+    def intenta(self):
         libres = [(0, 0, self.n, self.n)]
         for n in sorted(self.tam, key=lambda n: -max(self.tam[n][0], self.tam[n][1]) * self.tam[n][2]):
             an, al, k = self.tam[n]
             w, h = int(np.ceil(an * k)) + 10, int(np.ceil(al * k)) + 10
             op = [(q[1] + h, q[0], q[1]) for q in libres if q[2] >= w and q[3] >= h]
             if not op:
-                raise SystemExit(f"no cabe {n} {w}x{h}; libres {libres}")
+                return f"no cabe {n} {w}x{h}; libres {libres}"
             _, x, y = min(op)
             self.sitio[n] = (x + 5, y + 5, k)
             F = []
@@ -1649,7 +1672,18 @@ HUESOS = [
     ("ojoD", "cabeza"),
     ("ojoI", "cabeza"),
     ("cola", "cabeza"),
+    # los cuatro dedos largos van juntos: nudillos y puntas; el pulgar, aparte
+    ("dedosD", "manoD"),
+    ("puntasD", "dedosD"),
+    ("pulgarD", "manoD"),
+    ("dedosI", "manoI"),
+    ("puntasI", "dedosI"),
+    ("pulgarI", "manoI"),
+    # gira la mitad que el antebrazo: así el codo dobla redondo y la manga no se parte
+    ("codoD", "brazoD"),
+    ("codoI", "brazoI"),
 ]
+BRAZO = ("brazo", "codo", "ante", "mano", "dedos", "puntas", "pulgar")
 NUM = {n: i for i, (n, _) in enumerate(HUESOS)}
 
 
@@ -1672,7 +1706,9 @@ def reparto(h):
         ("lowerarm02", {"ante" + l: 0.8, "mano" + l: 0.2}),
         ("wrist", {"mano" + l: 1}),
         ("metacarpal", {"mano" + l: 1}),
-        ("finger", {"mano" + l: 1}),
+        ("finger1-1", {"mano" + l: 0.5, "pulgar" + l: 0.5}),
+        ("finger1", {"pulgar" + l: 1}),
+        ("finger", {("dedos" if b.endswith("-1") else "puntas") + l: 1}),
         ("neck01", {"cuello": 0.7, "pecho": 0.3}),
         ("neck02", {"cuello": 1}),
         ("neck03", {"cuello": 0.6, "cabeza": 0.4}),
@@ -1691,6 +1727,11 @@ def pesos_cuerpo(n):
     for h, (i, w) in H.pesos().items():
         for q, k in reparto(h).items():
             W[i, NUM[q]] += w * k
+    for l in "DI":
+        a, b = W[:, NUM["brazo" + l]], W[:, NUM["ante" + l]]
+        m = np.minimum(a, b)
+        W[:, NUM["codo" + l]] = 2 * m
+        W[:, NUM["brazo" + l]], W[:, NUM["ante" + l]] = a - m, b - m
     return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 
 
@@ -1709,6 +1750,10 @@ def articulaciones(M):
             "brazo" + l: j("upperarm01." + q),
             "ante" + l: j("lowerarm01." + q),
             "mano" + l: j("wrist." + q),
+            "dedos" + l: np.mean([j(f"finger{n}-1.{q}") for n in (2, 3, 4, 5)], 0),
+            "puntas" + l: np.mean([j(f"finger{n}-2.{q}") for n in (2, 3, 4, 5)], 0),
+            "pulgar" + l: j("finger1-1." + q),
+            "codo" + l: j("lowerarm01." + q),
             "muslo" + l: j("upperleg01." + q),
             "pierna" + l: j("lowerleg01." + q),
             "pie" + l: j("foot." + q),
@@ -1858,10 +1903,10 @@ def reparte_pesos(P, I, V, W, vueltas=16, sin=(), mangas=()):
         return X / X.sum(1, keepdims=True)
 
     cu = np.unique(H.base()[1]["body"])
-    brazo = lambda s: W[cu][:, [NUM[n + s] for n in ("brazo", "ante", "mano")]].sum(1)
+    brazo = lambda s: W[cu][:, [NUM[n + s] for n in BRAZO]].sum(1)
     X = cerca(cu[brazo("D") + brazo("I") < 0.5])  # el ruedo y las caderas quedan junto a las manos: no deben seguirlas
     for s, k in mangas:
-        X += (cerca(cu[brazo(s) - W[cu][:, NUM["mano" + s]] > 0.5]) - X) * k[:, None]
+        X += (cerca(cu[brazo(s) - W[cu][:, [NUM[n + s] for n in BRAZO[3:]]].sum(1) > 0.5]) - X) * k[:, None]
     for n in sin:
         X[:, NUM[n]] *= 0.02
     X /= X.sum(1, keepdims=True)
@@ -1890,7 +1935,7 @@ def desde_puno(P, I):
     """Cuánto hay que andar por la tela desde cada puño, y cuánto hasta la axila. Así se sabe qué es manga aunque el brazo cuelgue pegado al cuerpo."""
     from persona import bordes
     from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import dijkstra
+    from scipy.sparse.csgraph import connected_components, dijkstra
 
     _, uno, inv = np.unique(np.round(P * 1e5).astype(np.int64), axis=0, return_index=True, return_inverse=True)
     inv = inv.ravel()
@@ -1910,7 +1955,19 @@ def desde_puno(P, I):
         while antes[k] >= 0:
             k = antes[k]
             a = k if Q[k, 1] > Q[a, 1] else a
-        sal[s] = d[inv], d[a], Q[a, 1]
+        # por debajo de la axila, manga y tronco son trozos sueltos: es manga el que tiene el puño. Se baja hasta que de verdad se separan
+        ya = Q[a, 1]
+        suya = np.zeros(len(Q), bool)
+        for h in np.arange(ya - 0.002, Q[puno, 1].min(), -0.002):
+            baja = Q[:, 1] < h
+            k = baja[E].all(1)
+            trozo = connected_components(coo_matrix((np.ones(k.sum()), E[k].T), (len(Q), len(Q))), directed=False)[1]
+            suya = baja & np.isin(trozo, trozo[puno[baja[puno]]])
+            if not suya[ruedo].any():
+                break
+        else:
+            suya[:] = False
+        sal[s] = d[inv], d[a], ya, suya[inv]
     return sal
 
 
@@ -1952,21 +2009,24 @@ def prenda_arriba(at, cfg, M, V, W, carpeta, persona, pieza, corte, pantalon):
         )
         & (G_[:, 0] > hom[0] - 0.012 + 0.10 * np.clip(0.05 - tb, 0, 0.05))
     )
-    for s, (d_, La, ya) in geo.items():
+    for s, (d_, La, ya, suya) in geo.items():
         dc = d_[I].mean(1)
-        mg = np.where(
-            (g[:, 0] * s > 0) & (g[:, 1] < ya + 0.008), dc < La + 0.004, mg
-        )  # bajo la axila manda el camino por la tela
+        # bajo la axila manda el camino por la tela
+        mg = np.where((g[:, 0] * s > 0) & (g[:, 1] < ya + 0.008), (dc < La + 0.004) | suya[I].all(1), mg)
+        mg &= ~((g[:, 0] * s > 0) & (g[:, 1] < ya - 0.012) & ~suya[I].any(1))
     alto = P[:, 1].max() + 0.004
     largo_ = np.linalg.norm(cod - hom)
 
     def sigue(s):
-        d_, La, ya = geo[s]
+        d_, La, ya, suya = geo[s]
         k = np.zeros(len(P))
         k[np.unique(I[mg & (g[:, 0] * s > 0)])] = 1
-        return k * np.where(
-            P[:, 1] < ya, suave(La + 0.005, La - 0.05, d_), suave(0.015, 0.06, (P * vec(s, 1, 1) - hom) @ ub)
-        )
+        v = P * vec(s, 1, 1) - hom
+        largo = suave(0.015, 0.06, v @ ub)
+        # la cara de fuera es toda del brazo; solo por dentro, junto a la axila, se reparte con el tronco
+        fuera = suave(-0.015, 0.015, v @ unit(vec(-ub[1], ub[0], 0)))
+        dentro = np.maximum(suave(La + 0.005, La - min(0.05, La * 0.35), d_), suya * suave(ya, ya - 0.03, P[:, 1]))
+        return k * np.where(P[:, 1] < ya, np.maximum(dentro, largo * fuera), largo)
 
     W_ = reparte_pesos(P, I, V, W, 14, ("cabeza", "manoD", "manoI"), [("D", sigue(1)), ("I", sigue(-1))])
     a = angulo(P, vec(0, 0, -0.015), up, vec(0, 0, -1))
@@ -2620,7 +2680,7 @@ def junta(at, V, M, n, carpeta, aviso, hornea, escribir_glb, cfg, nac):
         },
     )
     # los brazos se mueven: su sombra de contacto apenas se pinta en el cuerpo, y la del cuerpo apenas en ellos
-    b = W[:, [NUM[h + s] for h in ("brazo", "ante", "mano") for s in "DI"]].sum(1)
+    b = W[:, [NUM[h + s] for h in BRAZO for s in "DI"]].sum(1)
     suyo = b[I].mean(1) > 0.5
     oc = lambda J: hornea({n: (P, unit(N), UV, C, J)}, 0.30, 96, suelo=0)[n][3][:, 3]
     junto_, solo, sin_ = oc(I), oc(I[suyo]), oc(I[~suyo])

@@ -186,17 +186,21 @@ export const VOCES: Record<IdPersona, Voz> = {
   asesora: {
     soy: "Soy Maribel, la asesora: un personaje de esta tienda. Te ayudo a elegir y a armar tu computadora.",
     nose: `Eso no lo sé. Pregúntame ${TEMAS}.`,
+    cansa: "Uf, llevo todo el día de pie y ya se me cruzan los cables. Te respondo cortito.",
   },
   cajero: {
     soy: "Soy Wilmer y estoy en la caja: soy un personaje de esta tienda. Te cuento de precios, pagos y envíos.",
     nose: `Ahí no te puedo ayudar. Pregúntame ${TEMAS}.`,
+    cansa: "Perdona, se me juntó la caja y ando corto de cabeza. Voy al grano.",
   },
   cliente: {
     soy: "Soy Renzo, un personaje de esta tienda. Estoy armando mi primera computadora y algo he aprendido.",
     nose: `Uy, de eso no sé. Si es ${TEMAS}, quizá sí.`,
+    cansa: "Ya me dio sueño de tanto comparar piezas. Te digo lo que recuerdo.",
   },
   clienta: {
     soy: "Soy Elvira, un personaje de esta tienda. Tengo una bodega y busco una computadora para llevar las cuentas.",
     nose: `De eso no sabría decirte. Pregúntame ${TEMAS}.`,
+    cansa: "Ando pensando en mi bodega y me distraigo. Te cuento lo que sé.",
   },
 };

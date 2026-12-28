@@ -9,6 +9,7 @@ export interface Tramo {
   va: number;
   de: number;
   boton: string;
+  /** lo que dice el botón si aún no empieza */ empieza?: string;
   hacer(): void;
 }
 export const cumplido = (t: Pick<Tramo, "va" | "de">): boolean => t.va >= t.de;
@@ -20,33 +21,40 @@ const Visto = () => (
   </svg>
 );
 
-/** Siempre a la vista mientras se pasea: a qué se vino y cuánto falta del tramo en curso. */
+/** Siempre a la vista mientras se pasea: a qué se vino, cuánto falta del tramo en curso y un botón que lleva a lo que sigue. */
 export function Meta({ tramos, alVer }: { tramos: readonly Tramo[]; alVer: () => void }) {
   const t = tramos.find((x) => !cumplido(x)),
     n = cumplidos(tramos);
   return (
-    <button type="button" className="meta" onClick={alVer} aria-label={t ? undefined : "Tu meta, cumplida"}>
-      <span className="meta-cuenta" aria-hidden="true">
-        {tramos.map((x) => (
-          <i key={x.id} style={{ "--va": Math.min(1, x.va / x.de) } as CSSProperties} />
-        ))}
-      </span>
-      {t ? (
-        <span>
-          <b>{t.nombre}</b>{" "}
-          {t.de > 1 && (
-            <small>
-              {t.va} de {t.de}
-            </small>
-          )}
-          <span className="oculto">
-            , parte {n + 1} de {tramos.length} de tu meta
-          </span>
+    <div className="meta">
+      <button type="button" className="meta-ver" onClick={alVer} aria-label={t ? undefined : "Tu meta, cumplida"}>
+        <span className="meta-cuenta" aria-hidden="true">
+          {tramos.map((x) => (
+            <i key={x.id} style={{ "--va": Math.min(1, x.va / x.de) } as CSSProperties} />
+          ))}
         </span>
-      ) : (
-        <b>Meta cumplida</b>
+        {t ? (
+          <span>
+            <b>{t.nombre}</b>{" "}
+            {t.de > 1 && (
+              <small>
+                {t.va} de {t.de}
+              </small>
+            )}
+            <span className="oculto">
+              , parte {n + 1} de {tramos.length} de tu meta
+            </span>
+          </span>
+        ) : (
+          <b>Meta cumplida</b>
+        )}
+      </button>
+      {t && (
+        <button type="button" className="meta-ir" onClick={t.hacer}>
+          {t.va ? t.boton : (t.empieza ?? t.boton)}
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 

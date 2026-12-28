@@ -83,6 +83,8 @@ node herramientas/empacar-gente.mjs T vivero viverista=asesora cobrador=cajero v
 node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 ```
 
+Los rasgos, la edad y la talla de cada quien están en `PERSONAS`, dentro de `comun/gente.py`. Cada mano tiene tres huesos además de la muñeca (nudillos, puntas y pulgar) y cada codo uno que gira a medias, para que la manga no se parta. El andar y los gestos no se guardan: los calcula la web (`motor/src/persona.ts` y `motor/src/gente.ts`), que mide el bulto del tronco con ropa (`contorno.ts`) para que ningún brazo entre en él. Para juzgarlos, `herramientas/banco.ts` saca una tira de cuadros de cualquier persona; `motor/pruebas/andar.test.ts` comprueba que nadie se atraviese.
+
 ## Para revisar sin abrir la web
 
 `ver_plantas.py`, `ver_cultivos.py`, `ver_piezas.py`, `ver_gente.py`, `ver_persona.py` y `ver_textura.py` sacan fotos de lo que se está haciendo. Cada uno explica sus opciones en la primera línea.

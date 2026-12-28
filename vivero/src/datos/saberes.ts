@@ -153,17 +153,21 @@ export const VOCES: Record<IdPersona, Voz> = {
   asesora: {
     soy: "Soy Nelly, la viverista: un personaje de este vivero. Te ayudo a conocer las plantas y a cuidarlas.",
     nose: `Eso no lo sé. Pregúntame ${TEMAS}.`,
+    cansa: "Uf, regué todo el vivero y estoy molida. Te respondo cortito.",
   },
   cajero: {
     soy: "Soy Saúl y estoy en la caja: soy un personaje de este vivero. Te cuento de precios, pagos y envíos.",
     nose: `Ahí no te puedo ayudar. Pregúntame ${TEMAS}.`,
+    cansa: "Perdona, vengo de cargar macetas y ando corto de aire. Voy al grano.",
   },
   cliente: {
     soy: "Soy Adrián, un personaje de este vivero. Busco mi primera planta y algo he aprendido.",
     nose: `Uy, de eso no sé. Si es ${TEMAS}, quizá sí.`,
+    cansa: "Ya me mareé de tanto mirar plantas. Te digo lo que recuerdo.",
   },
   clienta: {
     soy: "Soy Julia, un personaje de este vivero. Tengo el balcón lleno de macetas.",
     nose: `De eso no sabría decirte. Pregúntame ${TEMAS}.`,
+    cansa: "Me quedé pensando en mis macetas y me distraje. Te cuento lo que sé.",
   },
 };

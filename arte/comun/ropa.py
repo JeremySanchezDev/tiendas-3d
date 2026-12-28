@@ -54,13 +54,19 @@ def de_pie(V, abre=26, codo=20):
         palma = np.cross(tra, dedo)
         palma = unit(palma) * np.sign(palma @ pul)
         sg = np.sign(np.cross(tra, dedo) @ palma)
-        for n, an in ((2, (10, 18, 10)), (3, (15, 22, 13)), (4, (20, 26, 15)), (5, (24, 28, 16))):
+        # la mano suelta: los dedos se juntan y se recogen, cada uno un poco más que el anterior
+        for n, an in ((2, (15, 28, 16)), (3, (19, 33, 19)), (4, (23, 36, 21)), (5, (27, 38, 22))):
+            d = unit(R @ (j(f"finger{n}-2") - j(f"finger{n}-1")))
+            d = unit(d - palma * (d @ palma))
+            m_ = unit(dedo - palma * (dedo @ palma))
+            junto = eje(palma, 0.8 * np.degrees(np.arctan2(np.cross(d, m_) @ palma, d @ m_)))
             for q_, x in enumerate(an):
-                G[f"finger{n}-{q_ + 1}.{l}"] = eje(tra, sg * x)
+                G[f"finger{n}-{q_ + 1}.{l}"] = eje(tra, sg * x) @ (junto if q_ == 0 else np.eye(3))
         ab = unit(R @ (j("finger1-3") - j("finger1-1")))
         ej = unit(np.cross(ab, palma))
-        G[f"finger1-1.{l}"] = eje(ej, 6)
-        G[f"finger1-2.{l}"] = eje(ej, 10)
+        cierra = np.sign(np.cross(ab, dedo) @ palma)
+        G[f"finger1-1.{l}"] = eje(ej, 10) @ eje(palma, cierra * 16)
+        G[f"finger1-2.{l}"] = eje(ej, 10) @ eje(palma, cierra * 6)
         G[f"finger1-3.{l}"] = eje(ej, 12)
         cad, tob = j("upperleg01"), j("foot")
         G[f"upperleg01.{l}"] = arco(tob - cad, vec(s * 0.098, tob[1], tob[2]) - cad)
@@ -124,6 +130,8 @@ class Medidas:
         self.hombro, self.codo, self.mano = (E[f"{n}.R"][1] for n in ("upperarm01", "lowerarm01", "wrist"))
         self.cadera, self.rodilla, self.tobillo = (E[f"{n}.R"][1] for n in ("upperleg01", "lowerleg01", "foot"))
         self.cuello = E["neck01"][1]
+        y = V[cu][np.abs(V[cu, 0]) < 0.004, 1]
+        self.tiro = y[y > self.rodilla[1] + 0.1].min() - 0.035  # la costura, algo por debajo de la entrepierna
         self.pelvis = H.articulacion(V, "pelvis")
         T = cu[(br[cu] < 0.30)]
         T = T[(V[T, 1] > self.cadera[1] - 0.06) & (V[T, 1] < self.cuello[1] + 0.05)]
@@ -149,7 +157,8 @@ class Medidas:
         L = cu[(pi[cu] > 0.8) & (V[cu, 0] > 0)]
         self.pierna = []
         for y in np.linspace(self.cadera[1] - 0.09, self.tobillo[1] + 0.035, 9):
-            q = V[L][np.abs(V[L, 1] - y) < 0.018]
+            # en piernas largas los anillos de la malla quedan más separados
+            q = next(q for h in (0.018, 0.026, 0.038, 0.06) if len(q := V[L][np.abs(V[L, 1] - y) < h]) >= 8)
             a, b = np.percentile(q[:, [0, 2]], 2, axis=0), np.percentile(q[:, [0, 2]], 98, axis=0)
             self.pierna.append((y, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, max(b - a) / 2))
         self.pierna = np.array(self.pierna)
@@ -170,6 +179,10 @@ class Medidas:
 
 ESP = vec(-1, 1, 1)
 espejo = lambda P: np.concatenate([np.abs(np.asarray(P, float)[..., :1]), np.asarray(P, float)[..., 1:]], -1)
+
+
+# media separación entre dos telas vecinas: algo más que un paso de la malla, para que nunca se suelden
+RENDIJA = 0.0125
 
 
 def arriba(M, corte):
@@ -196,6 +209,7 @@ def arriba(M, corte):
         A += B
         ra += [np.interp(f, np.linspace(0.05, 0.95, 8), M.ante) + ho * k for f, k in ((0.5, 0.9), (0.98, 0.6))]
     ra[0] = min(ra[0], 0.058 + ho)
+    axila = hom[1] - (0.095 if e <= 1 else 0.120)
 
     def f(P):
         Q = espejo(P)
@@ -211,9 +225,14 @@ def arriba(M, corte):
             ),
             0.05,
         )
-        return une(d, cadena(Q, A, ra, 0.03), 0.026 if e <= 1 else 0.040)
+        a = cadena(Q, A, ra, 0.03)
+        # bajo la axila, la manga y el tronco son dos telas: sin esta rendija, con el brazo pegado al cuerpo nacerían soldadas
+        hueco = np.minimum(RENDIJA - np.abs(a - d) / 2, axila - P[..., 1])
+        return np.maximum(une(d, a, 0.026 if e <= 1 else 0.040), hueco)
 
     f.tronco = lambda P: tronco(P, t)
+    # lo que es manga aunque roce el costado: también hay que cortarlo, o queda una lengüeta en el puño
+    f.manga = lambda P: (cadena(espejo(P), A, ra, 0.03) < tronco(P, t)) & (P[..., 1] < axila)
     return f
 
 
@@ -232,7 +251,8 @@ def abajo(M, corte):
     def f(P):
         Q = espejo(P)
         d = tronco(P, t)
-        return une(d, cadena(Q, A, ra, 0.02), 0.045)
+        # y cada pierna del pantalón es suya, por anchas que sean las dos
+        return np.maximum(une(d, cadena(Q, A, ra, 0.02), 0.045), np.minimum(RENDIJA - Q[..., 0], M.tiro - P[..., 1]))
 
     return f
 
@@ -353,7 +373,8 @@ def coser(M, campo, prenda, paso=0.0125, bajo=None, cuello=None, corte=None, aba
                 m * e,
                 float((m * e) @ (q * e)),
                 paso * 0.3,
-                (np.linalg.norm(P * e - p0 - ((P * e - p0) @ m)[:, None] * m, axis=1) < 0.086) & (f.tronco(P) > 0.012),
+                (np.linalg.norm(P * e - p0 - ((P * e - p0) @ m)[:, None] * m, axis=1) < 0.086)
+                & ((f.tronco(P) > 0.012) | f.manga(P)),
             )
         P, I = tapar(P, I)
         Q = espejo(P)

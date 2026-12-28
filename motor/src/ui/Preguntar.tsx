@@ -3,6 +3,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { consultar, hayCerebro, LARGO } from "../cerebro";
 import { cortesia, type Dato, type Saberes, type Voz } from "../saberes";
 
+/** A quién ya se le acabaron las fuerzas: su excusa se oye una vez por visita. */
+const cansados = new Set<string>();
 export interface Respuesta {
   pregunta: string;
   /** null: está pensando */ texto: string | null;
@@ -41,7 +43,10 @@ export function usePreguntas(
     void consultar({ tienda, quien, pregunta: t, antes: antes.current }, c.signal).then((r) => {
       if (c.signal.aborted) return;
       antes.current = [...antes.current, t].slice(-2);
-      setRespuesta({ pregunta: t, texto: r ?? propia });
+      if (r) cansados.delete(quien);
+      const excusa = !r && !cansados.has(quien) ? `${voz.cansa} ` : "";
+      if (excusa) cansados.add(quien);
+      setRespuesta({ pregunta: t, texto: r ?? excusa + propia });
     });
   };
   return { respuesta, pregunta };

@@ -244,7 +244,7 @@ def piel(B, N, U0, r3, cfg, mascara, parpados):
         lin = np.interp(
             x, [0, 0.10, 0.24, 0.30, 0.42, 0.56, 0.66, 0.70], [6.86, 6.84, 6.80, 6.70, 6.70, 6.86, 7.06, 7.12]
         )
-        lin2 = 5.98 - 0.12 * np.clip(0.4 - x, 0, 1)
+        lin2 = 6.09 - 0.12 * np.clip(0.4 - x, 0, 1)
         zb = (
             suave(lin + 0.035, lin - 0.055, y + 0.022 * n1)
             * suave(lin2 - 0.12, lin2 + 0.14, y + 0.03 * n1)
@@ -261,8 +261,11 @@ def piel(B, N, U0, r3, cfg, mascara, parpados):
         col = mez(col, col * (0.74, 0.74, 0.79), zb * min(1, den * 1.5))
         col = mez(
             col,
-            C_(38, 29, 26),
-            zb * suave(0.62 - 0.45 * den, 1.0 - 0.25 * den, gr * 0.5 + 0.5) * min(0.8, 0.30 + den * 0.8),
+            C_(*cfg.get("vello", (38, 29, 26))),
+            # una sombra pareja debajo y los pelos encima: solo con puntos parece tierra
+            zb
+            * (0.38 * den + 0.62 * suave(0.45 - 0.45 * den, 1.0 - 0.25 * den, gr * 0.5 + 0.5))
+            * min(0.8, 0.22 + den * 0.7),
         )
         ru = ru + 0.14 * zb
         h = h + zb * gr * 0.9

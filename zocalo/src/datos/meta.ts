@@ -24,6 +24,7 @@ export const tramos = (l: Logros): Omit<Tramo, "hacer">[] => [
     va: l.vistas.length,
     de: LAS_OCHO.length,
     boton: "Ver la siguiente",
+    empieza: "Empezar",
   },
   {
     id: "clase",
