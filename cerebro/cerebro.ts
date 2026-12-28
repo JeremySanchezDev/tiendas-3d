@@ -11,14 +11,14 @@ interface Entorno {
   /** otros modelos y otro plazo, para cuando corre en el equipo de uno */ modelos?: readonly string[];
   espera?: number;
 }
-/** Se turnan. Si uno falla o ya no tiene cuota, sigue el otro. */
+/** Contesta el primero, que es el que mejor conversa. Los demás son suplentes: entran si falla o tarda. */
 export const MODELOS = [
-  "@cf/qwen/qwen3-30b-a3b-fp8",
   "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/ibm-granite/granite-4.0-h-micro",
+  "@cf/zai-org/glm-4.7-flash",
+  "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
 ];
 const LARGO = 200,
-  ESPERA = 3000;
+  /** al titular se le espera más; en total, menos de lo que aguanta la tienda */ ESPERA = [4500, 2600, 2600];
 const TIENDAS: Record<string, { saberes: Saberes; voces: Record<string, Voz>; trata: string }> = {
   "tornillo-suelto": {
     saberes: PIEZAS,
@@ -36,7 +36,7 @@ export const instrucciones = (
   voz: Voz,
   trata: string,
   datos: readonly Dato[],
-): string => `Eres un personaje de una tienda en 3D y conversas con quien la visita. ${voz.soy}
+): string => `Eres un personaje de una tienda en 3D y conversas con quien la visita. Quién eres, dicho por ti: «${voz.soy}»
 Tu carácter: ${voz.vida}
 Lo tuyo es ${trata}. Pero eres sociable: también conversas de la vida diaria.
 
@@ -47,6 +47,7 @@ Empieza SIEMPRE tu respuesta con una de estas dos marcas:
 Cómo conversas:
 - En español del Perú, natural, cálido y de tú, como una persona de verdad. Dos o tres frases cortas, sin listas, sin emojis y sin enlaces.
 - A un cumplido, agradécelo con gracia y sin coquetear. A una broma, síguela.
+- Ya se conocen: no te presentes ni digas tu nombre o tu papel, salvo que te pregunten quién eres. No sabes cómo se llama el visitante.
 - Contesta primero lo que te dijeron. Si viene al caso, enlaza con la tienda; no lo fuerces ni repitas en qué puedes ayudar.
 - De temas ajenos (deportes, música, comida, el clima) opina en corto según tu carácter. No inventes noticias ni resultados. De política, religión o salud no opines.
 - Si te preguntan si eres real, di la verdad con buen humor: eres un personaje y te mueve una inteligencia artificial.
@@ -75,6 +76,7 @@ export function limpiar(crudo: string): string | null {
   if (llano(m[1]!) === "no") return "";
   const limpio = t
     .slice(m[0].length)
+    .replace(/\[\s*(s[ií]|no)\s*\]/gi, "")
     .replace(/https?:\/\/\S+|www\.\S+/g, "")
     .replace(/[*_#`>]+/g, "")
     .replace(/\s+/g, " ")
@@ -85,11 +87,16 @@ export function limpiar(crudo: string): string | null {
     fin = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("? "));
   return fin > 80 ? corte.slice(0, fin + 1) : `${corte.trimEnd()}…`;
 }
+/** Algunos modelos recitan quiénes son antes de contestar: se quita, salvo que se lo hayan preguntado. */
+export const sinPresentarse = (t: string, soy: string, pregunta: string): string => {
+  if (/quien (eres|sos|es usted)|como te llamas|tu nombre|presentate/.test(llano(pregunta))) return t;
+  const resto = t.startsWith(soy) ? t.slice(soy.length).trim() : t;
+  return resto || t;
+};
 const plazo = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("tarda")), ms))]);
 
 const frase = (x: unknown): string => (typeof x === "string" ? x.trim().slice(0, LARGO) : "");
-let turno = 0;
 export default {
   async fetch(q: Request, e: Entorno): Promise<Response> {
     const origen = q.headers.get("origin") ?? "",
@@ -134,23 +141,23 @@ export default {
           content: `${antes.length ? `Antes te dijo: ${antes.map((a) => `«${a}»`).join(", ")}.\n` : ""}El visitante te dice: «${pregunta}»`,
         },
       ],
-      L = e.modelos ?? MODELOS,
-      desde = turno++;
-    for (let i = 0; i < L.length; i++) {
+      L = e.modelos ?? MODELOS;
+    for (const [i, modelo] of L.entries()) {
       try {
         const r = await plazo(
-          e.AI.run(L[(desde + i) % L.length]!, {
+          e.AI.run(modelo, {
             messages: mensajes,
             max_tokens: 220,
             temperature: 0.6,
             chat_template_kwargs: { enable_thinking: false },
           }),
-          e.espera ?? ESPERA,
+          e.espera ?? ESPERA[i] ?? 2600,
         );
         const t = limpiar(textoDe(r));
-        if (t !== null) return di(200, { texto: t || NO_VA });
-      } catch {
-        // cuota agotada, modelo caído o lento: prueba el siguiente
+        if (t !== null) return di(200, { texto: sinPresentarse(t, voz.soy, pregunta) || NO_VA });
+      } catch (x) {
+        // cuota agotada, modelo retirado, caído o lento: prueba el siguiente y queda dicho en el registro
+        console.warn(modelo, (x as Error)?.message);
       }
     }
     return di(503, { error: "cansada" });

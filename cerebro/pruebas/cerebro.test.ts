@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { consultar, despertar } from "@motor/cerebro";
-import servicio, { limpiar, MODELOS, NO_VA } from "../cerebro";
+import servicio, { limpiar, MODELOS, NO_VA, sinPresentarse } from "../cerebro";
 
 const CASA = "https://jeremysanchezdev.github.io";
 type Corre = (m: string, e: { messages: { role: string; content: string }[] }) => unknown;
@@ -52,7 +52,14 @@ describe("el servicio", () => {
       }),
     );
     expect(await r.json()).toEqual({ texto: "Vale, sí." });
-    expect([...usados].sort()).toEqual([...MODELOS].sort());
+    expect(usados).toEqual(MODELOS.slice(0, usados.length));
+    expect(limpiar("[SI] Va un chiste. [NO]")).toBe("Va un chiste.");
+  });
+  it("no recita quién es, salvo que se lo pregunten", () => {
+    const soy = "Soy Wilmer y estoy en la caja.";
+    expect(sinPresentarse(`${soy} Va un chiste.`, soy, "cuéntame un chiste")).toBe("Va un chiste.");
+    expect(sinPresentarse(`${soy} Mucho gusto.`, soy, "¿Quién eres?")).toBe(`${soy} Mucho gusto.`);
+    expect(sinPresentarse(soy, soy, "hola")).toBe(soy);
   });
   it("si todos se cansan, lo dice", async () => {
     const r = await servicio.fetch(
