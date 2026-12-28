@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { cerebroDeCasa } from "./cerebro/casa.ts";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 
 /** `virtual:pesos`: cuánto pesa cada archivo que se baja al abrir. Con eso la barra de carga avanza por bytes y no por archivos. */
@@ -48,12 +47,7 @@ export const tienda = (nombre: string, puerto: number): UserConfig =>
     base: "./",
     // cada tienda con la suya: si las dos se abren a la vez, compartirla las hace pisarse
     cacheDir: fileURLToPath(new URL(`./node_modules/.vite/${nombre}`, import.meta.url)),
-    plugins: [
-      cerebroDeCasa(),
-      react(),
-      fisicaAparte(),
-      pesos(fileURLToPath(new URL(`./${nombre}/public/recursos`, import.meta.url))),
-    ],
+    plugins: [react(), fisicaAparte(), pesos(fileURLToPath(new URL(`./${nombre}/public/recursos`, import.meta.url)))],
     resolve: { alias: { "@motor": fileURLToPath(new URL("./motor/src", import.meta.url)) } },
     optimizeDeps: { exclude: ["@dimforge/rapier3d-compat"] },
     server: { port: puerto, host: "127.0.0.1", fs: { allow: [fileURLToPath(new URL(".", import.meta.url))] } },

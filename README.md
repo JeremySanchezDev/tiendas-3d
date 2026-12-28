@@ -79,8 +79,6 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 
 A cualquiera de la tienda se le puede escribir una pregunta. Responde con lo que la propia tienda sabe: fichas, cuidados, pasos de armado y precios. Eso ocurre dentro del navegador, sin costo ni conexión.
 
-Al abrir una tienda en un equipo que tiene [OpenCode](https://opencode.ai/docs/) instalado (`npm run vivero` o `npm run zocalo`), contesta una inteligencia artificial con ese mismo contenido delante. Usa los modelos gratis de OpenCode, que arranca oculto con la primera pregunta, solo atiende a ese equipo, no puede leer archivos ni ejecutar nada y se cierra con la tienda. Cuando su cuota gratis se acaba, vuelve a responder la tienda sola y se reintenta a los diez minutos. OpenCode no va incluido aquí ni en la web publicada: su programa tiene [licencia MIT](https://github.com/anomalyco/opencode/blob/dev/LICENSE), y sus modelos gratis son un servicio aparte, con [condiciones propias](https://opencode.ai/legal/terms-of-service).
-
 En la web publicada contesta el servicio de `cerebro/`. Corre en [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), de Cloudflare, dentro de su cuota gratis diaria, con un modelo titular y dos suplentes por si falla o Cloudflare lo retira. Cuando se cansan, tardan o se acaba la cuota, cada persona da su excusa una vez y sigue contestando con lo que sabe; la cuota se renueva cada día. El papel de cada persona se fija en el servicio, que solo atiende a estas dos webs, limita las preguntas por minuto y descarta lo que no es del tema.
 
 ```sh
