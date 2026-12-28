@@ -26,23 +26,62 @@ async function mirar(tienda: string, mira: number, aspecto: number, x = 2, z = -
       new Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(p.grupo.matrixWorld),
     ),
     n = huesos.length / 2;
-  return { p, manos, huesos, n, vista: huesos.map((h) => h.clone().project(c)) };
+  return { p, c, manos, huesos, n, vista: huesos.map((h) => h.clone().project(c)) };
 }
 describe.each(["vivero", "zocalo"])("las manos propias en %s", (tienda) => {
   it.each([
     ["horizontal", 1.7],
     ["vertical", 0.5],
-  ])("mirando al frente se ven las dos, en %s", async (_, aspecto) => {
-    const { vista, n } = await mirar(tienda, -0.2, aspecto);
-    [0, 1].forEach((i) => {
-      // de la base de los dedos a sus puntas, dentro de la vista, abajo y cada una en su lado
-      for (const v of vista.slice(i * n + 2, (i + 1) * n)) {
-        expect(Math.abs(v.x)).toBeLessThan(1);
-        expect(v.y).toBeGreaterThan(-1.05);
-        expect(v.y).toBeLessThan(-0.2);
-        expect(v.x * (i ? -1 : 1)).toBeGreaterThan(0.05);
+  ])("quieta y mirando al frente, los brazos cuelgan fuera de la vista, en %s", async (_, aspecto) => {
+    const { huesos, vista } = await mirar(tienda, -0.2, aspecto);
+    for (const v of vista) expect(Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1).toBe(false);
+    for (const h of huesos) expect(h.y).toBeLessThan(1.25);
+  });
+  it.each([
+    ["andando", 1.3],
+    ["deprisa", 2.8],
+  ])("%s asoman por abajo, de una en una, y vuelven a salir", async (_, v) => {
+    const { p, c, manos, n } = await mirar(tienda, -0.2, 1.7),
+      s = Math.sin(0.7),
+      k = Math.cos(0.7),
+      veces = [0, 0, 0],
+      w = new Vector3();
+    for (let i = 1; i <= 240; i++) {
+      const d = (v * i) / 60,
+        x = 2 - s * d,
+        z = -1 - k * d;
+      c.position.set(x - s * 0.11, 1.66, z - k * 0.11);
+      c.updateMatrixWorld();
+      p.paso(1 / 60, { x, z, giro: 0.7, mira: 0.7, cabeceo: -0.2, ojos: c });
+      p.grupo.updateMatrixWorld();
+      const alta = [0, 1].map((l) =>
+        Math.max(
+          ...manos.skeleton.bones.slice(l * n + 1, (l + 1) * n).map((b) => {
+            w.setFromMatrixPosition(b.matrixWorld).applyMatrix4(p.grupo.matrixWorld).project(c);
+            return w.z < 1 ? w.y : -9;
+          }),
+        ),
+      );
+      for (const y of alta) expect(y).toBeLessThan(-0.55);
+      if (i > 60) {
+        if (alta[0]! > -1) veces[0]!++;
+        if (alta[1]! > -1) veces[1]!++;
+        if (alta[0]! > -1 && alta[1]! > -1) veces[2]!++;
       }
-    });
+    }
+    for (const l of [0, 1]) {
+      expect(veces[l]).toBeGreaterThan(8);
+      expect(veces[l]).toBeLessThan(110);
+    }
+    expect(veces[2]).toBe(0);
+  });
+  it("al bajar la mirada se ven las dos", async () => {
+    const { vista, n } = await mirar(tienda, -1.25, 1.7);
+    for (const l of [0, 1])
+      for (const v of vista.slice(l * n + 1, (l + 1) * n)) {
+        expect(Math.abs(v.x)).toBeLessThan(1);
+        expect(Math.abs(v.y)).toBeLessThan(1);
+      }
   });
   it("van derechas: los dedos siguen al antebrazo, sin torcer la muñeca más de lo que puede", async () => {
     for (const mira of [-0.2, -1.3]) {

@@ -1504,7 +1504,6 @@ export class Mundo {
       mira: j.giro,
       cabeceo: j.mira,
       ojos: yo ? this.etapa.camara : undefined,
-      atenta: !!this.lee,
       ...(this.llevar.empuja ? { manijas: c.asas() } : {}),
       empuja: this.llevar.empuja && (j.rapidez > 0.06 || Math.abs(j.w) > 0.12 || c.levantada > 0.3),
     });

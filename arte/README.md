@@ -86,7 +86,7 @@ node herramientas/empacar-gente.mjs T vivero viverista=asesora cobrador=cajero v
 node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 ```
 
-Quien visita lleva manos aparte (`comun/manos.py`), con un hueso por falange, porque en primera persona se ven a un palmo: mirando al frente solo se dibujan ellas y al bajar la vista aparece el cuerpo, sin la cabeza (`motor/src/manos.ts` y `Persona.partes`). `motor/pruebas/manos.test.ts` comprueba que queden derechas y dentro de la vista.
+Quien visita lleva manos aparte (`comun/manos.py`), con un hueso por falange, porque en primera persona se ven a un palmo: al andar asoma la que va hacia delante, y al bajar la vista aparece el cuerpo, sin la cabeza (`motor/src/manos.ts` y `Persona.partes`). `motor/pruebas/manos.test.ts` comprueba que cuelguen, asomen de una en una y queden derechas.
 
 Los rasgos, la edad y la talla de cada quien están en `PERSONAS`, dentro de `comun/gente.py`. Cada mano tiene tres huesos además de la muñeca (nudillos, puntas y pulgar) y cada codo uno que gira a medias, para que la manga no se parta. El ciclo de andar se anima en Blender (`comun/andar.py` deja sus curvas en `motor/src/andar.json`); dónde pisa cada pie, los giros y los gestos los calcula la web (`motor/src/persona.ts` y `motor/src/gente.ts`), que mide el bulto del tronco con ropa (`contorno.ts`) para que ningún brazo entre en él. Para juzgarlos, `herramientas/banco.ts` saca una tira de cuadros de cualquier persona; `motor/pruebas/andar.test.ts` comprueba que nadie se atraviese.
 
