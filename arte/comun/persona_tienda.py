@@ -94,13 +94,12 @@ def alargar(P):
 
 
 def emblema(u, v):
-    """El marco de pines de la tienda; u, v de -1 a 1."""
-    a, b = (u + 1) * 3.5, (v + 1) * 3.5
-    i, j = np.floor(a), np.floor(b)
-    d = (i >= 0) & (i < 7) & (j >= 0) & (j < 7)
-    marco = (i < 2) | (i > 4) | (j < 2) | (j > 4)
-    f = np.maximum(np.abs(a - i - 0.5), np.abs(b - j - 0.5))
-    return d * marco * suave(0.45, 0.36, f)
+    """El tornillo de la tienda visto de frente; u, v de -1 a 1."""
+    r = np.hypot(u, v)
+    c, s = np.cos(0.35), np.sin(0.35)
+    a, b = np.abs(u * c + v * s), np.abs(v * c - u * s)
+    cruz = np.minimum(np.maximum(a / 0.68, b / 0.17), np.maximum(a / 0.17, b / 0.68))
+    return suave(1.0, 0.92, r) * suave(0.85, 1.15, cruz)
 
 
 def pintar(en, pon, q, fi, ve, r3):

@@ -13,7 +13,7 @@ from malla import leer_glb
 
 arbol = lambda P, I: BVHTree.FromPolygons(P.tolist(), I.tolist())
 # las cajas que cuelgan llevan una lengüeta arriba: apiladas, queda dentro de la de encima y no se ve
-COLGADA = lambda n: n.startswith("caja_yachay")
+COLGADA = lambda n: n.startswith(("caja_ram", "caja_disco"))
 
 
 def pon(P, x, y, z, g):

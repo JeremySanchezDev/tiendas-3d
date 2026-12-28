@@ -13,35 +13,35 @@ from malla import escribir_glb
 from ver_piezas import construye
 
 IDS = [
-    "puma-3",
-    "kuntur-5",
-    "puma-7",
-    "kuntur-9",
-    "pacha-b76m",
-    "pacha-b65m",
-    "pacha-b76i",
-    "pacha-x67",
-    "yachay-d4-16",
-    "yachay-d4-32",
-    "yachay-d5-32",
-    "yachay-d5-64",
-    "wayra-baja",
-    "wayra-torre",
-    "wayra-agua",
-    "inti-50",
-    "inti-60",
-    "inti-70",
-    "inti-90",
-    "yachay-sata",
-    "yachay-m2-1",
-    "yachay-m2-2",
-    "qori-450",
-    "qori-650",
-    "qori-600s",
-    "qori-850",
-    "rumi-m",
-    "rumi-xl",
-    "rumi-mini",
+    "intel-3",
+    "ryzen-5",
+    "intel-7",
+    "ryzen-9",
+    "placa-b760m",
+    "placa-b650m",
+    "placa-b760i",
+    "placa-x670",
+    "ram-d4-16",
+    "ram-d4-32",
+    "ram-d5-32",
+    "ram-d5-64",
+    "frio-baja",
+    "frio-torre",
+    "frio-agua",
+    "gpu-50",
+    "gpu-60",
+    "gpu-70",
+    "gpu-90",
+    "disco-sata",
+    "disco-m2-1",
+    "disco-m2-2",
+    "fuente-450",
+    "fuente-650",
+    "fuente-600s",
+    "fuente-850",
+    "gabinete-m",
+    "gabinete-xl",
+    "gabinete-mini",
 ]
 
 
@@ -97,7 +97,7 @@ if __name__ == "__main__":
                 M[n] = Q[n]
         for i, k in enumerate(Q.get("tapas", [])):
             M[f"tapa{i or ''}"] = k
-        if pid == "wayra-agua":
+        if pid == "frio-agua":
             M["mangueras"] = next(k for n, k, *_ in L if n == "mangueras")
         D = {n: k.datos() for n, k in M.items()}
         H = {n: g for n, g in D.items() if n != "vidrio"}
@@ -114,7 +114,7 @@ if __name__ == "__main__":
             )
             for n, g in H.items()
         }
-        if pid == "wayra-agua":
+        if pid == "frio-agua":
             J["rotor"] = (J["rotor"][0] + [0.6, 0, 0], *J["rotor"][1:])
         B = hornea(J, dist, 96)
         escribir_glb(

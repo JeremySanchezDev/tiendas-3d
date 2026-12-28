@@ -1,4 +1,5 @@
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { PRECIOS_DE } from "../datos/precios";
 import { type Linea, soles } from "@motor/dinero";
 import { copiarTexto } from "@motor/ui/copiar";
 import { Dialogo } from "@motor/ui/Dialogo";
@@ -259,7 +260,10 @@ function Formulario({
         <button type="submit" className="principal">
           {d.pago && d.pago !== "recibir" ? <>Ir a pagar {soles(t)}</> : <>Confirmar pedido por {soles(t)}</>}
         </button>
-        <p className="menor">Es una tienda de demostración: el pago es de práctica y no se cobra nada.</p>
+        <p className="menor">
+          Es una tienda de demostración: el pago es de práctica y no se cobra nada. Precios de referencia de{" "}
+          {PRECIOS_DE}.
+        </p>
       </div>
     </form>
   );
@@ -377,7 +381,7 @@ export function PanelCaja() {
             activo={abierto}
             como={paso.h.datos}
             total={cuenta(paso.h.lineas, paso.h.datos.entrega, paso.h.datos.armada).total}
-            tienda="Zócalo"
+            tienda="Tornillo Suelto"
             numero={paso.h.numero}
             alCambiar={(c) => setPaso({ t: "pagar", h: { ...paso.h, datos: { ...paso.h.datos, ...c } } })}
             alPagar={() => terminar(paso.h)}

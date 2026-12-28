@@ -1,4 +1,4 @@
-/** Lo que se cuenta junto a dos paredes de la tienda. Fuentes del canal: agencia Andina; Deza y Castañeda. */
+/** Lo que se cuenta junto a dos paredes de la tienda. */
 export type IdNota = "mural" | "guia";
 export interface Nota {
   titulo: string;
@@ -7,11 +7,11 @@ export interface Nota {
 }
 export const NOTAS: Record<IdNota, Nota> = {
   mural: {
-    titulo: "Un canal que se vuelve circuito",
+    titulo: "Ocho piezas, un solo equipo",
     accion: "armar",
     parrafos: [
-      "Cerca de la ciudad de Cajamarca, a unos 3,500 metros de altura, el canal de Cumbemayo lleva cerca de tres mil años tallado en la roca. Gira en ángulos rectos, como las pistas de una placa madre.",
-      "Por eso en este mural el agua termina convertida en señal, justo sobre la mesa donde se arma.",
+      "Al abrir un programa, el almacenamiento lo entrega a la memoria, el procesador hace las cuentas y la tarjeta gráfica dibuja el resultado. Todo pasa por la placa madre.",
+      "La fuente los alimenta, la refrigeración se lleva el calor y el gabinete los protege. Los números del mural siguen el orden de los estantes.",
     ],
   },
   guia: {

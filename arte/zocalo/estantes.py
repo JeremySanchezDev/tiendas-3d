@@ -9,36 +9,36 @@ import numpy as np
 
 PLANO = json.load(open(os.path.join(RAIZ, "zocalo/src/datos/plano.json"), encoding="utf8"))
 SURTIDO = dict(
-    cpu=["puma-3", "kuntur-5", "puma-7", "kuntur-9"],
-    placa=["pacha-b76m", "pacha-b65m", "pacha-b76i", "pacha-x67"],
-    ram=["yachay-d4-16", "yachay-d4-32", "yachay-d5-32", "yachay-d5-64"],
-    frio=["wayra-baja", "wayra-torre", "wayra-agua"],
-    gpu=["inti-50", "inti-60", "inti-70", "inti-90"],
-    disco=["yachay-sata", "yachay-m2-1", "yachay-m2-2"],
-    fuente=["qori-450", "qori-650", "qori-600s", "qori-850"],
-    gabinete=["rumi-m", "rumi-xl", "rumi-mini"],
+    cpu=["intel-3", "ryzen-5", "intel-7", "ryzen-9"],
+    placa=["placa-b760m", "placa-b650m", "placa-b760i", "placa-x670"],
+    ram=["ram-d4-16", "ram-d4-32", "ram-d5-32", "ram-d5-64"],
+    frio=["frio-baja", "frio-torre", "frio-agua"],
+    gpu=["gpu-50", "gpu-60", "gpu-70", "gpu-90"],
+    disco=["disco-sata", "disco-m2-1", "disco-m2-2"],
+    fuente=["fuente-450", "fuente-650", "fuente-600s", "fuente-850"],
+    gabinete=["gabinete-m", "gabinete-xl", "gabinete-mini"],
 )
 # caja de venta: ancho, alto, fondo en metros, de cara a +z
 CAJA = {
     "cpu": (0.10, 0.12, 0.07),
-    "pacha-x67": (0.34, 0.27, 0.07),
-    "pacha-b76i": (0.21, 0.21, 0.07),
+    "placa-x670": (0.34, 0.27, 0.07),
+    "placa-b760i": (0.21, 0.21, 0.07),
     "placa": (0.27, 0.27, 0.065),
     "ram": (0.15, 0.10, 0.03),
-    "wayra-baja": (0.13, 0.10, 0.13),
-    "wayra-torre": (0.13, 0.17, 0.11),
-    "wayra-agua": (0.34, 0.15, 0.22),
-    "inti-50": (0.26, 0.17, 0.07),
-    "inti-60": (0.33, 0.20, 0.08),
-    "inti-70": (0.40, 0.23, 0.09),
-    "inti-90": (0.45, 0.26, 0.11),
-    "yachay-sata": (0.12, 0.15, 0.026),
+    "frio-baja": (0.13, 0.10, 0.13),
+    "frio-torre": (0.13, 0.17, 0.11),
+    "frio-agua": (0.34, 0.15, 0.22),
+    "gpu-50": (0.26, 0.17, 0.07),
+    "gpu-60": (0.33, 0.20, 0.08),
+    "gpu-70": (0.40, 0.23, 0.09),
+    "gpu-90": (0.45, 0.26, 0.11),
+    "disco-sata": (0.12, 0.15, 0.026),
     "disco": (0.10, 0.14, 0.022),
-    "qori-600s": (0.18, 0.11, 0.16),
+    "fuente-600s": (0.18, 0.11, 0.16),
     "fuente": (0.23, 0.13, 0.20),
-    "rumi-m": (0.47, 0.48, 0.28),
-    "rumi-xl": (0.57, 0.30, 0.50),
-    "rumi-mini": (0.41, 0.30, 0.24),
+    "gabinete-m": (0.47, 0.48, 0.28),
+    "gabinete-xl": (0.57, 0.30, 0.50),
+    "gabinete-mini": (0.41, 0.30, 0.24),
 }
 MUEBLE = {
     "cpu": dict(base=0.34, medio=0.98, alta=1.50, hondo=0.26),
@@ -116,12 +116,12 @@ def reparto():
                 for y in M["ganchos"]:
                     [fila(p, u + s * 0.185, y - h - 0.012, 0.10, 1, 1, 2) for s in (-1.5, -0.5, 0.5, 1.5)]
             elif c == "frio":
-                if p == "wayra-baja":
+                if p == "frio-baja":
                     pon(p, u - 0.20, m, 0.32)
                     fila(p, u + 0.15, m, 0.34, 2, 2, 2)
                     fila(p, u, a, 0.25, 5, 2, 2)
                     fila(p, u, b, 0.43, 5, 3, 2)
-                elif p == "wayra-torre":
+                elif p == "frio-torre":
                     pon(p, u - 0.20, m, 0.32)
                     fila(p, u + 0.15, m, 0.35, 2, 1, 2)
                     fila(p, u, a, 0.26, 5, 1, 2)
@@ -146,8 +146,8 @@ def reparto():
                 fila(p, u, a, 0.21, 2, 2 if h < 0.12 else 1)
                 fila(p, u, b, 0.37, 2, 3, 1)
             else:
-                pon(p, u, m, 0.25 if p == "rumi-xl" else 0.265)
-                fila(p, u, b, 0.50 - f / 2 + (0.02 if p == "rumi-xl" else 0), 1)
+                pon(p, u, m, 0.25 if p == "gabinete-xl" else 0.265)
+                fila(p, u, b, 0.50 - f / 2 + (0.02 if p == "gabinete-xl" else 0), 1)
     return L, aux
 
 

@@ -2,7 +2,8 @@ import { type PerspectiveCamera, Ray, Vector3 } from "three";
 import type { Punto } from "@motor/choques";
 import type { Selector } from "@motor/seleccion";
 import type { IdNota } from "../datos/notas";
-import { CABALLITO, plano, type Mesa, type Unidad } from "../datos/plano";
+import type { IdPersona } from "../datos/personas";
+import { CABALLITO, PARQUEO, plano, type Mesa, type Unidad } from "../datos/plano";
 
 /** Muebles que tapan el piso y las plantas de detrás. */
 interface Bloque {
@@ -12,7 +13,7 @@ interface Bloque {
   y1: number;
   z0: number;
   z1: number;
-  que: "mesa" | "caja" | "huerto" | "nota" | "otro";
+  que: "mesa" | "carro" | "caja" | "huerto" | "nota" | "otro";
   mesa?: Mesa;
   nota?: IdNota;
 }
@@ -20,6 +21,8 @@ export type Bajo =
   | { que: "planta"; unidad: Unidad }
   | { que: "mesa"; mesa: Mesa; x: number }
   | { que: "caja" }
+  | { que: "persona"; quien: IdPersona }
+  | { que: "carro" }
   | { que: "huerto"; z: number }
   | { que: "nota"; nota: IdNota }
   | { que: "piso"; p: Punto }
@@ -106,6 +109,16 @@ const BLOQUES: Bloque[] = [
   { x0: TI.x - 0.36, x1: TI.x + 0.28, y0: 0.08, y1: 0.32, z0: J.z0 - 0.04, z1: J.z0 + 0.02, que: "nota", nota: "kene" },
 ];
 
+/** El carro en su sitio, mientras nadie lo lleva. */
+const CARRO: Bloque = {
+  x0: PARQUEO.x - PARQUEO.mx,
+  x1: PARQUEO.x + PARQUEO.mx,
+  y0: 0,
+  y1: 0.95,
+  z0: PARQUEO.z - PARQUEO.mz,
+  z1: PARQUEO.z + PARQUEO.mz,
+  que: "carro",
+};
 const NDC = new Vector3();
 export function rayoDe(cam: PerspectiveCamera, x: number, y: number, ancho: number, alto: number): Ray {
   const o = new Vector3().setFromMatrixPosition(cam.matrixWorld);
@@ -136,21 +149,29 @@ function choca(r: Ray, b: Bloque): number {
 }
 
 /** Qué hay bajo un punto de la pantalla. El dedo es menos fino que el ratón: se le da un margen. */
-export function apuntar(r: Ray, sel: Selector, unidades: readonly Unidad[], tactil: boolean): Bajo {
+export function apuntar(
+  r: Ray,
+  sel: Selector,
+  unidades: readonly Unidad[],
+  tactil: boolean,
+  gente: { quien: IdPersona; t: number } | null = null,
+  parqueado = false,
+): Bajo {
   const a = sel.lanza(r, tactil ? 0.02 : 0, 16);
   let t = Infinity,
     b: Bloque | null = null;
-  for (const q of BLOQUES) {
+  for (const q of parqueado ? [...BLOQUES, CARRO] : BLOQUES) {
     const d = choca(r, q);
     if (d < t) {
       t = d;
       b = q;
     }
   }
-  if (a && (a.exacto || a.t < t + 0.25)) return { que: "planta", unidad: unidades[a.id]! };
   const piso = r.direction.y < -0.02 ? -r.origin.y / r.direction.y : Infinity;
+  if (gente && gente.t < Math.min(t, piso, a?.t ?? Infinity)) return { que: "persona", quien: gente.quien };
+  if (a && (a.exacto || a.t < t + 0.25)) return { que: "planta", unidad: unidades[a.id]! };
   if (b && t < piso) {
-    if (b.que === "caja") return { que: "caja" };
+    if (b.que === "caja" || b.que === "carro") return { que: b.que };
     if (b.que === "huerto") return { que: "huerto", z: r.origin.z + r.direction.z * t };
     if (b.nota) return { que: "nota", nota: b.nota };
     return b.mesa ? { que: "mesa", mesa: b.mesa, x: r.origin.x + r.direction.x * t } : { que: "nada" };

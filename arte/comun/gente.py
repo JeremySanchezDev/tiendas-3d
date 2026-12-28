@@ -1,5 +1,5 @@
 """Las personas que atienden y visitan la tienda. El cuerpo sale de la malla anatómica libre (humano.py), la ropa es tela simulada y la piel, el pelo y los ojos se pintan (cara.py).
-HUMANOS=carpeta python gente.py ...   (ver el final del archivo)"""
+HUMANOS=carpeta python gente.py ...   (ver el final del archivo; CARAS=4 saca la cabeza desde cuatro lados)"""
 
 import os, sys
 
@@ -26,47 +26,76 @@ def sonrie(k, ojos=0.5):
     )
 
 
+# un polo a la medida: sigue la cintura en vez de caer recto
+ENTALLADO = dict(ancho=0.008, cae=0.10, ancho_manga=0.012, vuelo=0.35)
+CENIDO = dict(ancho=0.005, ancho_pierna=0.002, boca=0.050, vuelo=0.30)
 PERSONAS = {
     # quien asesora: abre la conversación sobre qué comprar y enseña a armar
     "asesora": dict(
         cuerpo=dict(
             hombre=0,
-            vejez=0.02,
-            musculo=0.5,
-            peso=0.5,
-            alto=1.60,
-            etnia=(0.40, 0.44, 0.16),
+            vejez=0.0,
+            musculo=0.52,
+            peso=0.42,
+            alto=1.67,
+            ideal=0.85,
+            etnia=(0.22, 0.66, 0.12),
             detalles={
-                "nose/nose-hump-incr": 0.22,
-                "cheek/*-cheek-bones-incr": 0.5,
-                "chin/chin-width-decr": 0.45,
-                "chin/chin-prominent-decr": 0.25,
-                "head/head-oval": 0.35,
-                "eyes/*-eye-scale-incr": 0.30,
+                "nose/nose-scale-horiz-decr": 0.35,
+                "nose/nose-scale-vert-decr": 0.30,
+                "nose/nose-point-width-decr": 0.30,
+                "nose/nose-nostrils-width-decr": 0.40,
+                "nose/nose-point-up": 0.35,
+                "head/head-oval": 0.40,
+                "head/head-fat-decr": 0.45,
+                "forehead/forehead-scale-vert-decr": 0.35,
+                "cheek/*-cheek-bones-incr": 0.45,
+                "head/head-scale-horiz-decr": 0.20,
+                "chin/chin-width-decr": 0.75,
+                "chin/chin-bones-decr": 0.80,
+                "chin/chin-triangle": 0.35,
+                "chin/chin-height-decr": 0.40,
+                "eyes/*-eye-scale-incr": 1.20,
+                "eyes/*-eye-height2-incr": 0.15,
+                "eyes/*-eye-corner2-up": 0.40,
                 "mouth/mouth-upperlip-volume-incr": 0.35,
-                "mouth/mouth-lowerlip-volume-incr": 0.30,
-                "eyebrows/eyebrows-trans-up": 0.25,
-                "cheek/*-cheek-volume-incr": 0.20,
+                "mouth/mouth-lowerlip-volume-incr": 0.50,
+                "mouth/mouth-cupidsbow-incr": 0.25,
+                "mouth/mouth-scale-horiz-decr": 0.45,
+                "torso/measure-waist-circ-decr": 0.42,
+                "torso/measure-hips-circ-incr": 0.25,
+                "torso/measure-bust-circ-incr": 0.25,
+                "buttocks/buttocks-volume-incr": 0.30,
+                "breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness": 0.30,
             },
         ),
         cara=dict(
             sem=3,
-            piel=(190, 138, 108),
-            rubor=(188, 104, 86),
-            sombra=(134, 86, 66),
-            labios=(166, 84, 80),
-            pelo=((20, 13, 11), (78, 52, 38)),
-            ceja=0.95,
-            arco=1.15,
-            brillo=0.34,
-            lunares=4,
-            ojera=0.16,
+            piel=(222, 170, 143),
+            rubor=(216, 118, 102),
+            sombra=(150, 98, 80),
+            labios=(190, 92, 88),
+            pelo=((42, 28, 21), (150, 104, 68)),
+            tono_ceja=(36, 23, 18),
+            raiz=(0.62, 0.20),
+            ceja=0.62,
+            arco=0.95,
+            cejas=0.78,
+            brillo=0.28,
+            lunares=1,
+            ojera=0.05,
+            sonroja=0.70,
+            delineado=1.0,
+            tersa=0.7,
+            iris=((56, 50, 32), (128, 118, 76)),
         ),
         linea="mujer",
-        gesto=sonrie(0.34),
+        gesto=sonrie(0.30, 0.10),
         cuello=0.079,
         solapa=0.70,
-        estilo=dict(hacia=(0, 7.72, -0.62), borde=0.06, alza=0.0115, cola=True, sueltos=1.0, aretes=0.0058),
+        corte=ENTALLADO,
+        corte_abajo=CENIDO,
+        estilo=dict(hacia=(0, 7.72, -0.62), borde=0.06, alza=0.0150, cola=True, cerquillo=0.165, aretes=0.0040),
     ),
     # quien cobra
     "cajero": dict(
@@ -185,6 +214,191 @@ PERSONAS = {
         estilo=dict(
             hacia=(0, 6.95, -0.42), borde=0.06, alza=0.0135, trenza=True, raya=True, sueltos=0.75, aretes=0.0072
         ),
+    ),
+    # ── la gente del vivero
+    # quien cuida las plantas y asesora
+    "viverista": dict(
+        casa="vivero",
+        cuerpo=dict(
+            hombre=0,
+            vejez=0.0,
+            musculo=0.52,
+            peso=0.40,
+            alto=1.69,
+            ideal=0.85,
+            etnia=(0.08, 0.86, 0.06),
+            detalles={
+                "nose/nose-scale-horiz-decr": 0.45,
+                "nose/nose-point-width-decr": 0.40,
+                "nose/nose-point-up": 0.30,
+                "nose/nose-hump-decr": 0.15,
+                "head/head-oval": 0.55,
+                "head/head-fat-decr": 0.50,
+                "head/head-scale-horiz-decr": 0.15,
+                "forehead/forehead-scale-vert-decr": 0.25,
+                "cheek/*-cheek-bones-incr": 0.70,
+                "chin/chin-width-decr": 0.55,
+                "chin/chin-bones-decr": 0.45,
+                "chin/chin-triangle": 0.30,
+                "eyes/*-eye-scale-incr": 0.80,
+                "eyes/*-eye-corner2-up": 0.45,
+                "mouth/mouth-upperlip-volume-incr": 0.65,
+                "mouth/mouth-lowerlip-volume-incr": 0.60,
+                "mouth/mouth-cupidsbow-incr": 0.25,
+                "mouth/mouth-scale-horiz-decr": 0.18,
+                "eyebrows/eyebrows-trans-down": 0.30,
+                "torso/measure-waist-circ-decr": 0.34,
+                "torso/measure-hips-circ-incr": 0.18,
+                "torso/measure-bust-circ-incr": 0.15,
+                "buttocks/buttocks-volume-incr": 0.25,
+                "breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness": 0.20,
+            },
+        ),
+        cara=dict(
+            sem=43,
+            piel=(226, 180, 156),
+            rubor=(222, 128, 116),
+            sombra=(166, 112, 92),
+            labios=(204, 104, 104),
+            pelo=((120, 82, 48), (240, 196, 132)),
+            tono_ceja=(66, 45, 32),
+            raiz=(0.62, 0.115),
+            ceja=1.0,
+            arco=0.85,
+            cejas=0.85,
+            brillo=0.30,
+            lunares=0,
+            ojera=0.05,
+            sonroja=0.75,
+            delineado=0.80,
+            tersa=0.7,
+            iris=((52, 66, 58), (134, 150, 128)),
+        ),
+        linea="mujer",
+        gesto=sonrie(0.38, 0.12),
+        cuello=0.079,
+        solapa=0.70,
+        corte=ENTALLADO,
+        corte_abajo=CENIDO,
+        estilo=dict(hacia=(0, 6.95, -0.42), borde=0.06, alza=0.0105, melena=0.31, onda=0.38, aretes=0.0030),
+    ),
+    # quien cobra en el vivero
+    "cobrador": dict(
+        casa="vivero",
+        cuerpo=dict(
+            hombre=1,
+            vejez=0.42,
+            musculo=0.50,
+            peso=0.58,
+            alto=1.66,
+            etnia=(0.42, 0.30, 0.28),
+            detalles={
+                "nose/nose-hump-incr": 0.35,
+                "nose/nose-scale-horiz-incr": 0.25,
+                "cheek/*-cheek-bones-incr": 0.35,
+                "head/head-oval": 0.35,
+                "chin/chin-width-incr": 0.2,
+            },
+        ),
+        cara=dict(
+            sem=57,
+            piel=(142, 94, 68),
+            rubor=(148, 76, 60),
+            sombra=(94, 58, 46),
+            labios=(132, 78, 68),
+            pelo=((46, 42, 41), (150, 144, 140)),
+            ceja=1.0,
+            arco=0.5,
+            densa=1.0,
+            cejas=0.62,
+            brillo=0.44,
+            lunares=8,
+            ojera=0.32,
+            vejez=0.70,
+            barba=0.30,
+            sonroja=0.7,
+        ),
+        linea="hombre",
+        gesto=sonrie(0.30),
+        estilo=dict(hacia=(-0.10, 8.30, -0.10), borde=0.05, alza=0.004, copete="lado", rapado=(6.95, 7.62)),
+    ),
+    # un vecino que siembra en su azotea
+    "vecino": dict(
+        casa="vivero",
+        polera=(C_(62, 84, 96), C_(222, 206, 172)),
+        cuerpo=dict(
+            hombre=1,
+            vejez=0.06,
+            musculo=0.56,
+            peso=0.52,
+            alto=1.75,
+            etnia=(0.30, 0.34, 0.36),
+            detalles={
+                "nose/nose-scale-horiz-incr": 0.35,
+                "head/head-round": 0.2,
+                "chin/chin-jaw-drop-incr": 0.2,
+                "mouth/mouth-lowerlip-volume-incr": 0.4,
+                "mouth/mouth-upperlip-volume-incr": 0.3,
+            },
+        ),
+        cara=dict(
+            sem=66,
+            piel=(122, 80, 58),
+            rubor=(136, 70, 56),
+            sombra=(82, 52, 42),
+            labios=(122, 72, 64),
+            pelo=((15, 12, 11), (54, 42, 36)),
+            ceja=1.2,
+            arco=0.6,
+            densa=1.2,
+            cejas=0.72,
+            brillo=0.46,
+            lunares=4,
+            ojera=0.18,
+            barba=0.62,
+        ),
+        linea="hombre",
+        gesto=sonrie(0.18),
+        estilo=dict(hacia=(0.10, 8.30, -0.10), borde=0.05, alza=0.004, copete="lado", rapado=(6.85, 7.50)),
+        lentes=True,
+    ),
+    # una vecina que cocina con lo que siembra
+    "vecina": dict(
+        casa="vivero",
+        cuerpo=dict(
+            hombre=0,
+            vejez=0.10,
+            musculo=0.48,
+            peso=0.47,
+            alto=1.63,
+            etnia=(0.34, 0.50, 0.16),
+            detalles={
+                "nose/nose-hump-incr": 0.18,
+                "head/head-oval": 0.45,
+                "chin/chin-width-decr": 0.35,
+                "eyes/*-eye-scale-incr": 0.25,
+                "cheek/*-cheek-bones-incr": 0.3,
+                "mouth/mouth-upperlip-volume-incr": 0.25,
+                "eyebrows/eyebrows-trans-up": 0.2,
+            },
+        ),
+        cara=dict(
+            sem=72,
+            piel=(204, 154, 124),
+            rubor=(196, 112, 94),
+            sombra=(148, 98, 76),
+            labios=(172, 92, 86),
+            pelo=((40, 25, 18), (126, 84, 54)),
+            ceja=0.9,
+            arco=1.1,
+            brillo=0.34,
+            lunares=9,
+            ojera=0.18,
+            pecas=0.35,
+        ),
+        linea="mujer",
+        gesto=sonrie(0.28),
+        estilo=dict(hacia=(0, 7.72, -0.62), borde=0.06, alza=0.0115, cola=True, sueltos=1.1, aretes=0.0050),
     ),
 }
 
@@ -532,7 +746,7 @@ def probar_cabeza(nombre, carpeta, W=900):
             ((-0.60, y + 0.02, -0.58), (0, y - 0.03, 0.0), 23),
             ((0.85, y + 0.03, 0.02), (0, y - 0.03, 0.02), 23),
             ((-0.45, y + 0.25, 0.70), (0, y - 0.02, 0.0), 23),
-        )
+        )[: int(os.environ.get("CARAS", 1))]
     ):
         camara(p, q, f)
         r = f"{carpeta}/{nombre}_v{i}.png"
@@ -726,12 +940,223 @@ def peinado(at, V, cfg, P, N, B, I, nac):
         coleta(at, V, cfg, P, N, B)
     if e.get("trenza"):
         trenza(at, V, cfg, P, N, B)
+    if e.get("melena"):
+        melena(at, V, cfg, P, B)
+    if e.get("cerquillo"):
+        cerquillo(at, V, cfg, P, B)
     if e.get("copete"):
         copete(at, cfg, P, N, B, I, nac)
     if e.get("sueltos"):
         sueltos(at, V, cfg, P, N, B, nac)
     if e.get("aretes"):
         aretes(at, V, e["aretes"])
+
+
+def teje(at, piezas, r, sigue, anchos=(0.0125, 0.0100), grueso=0.0046, hebra=(0.0016, 0.0034)):
+    """Convierte líneas en mechones: las capas 0 y 1 son cuerpos macizos y la 2, hebras sueltas. sigue: pesos de cada punto."""
+    primera = not any(q["carta"] == "mechon" for q in at.L)
+    for capa, C, u, ra in piezas:
+        T_ = unit(np.gradient(C, axis=0))
+        ra = unit(ra - T_ * (ra * T_).sum(1, keepdims=True))
+        if capa < 2:
+            an = anchos[capa] * np.interp(u, [0, 0.10, 0.45, 0.8, 1], [0.35, 0.85, 1.05, 0.80, 0.22])
+            al = grueso * np.interp(u, [0, 0.12, 0.5, 0.85, 1], [0.35, 0.8, 1.25, 1.0, 0.4])
+            Gt = tubo_plano(C, an, al, ra, 8)
+            f = np.linspace(0, 1, 9)
+            uv = np.stack(np.broadcast_arrays(0.004 + f[None] * 0.102, 0.004 + (u * 0.293)[:, None]), -1)
+            p = rejilla(Gt, uv, True)
+            mal = (p[1] * (p[0] - np.repeat(C, 9, 0))).sum() < 0
+            at.mete(
+                "mechon",
+                p[0],
+                -p[1] if mal else p[1],
+                p[2][:, ::-1] if mal else p[2],
+                p[3],
+                alarga=True,
+                hueso="cabeza",
+                W=sigue(p[0]),
+                copia=not primera,
+            )
+            primera = False
+        else:
+            tan = np.cross(T_, ra)
+            an = r.uniform(*hebra) * np.interp(u, [0, 0.2, 0.7, 1], [0.6, 1, 0.9, 0.5])
+            x0 = r.uniform(0.006, 0.090)
+            uv = np.stack(
+                np.broadcast_arrays(np.array([x0, x0 + 0.005, x0 + 0.010])[None], 0.006 + (u * 0.292)[:, None]), -1
+            )
+            Gc = np.stack([C - tan * an[:, None], C + ra * 0.0010, C + tan * an[:, None]], 1)
+            Pc, Nc, Ic, uvc = rejilla(Gc, uv)
+            N3 = unit(np.repeat(ra, 3, 0) + np.tile([[-1.0], [0], [1]], (len(C), 1)) * np.repeat(tan, 3, 0) * 0.4)
+            at.mete("mechon", Pc, N3, Ic, uvc, doble=True, hueso="cabeza", W=sigue(Pc), copia=True)
+
+
+def rayos(campo, c):
+    """Una función que, por cada dirección desde c, da el punto que queda a `lev` del cráneo viniendo de afuera."""
+    lados = np.linspace(0.050, 0.170, 70)
+
+    def fuera(d, lev):
+        X = c + d[:, None] * lados[None, :, None]
+        dentro = campo(X) < lev[:, None]
+        k = np.where(dentro.any(1), len(lados) - 1 - np.argmax(dentro[:, ::-1], 1), 0)
+        return c + d * lados[np.minimum(k + 1, len(lados) - 1)][:, None]
+
+    return fuera
+
+
+def cerquillo(at, V, cfg, P, B):
+    """Cerquillo que cae de la coronilla a las cejas, abierto un poco al medio y más largo a los lados, y mechones ondulados que bajan sueltos desde las sienes."""
+    from ropa import Campo
+
+    campo = Campo(V, 0.006)
+    alza = cfg["estilo"]["alza"]
+    at.carta("mechon", 0.11, 0.30, 1150)
+    r = azar(cfg["cara"]["sem"] + 21)
+    c = K_CENTRO(P)
+    fuera = rayos(campo, c)
+    busca = lambda b: unit(P[np.argmin(np.linalg.norm(B - b, axis=1))] - c)
+    arco = lambda a, b, t: (lambda w: (np.sin((1 - t) * w)[:, None] * a + np.sin(t * w)[:, None] * b) / np.sin(w))(
+        np.arccos(np.clip(a @ b, -1, 1))
+    )
+    piezas = []
+    raiz = [busca(vec(x, y, z)) for x, y, z in ((-0.46, 8.18, 0.74), (0.0, 8.36, 0.80), (0.46, 8.18, 0.74))]
+    for capa, cuantos in ((0, 17), (1, 22), (2, 46)):
+        for i in range(cuantos):
+            x = ((i + r.uniform(0.2, 0.8)) / cuantos * 2 - 1) if capa < 2 else r.uniform(-1, 1)
+            k = abs(x)
+            abre = np.sign(x) * 0.02 * (1 - k)  # se abre al medio
+            baja = 7.52 + 0.05 * (1 - k) - 0.42 * k**2.6 + r.uniform(-0.06, 0.05)
+            fin = busca(vec(x * 0.66 + abre, baja, 1.6 - 0.75 * k**2))
+            q = np.clip(x * 0.9 + r.uniform(-0.1, 0.1), -1, 1)
+            d0 = unit(raiz[1] * (1 - abs(q)) + raiz[2 if q > 0 else 0] * abs(q))
+            t = np.linspace(0, 1, 16)
+            lev = (
+                (alza + 0.001) * suave(1.0, 0.45, t)
+                + 0.0060 * (1 - 0.65 * k**2) * np.sin(np.pi * np.clip(t * 1.02, 0, 1)) ** 0.9
+                + 0.0032
+                + (0.0, 0.0022, 0.0036)[capa]
+            ) * suave(-0.12, 0.12, t)
+            C = fuera(unit(arco(d0, fin, t)), lev)
+            for _ in range(3):
+                C[1:-1] = C[1:-1] * 0.5 + (C[:-2] + C[2:]) * 0.25
+            C[:, 0] -= np.sign(x + 1e-6) * (0.0008 * np.sin(np.pi * t) + 0.0022 * t**3) + r.uniform(-0.0015, 0.0015) * t
+            S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+            piezas.append((capa, C, S / S[-1], unit(C - c)))
+    cabeza_ = lambda P: duro(len(P), "cabeza")
+    teje(at, piezas, r, cabeza_, (0.0070, 0.0046), 0.0015, (0.0010, 0.0024))
+    # los que se escapan del recogido
+    piezas = []
+    largo = cfg["estilo"]["cerquillo"]
+    for s in (-1, 1):
+        for i, (capa, z, y, l) in enumerate(
+            ((0, 0.98, 7.86, 1.0), (1, 0.90, 7.80, 0.82), (1, 0.80, 7.70, 1.1))
+            + tuple((2, r.uniform(0.62, 1.02), r.uniform(7.6, 7.9), r.uniform(0.6, 1.2)) for _ in range(14))
+        ):
+            d0 = busca(vec(-s * 0.70, y - 0.02, z - 0.10))  # la malla base tiene la x al revés
+            az = np.radians(np.interp(z, [0.6, 1.02], [84, 60]))
+            d1 = unit(vec(s * np.sin(az), -0.02, -np.cos(az)))
+            t = np.linspace(0, 1, 9)
+            A = fuera(unit(arco(d0, d1, t)), (alza * suave(1.0, 0.3, t) + 0.004 + 0.007 * t) * suave(-0.15, 0.2, t))
+            u = np.linspace(0, 1, 17)[1:]
+            lar = largo * l * r.uniform(0.92, 1.06)
+            D = A[-1] + np.outer(u * lar, vec(0, -1, 0)) + np.outer(0.010 * np.sin(np.pi * u) - 0.010 * u, vec(s, 0, 0))
+            C = np.concatenate([A, D])
+            for _ in range(3):
+                C[1:-1] = C[1:-1] * 0.5 + (C[:-2] + C[2:]) * 0.25
+            S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+            f = i * 0.35 + s
+            m = suave(0.03, 0.12, S) * 0.0036
+            C = C + np.stack([m * np.sin(S * 44 + f), 0 * m, m * np.cos(S * 44 + f)], -1)
+            piezas.append((capa, C, S / S[-1], unit((C - vec(0, 0, c[2])) * (1, 0, 1))))
+    teje(at, piezas, r, cabeza_, (0.0042, 0.0032), 0.0014, (0.0010, 0.0024))
+
+
+def melena(at, V, cfg, P, B):
+    """Pelo suelto y ondulado: mechones que salen de una raya al costado, rodean el cráneo y caen hasta los hombros. `melena`: cuánto cuelgan bajo la oreja, en metros."""
+    from ropa import Campo
+
+    campo = Campo(V, 0.007)
+    cae, onda = cfg["estilo"]["melena"], cfg["estilo"].get("onda", 1.0)
+    alza = cfg["estilo"]["alza"]
+    at.carta("mechon", 0.11, 0.30, 1150)
+    r = azar(cfg["cara"]["sem"] + 11)
+    c = K_CENTRO(P)
+    busca = lambda b: unit(P[np.argmin(np.linalg.norm(B - b, axis=1))] - c)
+    # la raya: de la frente a la coronilla
+    raya = [busca(vec(*b)) for b in ((0.20, 8.02, 1.28), (0.18, 8.32, 0.85), (0.10, 8.42, 0.35), (0.0, 8.32, -0.05))]
+    fuera = rayos(campo, c)
+    nuca = H.articulacion(V, "neck")[1]
+    piezas = []
+    for capa, cuantos in ((0, 17), (1, 15), (2, 9)):
+        for s in (-1, 1):
+            for i in range(cuantos):
+                a = (i + r.uniform(0.25, 0.75)) / cuantos if capa < 2 else r.random() ** 1.6 * 0.9
+                az = np.radians(np.interp(a, [0, 0.12, 0.5, 1], [66, 78, 118, 184]) + r.uniform(-3, 3))
+                q = np.interp(a, [0, 0.35, 1], [0, 1.4, 3]) + r.uniform(-0.12, 0.12)
+                d0 = unit(np.array([np.interp(q, range(4), [w[k] for w in raya]) for k in range(3)]))
+                d1 = vec(s * np.sin(az) * 0.985, -0.17, -np.cos(az) * 0.985)
+                n1 = 15
+                t = np.linspace(0.02, 1, n1)
+                w = np.arccos(np.clip(d0 @ d1, -1, 1))
+                d = (np.sin((1 - t) * w)[:, None] * d0 + np.sin(t * w)[:, None] * d1) / np.sin(w)
+                frente = suave(0.35, 0.0, a)
+                lev = (
+                    alza
+                    + (0.0005, 0.0050, 0.0080)[capa]
+                    + 0.012 * frente * np.sin(np.pi * np.clip(t * 1.25, 0, 1)) ** 0.8
+                    + 0.004 * np.sin(np.pi * t)
+                )
+                lev = lev * suave(-0.03, 0.10, t) + 0.002
+                A = fuera(unit(d), lev)
+                for _ in range(3):
+                    A[1:-1] = A[1:-1] * 0.5 + (A[:-2] + A[2:]) * 0.25
+                lar = (
+                    cae
+                    * r.uniform(0.86, 1.08)
+                    * np.interp(a, [0, 0.2, 1], [0.86, 0.95, 1.0])
+                    * (0.8 if capa == 2 else 1)
+                )
+                n2 = 17
+                u = np.linspace(0, 1, n2 + 1)[1:]
+                sale = unit((A[-1] - A[-3]) * (1, 1, 1))
+                D = A[-1] + np.outer(u * lar, vec(0, -1, 0))
+                D += np.outer(np.sin(np.clip(u * 3, 0, 1) * np.pi / 2) * 0.012, sale * (1, 0, 1))
+                hacia = (D - vec(0, 0, c[2] + 0.004)) * (1, 0, 1)
+                D -= hacia * (0.20 * suave(0.05, 0.75, u) * suave(66, 110, np.degrees(az)))[:, None]
+                C = np.concatenate([A, D])
+                S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+                T_ = unit(np.gradient(C, axis=0))
+                ra = unit((C - vec(0, 0, c[2])) * (1, 0, 1) + vec(0, 1e-5, 0))
+                L_ = unit(np.cross(T_, ra))
+                fase = a * 5.0 + s * 0.7 + capa * 1.9 + r.uniform(-0.45, 0.45)
+                amp = suave(0.05, 0.24, S) * (0.0085 + 0.002 * capa) * onda
+                C = C + L_ * (amp * np.sin(S * 2 * np.pi / 0.105 + fase))[:, None]
+                C = C + ra * (amp * 0.75 * np.cos(S * 2 * np.pi / 0.105 + fase))[:, None]
+                g = np.arange(len(C)) >= n1 - 2
+                for _ in range(4):  # ni en el cuello ni en los hombros
+                    h = campo(C)
+                    atras = suave(-0.02, 0.05, C[:, 2] - c[2])
+                    tela = (0.024 + 0.020 * atras) * suave(
+                        nuca + 0.030, nuca - 0.015, C[:, 1]
+                    )  # sobre el cuello y los hombros del polo
+                    falta = np.clip(0.011 + 0.003 * capa + tela - h, 0, 0.030) * g
+                    e_ = 0.004
+                    G_ = np.stack([campo(C + e_ * vec(*x)) - campo(C - e_ * vec(*x)) for x in np.eye(3)], -1)
+                    C = C + unit(G_) * falta[:, None]
+                for _ in range(2):
+                    C[n1:-1] = C[n1:-1] * 0.5 + (C[n1 - 1 : -2] + C[n1 + 1 :]) * 0.25
+                S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+                piezas.append((capa, C, S / S[-1], ra))
+
+    def sigue(P):
+        """Arriba el pelo va con la cabeza; lo que ya cae sobre los hombros se queda con el pecho, y no los atraviesa al girar."""
+        W = duro(len(P), "cabeza")
+        b = 0.85 * suave(nuca + 0.030, nuca - 0.110, P[:, 1])
+        W[:, NUM["cabeza"]] = 1 - b
+        W[:, NUM["pecho"]] = b
+        return W
+
+    teje(at, piezas, r, sigue)
 
 
 def trenza(at, V, cfg, P, N, B):
@@ -1115,7 +1540,11 @@ def pinta_mechones(at, cfg, r3):
     heb = np.clip(0.44 + 0.32 * lac + 0.24 * fino + 0.16 * gr, 0, 1)
     fin = suave(0.30 - 0.075, 0.30, uv[:, 1] + 0.030 * lac + 0.022 * fino)
     al = suave(0.62, 0.38, fin + 0.22 * (1 - heb) * suave(0.18, 0.30, uv[:, 1]))
-    at.pon(m, mez(osc, cla, heb**1.7 * 0.9), 2.2 * heb + 0.8 * fino, 0.44 + 0.20 * (1 - heb), 0.60 + 0.40 * heb, al)
+    tono = mez(osc, cla, heb**1.7 * 0.9)
+    if "raiz" in cfg["cara"]:  # más oscuro donde nace
+        k, hasta = cfg["cara"]["raiz"]
+        tono = tono * (1 - (1 - k) * suave(hasta, 0.0, uv[:, 1]))[:, None]
+    at.pon(m, tono, 2.2 * heb + 0.8 * fino, 0.44 + 0.20 * (1 - heb), 0.60 + 0.40 * heb, al)
     if "liga" not in at.nom:
         return
     m = at.en("liga")
@@ -1809,9 +2238,9 @@ def cuello_polo(at, cue, ropa, M, k=1.0):
         B + up * (h * 0.4)[:, None] + fu * 0.0060,
     ]
     pala = B + fu * (0.018 + 0.010 * f)[:, None] - up * (0.006 + 0.014 * f)[:, None]
-    p1, _ = apoya(pala, ropa, 0.0085)
+    p1, _ = apoya(pala, ropa, 0.0108)
     pala2 = B + fu * (0.027 + 0.017 * f)[:, None] - up * (0.014 + 0.026 * f)[:, None]
-    p2, h2 = apoya(pala2, ropa, 0.0082)
+    p2, h2 = apoya(pala2, ropa, 0.0100)
     filas += [filas[-1] * 0.4 + p1 * 0.6 + fu * 0.003, p1, p2, p2 - h2 * 0.0035]
     G_ = np.array(filas)
     v = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G_, axis=0), axis=2).mean(1))])
@@ -1879,6 +2308,8 @@ def fotocheck(at, cue, ropa, M, bajo=False):
                 (s * 0.001, pecho, z0 - 0.12),
             ]
         )[2 if bajo else 0 :]
+        if bajo:  # nace bien metida bajo la solapa, para que no asome por encima
+            C[0] += (-s * 0.002, -0.014, -0.012)
         L.append(cinta(at, "cinta", C, ropa, 0.0125, 0.0050 + 0.0014 * (s > 0), 0 if s < 0 else 1e-6))
     q, h = L[0][0][-1], L[0][1][-1]
     h = unit(h + vec(0, 0.10, -0.6))
@@ -2032,7 +2463,12 @@ GESTOS = {
     "habla": (("faceunits/jawOpen", 0.55), ("faceunits/mouthFunnel", 0.22)),
     "sonrisa": sonrie(0.55, 0.55),
 }
-CREDENCIAL = {"asesora": ("Maribel", "Asesora"), "cajero": ("Wilmer", "Caja")}
+CREDENCIAL = {
+    "asesora": ("Maribel", "Asesora"),
+    "cajero": ("Wilmer", "Caja"),
+    "viverista": ("Nelly", "Viverista"),
+    "cobrador": ("Saúl", "Caja"),
+}
 
 
 def armar(n, carpeta, tex, lado=2048):
@@ -2053,7 +2489,7 @@ def armar(n, carpeta, tex, lado=2048):
     at = Atlas(lado)
     r3 = Ruido3(4)
     pz, pa = VISTE[n]
-    corte = CORTES[pz]
+    corte = CORTES[pz] | cfg.get("corte", {})
     bajo = corte["bajo"] + M.cadera[1] - 0.015
     os.makedirs(tex, exist_ok=True)
     P, N, B, I, nac = piel_visible(at, V, cfg, M, corte, W)

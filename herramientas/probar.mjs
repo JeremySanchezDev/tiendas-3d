@@ -1,4 +1,4 @@
-// Abre la web en Edge sin ventana y ejecuta pasos. node probar.mjs url carpeta ANCHOxALTO[@densidad][m] paso...
+// Abre la web en Brave (o Chrome) sin ventana y ejecuta pasos. node probar.mjs url carpeta ANCHOxALTO[@densidad][m] paso...
 // pasos: hasta:expr | js:expr | foto:nombre | espera:ms | clic:x,y | mover:x,y | arrastra:x0,y0,x1,y1[,ms] | agarra:x0,y0,x1,y1[,ms] (sin soltar) | suelta:x,y | toca:x,y | desliza:x0,y0,x1,y1,ms (dedo) | sosten:x0,y0,x1,y1,ms (dedo que aguanta) | tecla:Code,ms | texto:... | fps:ms | tam:ANCHOxALTO | rueda:x,y,dy | mono:segundos,semilla (alguien que pulsa cualquier cosa) | traza:1 y trazo:ms (lo mismo, pero todo el navegador: gráfica, dibujo de la página, imágenes) | perfila:1 (empieza a medir el código) | perfil:ms (dice en qué se fue cada tramo ocupado de más de esos ms)
 // donde van coordenadas también vale =expr: una expresión de la página que da la lista de números
 import { spawn } from "node:child_process";
@@ -10,9 +10,9 @@ const [, W, H, D, M] = /^(\d+)x(\d+)(?:@([\d.]+))?(m)?$/.exec(tam);
 let movil = !!M,
   dens = +(D ?? 1);
 fs.mkdirSync(carpeta, { recursive: true });
-const edge = [
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+const programa = [
+    "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe",
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
   ].find(fs.existsSync),
   perfil = fs.mkdtempSync(path.join(os.tmpdir(), "tiendas-"));
 const gpu = process.env.SINGPU
@@ -20,7 +20,7 @@ const gpu = process.env.SINGPU
   : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 if (process.env.SIN3D) gpu.push("--disable-3d-apis");
 const nav = spawn(
-  edge,
+  programa,
   [
     "--headless",
     "--remote-debugging-port=0",

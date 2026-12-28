@@ -86,7 +86,7 @@ export function unidades(): Unidad[] {
   );
 }
 /** Pila de cajas sobre el palé, por pisos: cada caja apoya en las de abajo. */
-export const PILA = { producto: "qori-650", lado: [4, 3, 2, 1] };
+export const PILA = { producto: "fuente-650", lado: [4, 3, 2, 1] };
 export function pila(): { x: number; y: number; z: number; giro: number }[] {
   const [an, al, fo] = cajas[PILA.producto]!,
     t = plano.tarima,
@@ -150,6 +150,12 @@ export const obstaculos = (): Obstaculo[] => [
 export const limites = { x0: S.x0 + 0.12, x1: S.x1 - 0.06, z0: S.z0 + 0.06, z1: S.z1 - 0.06 };
 /** Círculo que ocupa quien visita con su carrito. */
 export const RADIO = 0.75;
+/** Y el que ocupa sin él. */
+export const CUERPO = 0.32;
+/** Dónde espera el carro: junto a la puerta, con las manijas hacia la sala. */
+export const NIDO = { x: -6.42, z: 1.62, giro: 0 };
+/** Lo que estorba mientras está ahí. */
+export const PARQUEO = { t: "r", x: NIDO.x, z: NIDO.z + 0, mx: 0.28, mz: 0.45 } as const;
 const PASO = 0.03 + RADIO + 0.02;
 /** Dónde pararse para ver un punto de un estante. */
 export const frenteA = (m: Modulo, x: number): { p: { x: number; z: number }; giro: number } => {

@@ -39,12 +39,19 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
     f(x, y, w, h);
     g.restore();
   };
-  /** Los contactos de un zócalo de procesador: la marca de la casa. */
-  const pines = (x: number, y: number, n: number, m: number, paso: number, lado: number, color: string): void => {
+  /** La marca de la casa: un tornillo visto de frente, con la cruz girada. */
+  const tornillo = (x: number, y: number, r: number, color: string, fondo: string): void => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(0.35);
     g.fillStyle = color;
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < m; j++)
-        if (!(i > 1 && i < n - 2 && j > 0 && j < m - 1)) g.fillRect(x + i * paso, y + j * paso, lado, lado);
+    g.beginPath();
+    g.arc(0, 0, r, 0, 7);
+    g.fill();
+    g.fillStyle = fondo;
+    g.fillRect(-r * 0.66, -r * 0.16, r * 1.32, r * 0.32);
+    g.fillRect(-r * 0.16, -r * 0.66, r * 0.32, r * 1.32);
+    g.restore();
   };
   /** En una línea si entra grande; si no, en dos partes lo más parejas posible. */
   const enLineas = (t: string, ancho: number): string[] => {
@@ -93,11 +100,13 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
         g.fillStyle = ORO;
         g.fillRect(x, y + h - 5, w, 5);
         const n = ORDEN.indexOf(k as Categoria) + 1;
-        pines(x + w - 26 - 7 * 11 + 4, y + 12, 7, 6, 11, 7, "rgba(255,197,49,.9)");
-        g.fillStyle = PAPEL;
+        g.beginPath();
+        g.arc(x + w - 58, y + 44, 30, 0, 7);
+        g.fill();
+        g.fillStyle = GRAFITO;
         g.font = `700 25px ${F}`;
         g.textAlign = "center";
-        g.fillText(String(n), x + w - 26 - 3.5 * 11 + 2, y + 52);
+        g.fillText(String(n), x + w - 58, y + 53);
       });
     else if (t === "e") {
       const e = plano.equipos.find((q) => q.id === k)!;
@@ -113,10 +122,10 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
       });
     } else if (id === "logo")
       celda(id, GRAFITO, (x, y, _w, h) => {
-        pines(x + 118, y + 51, 9, 9, 13.6, 8.6, ORO);
+        tornillo(x + 122, y + h / 2, 66, ORO, GRAFITO);
         g.fillStyle = PAPEL;
-        g.font = `800 168px ${F}`;
-        g.fillText("Zócalo", x + 292, y + h / 2 + 56);
+        g.font = `800 112px ${F}`;
+        g.fillText("Tornillo Suelto", x + 216, y + h / 2 + 38, 780);
       });
     else if (id === "caja")
       celda(id, ORO, (x, y, w, h) => {

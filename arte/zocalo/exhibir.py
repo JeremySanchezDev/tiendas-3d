@@ -17,7 +17,7 @@ def equipo(ids, d=1, giro=-30):
     from hornear_piezas import une
 
     S, Q = armar(ids, d)
-    g = next(i for i in ids if i.startswith("rumi"))
+    g = next(i for i in ids if i.startswith("gabinete"))
     S = S + [(g, "vidrio", Q[g]["vidrio"], I3, (0, 0, 0))]
     G = Ry(giro) @ Rx(90)
     L = [(n, k, G @ np.asarray(R, float), G @ np.asarray(t, float)) for pid, n, k, R, t in S]
@@ -39,23 +39,15 @@ POSE = {
     "gpu": (0, 0),
     "fuente": (0, -28),
     "gabinete": (90, -38),
-    "wayra-baja": (0, 28),
-    "wayra-torre": (0, -52),
-    "wayra-agua": (0, 0),
+    "frio-baja": (0, 28),
+    "frio-torre": (0, -52),
+    "frio-agua": (0, 0),
 }
 
 
 def tipo(pid):
     c = pid.split("-")[0]
-    return {
-        "kuntur": "cpu",
-        "puma": "cpu",
-        "pacha": "placa",
-        "inti": "gpu",
-        "qori": "fuente",
-        "wayra": "frio",
-        "rumi": "gabinete",
-    }.get(c) or ("ram" if "-d" in pid else "disco")
+    return "cpu" if c in ("ryzen", "intel") else c
 
 
 def composicion(pid, d=0):
@@ -64,7 +56,7 @@ def composicion(pid, d=0):
     t = tipo(pid)
     L = []
     pon = lambda n, k, R=I3, o=(0, 0, 0): L.append((n, k, np.asarray(R, float), np.asarray(o, float)))
-    if pid == "wayra-agua":  # radiador de pie atrás, bloque adelante, unidos por sus mangueras
+    if pid == "frio-agua":  # radiador de pie atrás, bloque adelante, unidos por sus mangueras
         q = np.array([0, 61, -38.0])
         b = np.array([-72, 0, 66.0])
         pon("radiador", Q["radiador"], I3, q)

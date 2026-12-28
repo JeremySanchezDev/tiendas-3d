@@ -57,8 +57,8 @@ def armar(ids, d=0):
     from ver_piezas import construye
 
     P = {i: construye(i, d) for i in ids}
-    gid = next((i for i in ids if i.startswith("rumi")), None)
-    pid = next(i for i in ids if i.startswith("pacha"))
+    gid = next((i for i in ids if i.startswith("gabinete")), None)
+    pid = next(i for i in ids if i.startswith("placa"))
     S = []
     G = en_gabinete(P[gid]) if gid else None
     B = en_placa(pid)
@@ -80,10 +80,10 @@ def armar(ids, d=0):
         if i == gid:
             [pon(i, q, p[q], I3, (0, 0, 0)) for q in ("cuerpo", "cubierta")]
             ran = 0
-            gp = next((x for x in ids if x.startswith("inti")), None)
-            ran = {None: 0, "inti-50": 2, "inti-60": 2, "inti-70": 3, "inti-90": 3}[gp]
+            gp = next((x for x in ids if x.startswith("gpu")), None)
+            ran = {None: 0, "gpu-50": 2, "gpu-60": 3, "gpu-70": 3, "gpu-90": 3}[gp]
             [pon(i, "pci", p["pci"], I3, c) for c in p["pcis"][ran:]]
-            agua = "wayra-agua" in ids
+            agua = "frio-agua" in ids
             [
                 pon(i, q, p[q], I3, c)
                 for c, _, grupo in p["giros"]
@@ -98,21 +98,15 @@ def armar(ids, d=0):
         c = i.split("-")[0]
         t = (
             "cpu"
-            if c in ("kuntur", "puma")
-            else "frio"
-            if c == "wayra"
-            else "gpu"
-            if c == "inti"
-            else "fuente"
-            if c == "qori"
-            else "ram"
-            if "-d" in i
+            if c in ("ryzen", "intel")
+            else c
+            if c in ("frio", "gpu", "fuente", "ram")
             else "sata"
             if "sata" in i
             else "m2"
         )
         if t == "fuente":
-            q, R = en_gabinete(P[gid], 63.5 if i == "qori-600s" else 86)["fuente"]
+            q, R = en_gabinete(P[gid], 63.5 if i == "fuente-600s" else 86)["fuente"]
             pon(i, "cuerpo", p["cuerpo"], R, q)
             giros(i, p, R, np.asarray(q, float))
             continue
@@ -121,12 +115,12 @@ def armar(ids, d=0):
             usados[t] = usados.get(t, 0) + 1
             pon(i, "cuerpo", p["cuerpo"], R, q)
             continue
-        for _ in range({"yachay-d5-64": 4}.get(i, 2) if t == "ram" else 1):
+        for _ in range({"ram-d5-64": 4}.get(i, 2) if t == "ram" else 1):
             q, R = B[t][usados.get(t, 0)]
             usados[t] = usados.get(t, 0) + 1
             q = o + np.array(q)
             pon(i, "cuerpo", p["cuerpo"], R, q)
-            if i == "wayra-agua":
+            if i == "frio-agua":
                 if G:
                     q, R = np.array(G["radiador"][0], float), G["radiador"][1]
                     pon(i, "radiador", p["radiador"], R, q)
@@ -179,17 +173,17 @@ def exportar(ruta):
             "led": [round(v / 1000, 5) for v in G["led"]],
         }
     for i in (
-        "wayra-baja",
-        "wayra-torre",
-        "wayra-agua",
-        "inti-50",
-        "inti-60",
-        "inti-70",
-        "inti-90",
-        "qori-450",
-        "qori-650",
-        "qori-600s",
-        "qori-850",
+        "frio-baja",
+        "frio-torre",
+        "frio-agua",
+        "gpu-50",
+        "gpu-60",
+        "gpu-70",
+        "gpu-90",
+        "fuente-450",
+        "fuente-650",
+        "fuente-600s",
+        "fuente-850",
     ):
         from ver_piezas import construye
 

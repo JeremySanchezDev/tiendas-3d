@@ -100,7 +100,7 @@ export function apunta(
 }
 /** Dónde pararse y hacia dónde mirar para que `blanco`, de ese ancho y visto desde ese rumbo, quede en medio de lo que un recuadro deja libre. En tercera persona, un paso a la izquierda: la cámara va por la derecha. `cabe`: si entró completo. */
 export function pose(
-  p: Punto,
+  lugar: Punto,
   giro: number,
   blanco: Vector3,
   ancho: number,
@@ -114,6 +114,7 @@ export function pose(
     t = T * c.aspect,
     cerca = W < ANGOSTA && h.ancho >= W,
     d = vista.activa && !cerca ? vista.detras(c.aspect, 0) : null,
+    p = j.retirado(lugar, giro),
     q = alcanzable(d ? { x: p.x - Math.cos(giro) * PASO, z: p.z + Math.sin(giro) * PASO } : p);
   const ojos = (g: number, m: number, en: Vector3): Vector3 =>
       d ? vista.donde(q, g, m, c.aspect, en) : j.ojos(q, g, en),
@@ -147,7 +148,7 @@ export function asomarse(
 ): Parada {
   const B = new Vector3(
     m.p.x - Math.sin(m.giro) * m.a,
-    j.op.alto + Math.tan(m.mira) * (m.a + j.op.atras),
+    j.op.alto + Math.tan(m.mira) * (m.a + j.op.atras + j.retraso),
     m.p.z - Math.cos(m.giro) * m.a,
   );
   let f!: Parada;

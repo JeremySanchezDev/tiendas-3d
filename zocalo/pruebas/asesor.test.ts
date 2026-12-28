@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aconsejar, puntos, sinWindows11, vatiosPara } from "../src/asesor/consejo";
-import { enTuPc, PARECE } from "../src/asesor/equivale";
+import { enTuPc } from "../src/asesor/equivale";
 import { conocidas, grafica, nota, puntosDe } from "../src/asesor/graficas";
 import { COMANDO, leerInforme } from "../src/asesor/informe";
 import { CPUS, TARJETAS } from "../src/asesor/listas";
@@ -545,14 +545,14 @@ describe("aconseja", () => {
     expect(a.titular).toMatch(/No gastes/);
   });
   it("para jugar, la tarjeta manda", () => {
-    const a = aconsejar(pc("Ryzen 5 5600, GTX 1650, 16 GB DDR4, SSD 480 GB, fuente 450W"), "juegos", 2000);
+    const a = aconsejar(pc("Ryzen 5 5600, GTX 1650, 16 GB DDR4, SSD 480 GB, fuente 450W"), "juegos", 2500);
     expect(a.mejoras.map((m) => m.parte)).toEqual(["gpu"]);
     expect(a.despues.jugar).toBeGreaterThan(a.hoy.jugar + 1);
   });
   it("para estudiar, primero el disco", () =>
-    expect(ids(pc("i3-10100, 8 GB DDR4, disco duro 1 TB"), "estudio", 300)).toEqual(["yachay-m2-1"]));
+    expect(ids(pc("i3-10100, 8 GB DDR4, disco duro 1 TB"), "estudio", 700)).toEqual(["disco-m2-1"]));
   it("con poco dinero propone los cambios baratos y cuenta cuál sigue", () => {
-    const a = aconsejar(pc("Ryzen 5 3600, GTX 1650, 8 GB DDR4, disco duro 1 TB"), "juegos", 700);
+    const a = aconsejar(pc("Ryzen 5 3600, GTX 1650, 8 GB DDR4, disco duro 1 TB"), "juegos", 1300);
     expect(a.mejoras.map((m) => m.parte).sort()).toEqual(["disco", "ram"]);
     expect(a.sigue?.parte).toBe("gpu");
   });
@@ -622,7 +622,7 @@ describe("aconseja", () => {
         expect(a.sigue).toBeNull();
         expect(a.aparte.join()).not.toMatch(/DDR4 o DDR5|Windows 11/);
       }
-      expect(enTuPc(producto("inti-60"), l)).toBeNull();
+      expect(enTuPc(producto("gpu-60"), l)).toBeNull();
     }
     for (const l of [mini, safari]) expect(aconsejar(l, "juegos", 5000).nueva?.porque).toMatch(/una Mac/);
     expect(aconsejar(mini, "crear", 5000).aparte.join()).toMatch(/soldada.*externo/);
@@ -711,7 +711,7 @@ describe("aconseja", () => {
       expect(mesa(t).compacta, t).toBe(false);
     /* con memoria de laptop, la de escritorio no entra aunque sea la misma DDR */
     expect(
-      enTuPc(producto("yachay-d4-16"), interpreta({ ...leerInforme("i5-12400F, RTX 3060, 8 GB DDR4")!, sodimm: true })),
+      enTuPc(producto("ram-d4-16"), interpreta({ ...leerInforme("i5-12400F, RTX 3060, 8 GB DDR4")!, sodimm: true })),
     ).toMatchObject({ bien: false });
     /* lo escrito también cuenta */
     expect(pc("mini PC Ryzen 5 5600H, 16 GB")).toMatchObject({ portatil: false, compacta: true });
@@ -721,11 +721,11 @@ describe("aconseja", () => {
   });
   it("a una laptop con disco de platos le ofrece el que entra en su lugar", () => {
     for (const t of ["laptop Celeron N4020, 4 GB, disco duro 500 GB", "laptop i5-8250U, 8 GB, disco duro 1 TB"]) {
-      const m = aconsejar(pc(t), "estudio", 600).mejoras.find((x) => x.parte === "disco")!;
-      expect(m.ids, t).toEqual(["yachay-sata"]);
+      const m = aconsejar(pc(t), "estudio", 800).mejoras.find((x) => x.parte === "disco")!;
+      expect(m.ids, t).toEqual(["disco-sata"]);
       expect(m.ojo.join(), t).toMatch(/lugar de tu disco.*M\.2 libre/);
     }
-    expect(ids(pc("i5-12400F, 16 GB DDR4, disco duro 1 TB"), "estudio", 600)).toEqual(["yachay-m2-1"]);
+    expect(ids(pc("i5-12400F, 16 GB DDR4, disco duro 1 TB"), "estudio", 800)).toEqual(["disco-m2-1"]);
   });
   it("un procesador nuevo va con una placa y una memoria que le sirven", () => {
     let vistos = 0;
@@ -816,10 +816,10 @@ describe("aconseja", () => {
         "juegos",
         tope,
       );
-    expect(plan(1080, 6000)).toContain("inti-60");
-    expect(plan(1440, 6000)).toEqual(expect.arrayContaining(["inti-70", "qori-650"]));
+    expect(plan(1080, 6000)).toContain("gpu-60");
+    expect(plan(1440, 8000)).toEqual(expect.arrayContaining(["gpu-70", "fuente-650"]));
     /* si solo alcanza para la tarjeta, la que su procesador puede seguir */
-    expect(plan(1080, 1500)).toEqual(["inti-50"]);
+    expect(plan(1080, 1500)).toEqual(["gpu-50"]);
   });
   it("con una placa que sigue vigente no manda a comprar otra PC", () => {
     for (const t of ["Core i3-12100, 16 GB DDR4", "Pentium G7400, 8 GB DDR4", "Ryzen 5 7600, 16 GB DDR5"])
@@ -883,20 +883,15 @@ describe("aconseja", () => {
 });
 
 describe("las piezas de la tienda frente a la tuya", () => {
-  it("solo nombra piezas que existen, y las reconoce", () => {
-    for (const [id, real] of Object.entries(PARECE)) {
-      expect(existe(id), id).toBe(true);
-      const p = producto(id);
+  it("reconoce cada procesador y tarjeta que vende", () => {
+    for (const p of PRODUCTOS) {
       if (p.categoria === "cpu") {
-        const c = procesador(real);
-        expect(c, real).not.toBeNull();
-        expect(c!.zocalo, real).toBe(p.zocalo);
-        expect(c!.nucleos, real).toBe(p.nucleos);
+        const c = procesador(p.nombre);
+        expect(c, p.nombre).not.toBeNull();
+        expect([c!.zocalo, c!.nucleos], p.nombre).toEqual([p.zocalo, p.nucleos]);
       }
-      if (p.categoria === "gpu") expect(grafica(real), real).not.toBeNull();
+      if (p.categoria === "gpu") expect(grafica(p.nombre), p.nombre).not.toBeNull();
     }
-    for (const p of PRODUCTOS)
-      if (["cpu", "gpu", "placa"].includes(p.categoria)) expect(PARECE[p.id], p.id).toBeTruthy();
   });
   it("dice si entra y si se nota", () => {
     const l = interpreta({
@@ -909,20 +904,20 @@ describe("las piezas de la tienda frente a la tuya", () => {
         origen: "mano",
       }),
       t = (id: string) => enTuPc(producto(id), l);
-    expect(t("puma-7")).toMatchObject({ bien: true });
-    expect(t("kuntur-9")).toMatchObject({ bien: false });
-    expect(t("kuntur-9")!.texto).toContain("LGA1700");
-    expect(t("inti-70")!.texto).toMatch(/^Rinde /);
-    expect(t("inti-70")!.bien).toBe(true);
-    expect(t("yachay-d4-32")!.bien).toBe(true);
-    expect(t("yachay-d5-32")!.bien).toBe(false);
-    expect(t("pacha-b76m")!.bien).toBe(true);
-    expect(t("pacha-b65m")!.bien).toBe(false);
-    expect(t("rumi-m")).toBeNull();
+    expect(t("intel-7")).toMatchObject({ bien: true });
+    expect(t("ryzen-9")).toMatchObject({ bien: false });
+    expect(t("ryzen-9")!.texto).toContain("LGA1700");
+    expect(t("gpu-70")!.texto).toMatch(/^Rinde /);
+    expect(t("gpu-70")!.bien).toBe(true);
+    expect(t("ram-d4-32")!.bien).toBe(true);
+    expect(t("ram-d5-32")!.bien).toBe(false);
+    expect(t("placa-b760m")!.bien).toBe(true);
+    expect(t("placa-b650m")!.bien).toBe(false);
+    expect(t("gabinete-m")).toBeNull();
     /* un procesador sin gráficos en una PC sin tarjeta: entra, pero no se vería nada */
     const sin = interpreta(leerInforme("Pentium G7400, 8 GB DDR4")!);
-    expect(enTuPc(producto("puma-3"), sin)).toMatchObject({ bien: false, texto: expect.stringMatching(/sin imagen/) });
-    expect(enTuPc(producto("puma-7"), sin)).toMatchObject({ bien: true });
+    expect(enTuPc(producto("intel-3"), sin)).toMatchObject({ bien: false, texto: expect.stringMatching(/sin imagen/) });
+    expect(enTuPc(producto("intel-7"), sin)).toMatchObject({ bien: true });
   });
   it("en una portátil no propone piezas sueltas", () => {
     const l = interpreta({

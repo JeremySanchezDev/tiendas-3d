@@ -300,12 +300,17 @@ export interface CajaFija {
 /** Lo que está suelto por la sala: se puede tumbar al pasar. */
 export class Sueltos extends Mundo {
   private yo: Cuerpo;
+  private contorno: RAPIER.Collider;
   private ini = new Map<number, Pose>();
   constructor(r: R, fijas: CajaFija[], radio: number, x: number, z: number) {
     super(r);
     for (const f of fijas) this.fijo(f.ancho, f.alto, f.fondo, f.x, f.y, f.z);
     this.yo = this.w.createRigidBody(r.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.5, z));
-    this.w.createCollider(r.ColliderDesc.cylinder(0.5, radio).setFriction(0.35), this.yo);
+    this.contorno = this.w.createCollider(r.ColliderDesc.cylinder(0.5, radio).setFriction(0.35), this.yo);
+  }
+  /** Quien camina ocupa más o menos según lleve el carro. */
+  ancho(radio: number): void {
+    this.contorno.setRadius(radio);
   }
   sembrar(id: number, f: Forma, p: Vector3, q: Quaternion): void {
     this.poner(id, f, p, q);

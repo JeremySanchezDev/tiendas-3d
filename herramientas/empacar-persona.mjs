@@ -7,6 +7,7 @@ for (const [tienda, nombre] of [
   ["vivero", "persona_vivero"],
   ["zocalo", "persona_zocalo"],
 ]) {
+  if (!fs.existsSync(`${T}/persona/${nombre}.glb`)) continue; // solo la que se volvió a hornear
   const S = `${tienda}/public/recursos`;
   fs.mkdirSync(`${S}/tex/m`, { recursive: true });
   const [m] = leerGlb(`${T}/persona/${nombre}.glb`);
@@ -18,7 +19,7 @@ const t = (n, modo, lado, op = {}) => {
   for (const [tienda, z] of [
     ["vivero", ""],
     ["zocalo", "_z"],
-  ])
+  ].filter(([, z]) => fs.existsSync(`${T}/tex/persona${z}_albedo.png`)))
     for (const [m, k] of [
       ["", 1],
       ["m/", 2],

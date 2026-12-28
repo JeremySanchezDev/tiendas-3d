@@ -159,6 +159,7 @@ export class Persona {
   private readonly velo: MeshStandardMaterial;
   private readonly negro: MeshBasicMaterial;
   private readonly uVelo = { value: 1 };
+  /** Cuánta luz de frente recibe: sube al conversar con ella. */ readonly foco = { value: 0 };
   private readonly pies: [Pie, Pie];
   private x = 0;
   private z = 0;
@@ -212,7 +213,9 @@ export class Persona {
       k: C.y / 0.93,
     };
     this.yCadera.p = C.y;
-    this.normal = this.cara ? materialGente({ map, nra, velo: this.uVelo }) : materialPlanta({ map, nra, opaco: true });
+    this.normal = this.cara
+      ? materialGente({ map, nra, velo: this.uVelo, foco: this.foco })
+      : materialPlanta({ map, nra, opaco: true });
     this.velo = this.cara ? this.normal : materialPlanta({ map, nra, opaco: true, velo: this.uVelo });
     this.negro = new MeshBasicMaterial({ colorWrite: false });
     this.negro.allowOverride = false;

@@ -31,14 +31,16 @@ def construye(pid, d=0):
     import piezas as P
 
     f = {
-        "kuntur": P.cpu,
-        "puma": P.cpu,
-        "pacha": P.madre,
-        "inti": P.gpu,
-        "qori": P.fuente,
-        "wayra": P.frio,
-        "rumi": getattr(P, "gabinete", None),
-    }.get(pid.split("-")[0]) or (P.ram if "-d" in pid else P.disco)
+        "ryzen": P.cpu,
+        "intel": P.cpu,
+        "placa": P.madre,
+        "gpu": P.gpu,
+        "fuente": P.fuente,
+        "frio": P.frio,
+        "ram": P.ram,
+        "disco": P.disco,
+        "gabinete": P.gabinete,
+    }[pid.split("-")[0]]
     return f(pid, d)
 
 
@@ -75,7 +77,7 @@ def main():
 
             S, Z = armar(pid.split("+"), d)
             m = Malla()
-            pz = next((v for k, v in Z.items() if k.startswith("rumi")), {})
+            pz = next((v for k, v in Z.items() if k.startswith("gabinete")), {})
             for i, parte, kit, R, t_ in S:
                 if abierto and parte == "cubierta":
                     continue

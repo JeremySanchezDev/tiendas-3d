@@ -58,6 +58,9 @@ export class Etapa {
   private ktx: KTX2Loader;
   private obs: ResizeObserver;
   readonly alCambiar = new Set<() => void>();
+  /** Vuelve a dibujar en el acto: si el lienzo cambia de tamaño entre dos cuadros, hasta el siguiente se vería vacío. */
+  redibuja: (() => void) | null = null;
+  /** hay que cambiar de resolución */ private debe = false;
   perdido = false;
   constructor(
     readonly lienzo: HTMLCanvasElement,
@@ -89,7 +92,7 @@ export class Etapa {
       .setTranscoderPath(`${recursos}basis/`)
       .setWorkerLimit(Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)))
       .detectSupport(this.r);
-    this.regulador = new Regulador(() => this.medir(), this.cronometro);
+    this.regulador = new Regulador(() => (this.debe = true), this.cronometro);
     lienzo.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       this.perdido = true;
@@ -97,7 +100,10 @@ export class Etapa {
     lienzo.addEventListener("webglcontextrestored", () => {
       if (this.perdido) recargar();
     });
-    this.obs = new ResizeObserver(() => this.medir());
+    this.obs = new ResizeObserver(() => {
+      this.medir();
+      this.redibuja?.();
+    });
     this.obs.observe(lienzo.parentElement!);
     this.medir();
   }
@@ -117,6 +123,15 @@ export class Etapa {
     };
     c.port2.postMessage(0);
   };
+  /**
+   * Al empezar cada cuadro, antes de dibujar. Cambiar la resolución borra el lienzo: hacerlo después de dibujar enseñaba un cuadro vacío, y como la
+   * nitidez se regula cuando más trabajo hay, la pantalla parpadeaba justo al girar o al avanzar.
+   */
+  alDia(): void {
+    if (!this.debe) return;
+    this.debe = false;
+    this.medir();
+  }
   /** Ajusta el lienzo a su caja sin pasar del número de píxeles que el equipo mueve con soltura. */
   medir(): void {
     const c = this.lienzo.parentElement!,

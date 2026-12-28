@@ -51,17 +51,17 @@ describe("armado", () => {
   it("cada pieza tiene su hueco, sin compartirlo", () => {
     const a = solo(
       de(
-        "kuntur-9",
-        "pacha-x67",
-        "yachay-d5-64",
-        "wayra-agua",
-        "inti-90",
-        "yachay-m2-1",
-        "yachay-m2-2",
-        "yachay-m2-1",
-        "yachay-sata",
-        "qori-850",
-        "rumi-xl",
+        "ryzen-9",
+        "placa-x670",
+        "ram-d5-64",
+        "frio-agua",
+        "gpu-90",
+        "disco-m2-1",
+        "disco-m2-2",
+        "disco-m2-1",
+        "disco-sata",
+        "fuente-850",
+        "gabinete-xl",
       ),
     );
     expect(completo(a)).toBe(true);
@@ -76,25 +76,25 @@ describe("armado", () => {
     expect(a.puestas.find((p) => p.ranura === "ram")!.i).toEqual([0, 1, 2, 3]);
   });
   it("dos juegos de memoria ocupan las cuatro ranuras", () => {
-    const a = solo(de("kuntur-5", "pacha-b65m", "yachay-d5-32", "yachay-d5-32"));
+    const a = solo(de("ryzen-5", "placa-b650m", "ram-d5-32", "ram-d5-32"));
     expect(a.puestas.filter((p) => p.ranura === "ram").map((p) => p.i)).toEqual([
       [0, 1],
       [2, 3],
     ]);
   });
   it("explica qué va antes", () => {
-    let a = de("kuntur-5", "wayra-torre");
-    expect(impide(a, clave(a, "kuntur-5"))).toMatchObject({ tipo: "falta", categoria: "placa" });
-    a = traer(a, ["kuntur-5", "wayra-torre", "pacha-b65m"]).a;
-    expect(impide(a, clave(a, "wayra-torre"))).toMatchObject({ tipo: "falta", categoria: "cpu" });
-    a = poner(a, clave(a, "kuntur-5"));
-    expect(impide(a, clave(a, "wayra-torre"))).toBeNull();
-    a = traer(a, ["kuntur-5", "wayra-torre", "pacha-b65m", "inti-60"]).a;
-    expect(impide(a, clave(a, "inti-60"))).toMatchObject({ tipo: "falta", categoria: "gabinete" });
-    a = traer(a, ["kuntur-5", "wayra-torre", "pacha-b65m", "inti-60", "rumi-m"]).a;
-    expect(impide(a, clave(a, "inti-60"))).toMatchObject({ tipo: "falta", categoria: "placa" });
-    a = poner(a, clave(a, "pacha-b65m"));
-    expect(impide(a, clave(a, "inti-60"))).toBeNull();
+    let a = de("ryzen-5", "frio-torre");
+    expect(impide(a, clave(a, "ryzen-5"))).toMatchObject({ tipo: "falta", categoria: "placa" });
+    a = traer(a, ["ryzen-5", "frio-torre", "placa-b650m"]).a;
+    expect(impide(a, clave(a, "frio-torre"))).toMatchObject({ tipo: "falta", categoria: "cpu" });
+    a = poner(a, clave(a, "ryzen-5"));
+    expect(impide(a, clave(a, "frio-torre"))).toBeNull();
+    a = traer(a, ["ryzen-5", "frio-torre", "placa-b650m", "gpu-60"]).a;
+    expect(impide(a, clave(a, "gpu-60"))).toMatchObject({ tipo: "falta", categoria: "gabinete" });
+    a = traer(a, ["ryzen-5", "frio-torre", "placa-b650m", "gpu-60", "gabinete-m"]).a;
+    expect(impide(a, clave(a, "gpu-60"))).toMatchObject({ tipo: "falta", categoria: "placa" });
+    a = poner(a, clave(a, "placa-b650m"));
+    expect(impide(a, clave(a, "gpu-60"))).toBeNull();
   });
   it("lo incompatible no entra, y dice por qué", () => {
     const caso = (ids: string[], pon: string[], quiere: string, regla: string): void => {
@@ -112,22 +112,21 @@ describe("armado", () => {
       }
       expect(poner(a, clave(a, quiere))).toBe(a);
     };
-    caso(["puma-3", "pacha-b65m"], [], "puma-3", "zocalo");
-    caso(["pacha-b65m", "yachay-d4-16"], [], "yachay-d4-16", "memoria");
-    caso(["pacha-b76i", "yachay-d5-64"], [], "yachay-d5-64", "ranuras");
-    caso(["pacha-x67", "rumi-m"], [], "pacha-x67", "tamano");
-    caso(["pacha-b76i", "yachay-m2-1", "yachay-m2-2"], ["yachay-m2-1"], "yachay-m2-2", "m2");
-    caso(["kuntur-5", "pacha-b65m", "wayra-baja"], ["kuntur-5"], "wayra-baja", "anclaje");
-    caso(["pacha-b76i", "rumi-mini", "inti-70"], ["pacha-b76i"], "inti-70", "largo");
-    caso(["qori-850", "rumi-mini"], [], "qori-850", "fuente");
-    caso(["yachay-sata", "yachay-sata", "rumi-mini"], ["yachay-sata"], "yachay-sata", "bahias");
+    caso(["intel-3", "placa-b650m"], [], "intel-3", "zocalo");
+    caso(["placa-b650m", "ram-d4-16"], [], "ram-d4-16", "memoria");
+    caso(["placa-b760i", "ram-d5-64"], [], "ram-d5-64", "ranuras");
+    caso(["placa-x670", "gabinete-m"], [], "placa-x670", "tamano");
+    caso(["placa-b760i", "disco-m2-1", "disco-m2-2"], ["disco-m2-1"], "disco-m2-2", "m2");
+    caso(["placa-b760i", "gabinete-mini", "gpu-90"], ["placa-b760i"], "gpu-90", "largo");
+    caso(["fuente-850", "gabinete-mini"], [], "fuente-850", "fuente");
+    caso(["disco-sata", "disco-sata", "gabinete-mini"], ["disco-sata"], "disco-sata", "bahias");
     // el disipador entra en la placa, pero la placa con él ya no cabe en el gabinete chico
-    caso(["puma-3", "pacha-b76i", "wayra-torre", "rumi-mini"], ["puma-3", "wayra-torre"], "pacha-b76i", "alto");
-    caso(["puma-3", "pacha-b76i", "wayra-agua", "rumi-mini"], ["puma-3", "pacha-b76i"], "wayra-agua", "radiador");
+    caso(["intel-3", "placa-b760i", "frio-torre", "gabinete-mini"], ["intel-3", "frio-torre"], "placa-b760i", "alto");
+    caso(["intel-3", "placa-b760i", "frio-agua", "gabinete-mini"], ["intel-3", "placa-b760i"], "frio-agua", "radiador");
   });
   it("los vatios no impiden armar, pero se notan al encender", () => {
     const a = solo(
-      de("kuntur-9", "pacha-x67", "yachay-d5-32", "wayra-torre", "inti-90", "yachay-m2-1", "qori-450", "rumi-xl"),
+      de("ryzen-9", "placa-x670", "ram-d5-32", "frio-torre", "gpu-90", "disco-m2-1", "fuente-450", "gabinete-xl"),
     );
     expect(completo(a)).toBe(true);
     expect(falla(productos(a))?.regla).toBe("potencia");
@@ -137,34 +136,42 @@ describe("armado", () => {
   it("sacar una pieza saca antes lo que depende de ella", () => {
     const a = solo(de(...plano.equipos.find((e) => e.id === "juego")!.piezas)),
       k = (id: string): string => clave(a, id);
-    expect(salenCon(a, k("kuntur-9"))).toEqual([k("wayra-agua"), k("kuntur-9")]);
-    expect(new Set(salenCon(a, k("pacha-x67")))).toEqual(new Set([k("inti-90"), k("wayra-agua"), k("pacha-x67")]));
-    const b = sacar(a, k("pacha-x67"));
+    expect(salenCon(a, k("ryzen-9"))).toEqual([k("frio-agua"), k("ryzen-9")]);
+    expect(new Set(salenCon(a, k("placa-x670")))).toEqual(new Set([k("gpu-90"), k("frio-agua"), k("placa-x670")]));
+    const b = sacar(a, k("placa-x670"));
     expect(dentro(b)).toBe(false);
-    expect(puestaDe(b, k("kuntur-9"))).toBeTruthy();
-    expect(puestaDe(b, k("qori-850"))).toBeTruthy();
+    expect(puestaDe(b, k("ryzen-9"))).toBeTruthy();
+    expect(puestaDe(b, k("fuente-850"))).toBeTruthy();
     expect(completo(solo(b))).toBe(true);
   });
   it("cambiar una pieza conserva lo demás", () => {
-    const a = solo(de("kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-m")),
-      r = traer(a, ["kuntur-9", "pacha-b65m", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-m"]);
-    expect(r.salen).toEqual(["kuntur-5#0"]);
-    expect(r.entran.map((p) => p.id)).toEqual(["kuntur-9"]);
+    const a = solo(de("ryzen-5", "placa-b650m", "ram-d5-32", "frio-torre", "disco-m2-1", "fuente-450", "gabinete-m")),
+      r = traer(a, ["ryzen-9", "placa-b650m", "ram-d5-32", "frio-torre", "disco-m2-1", "fuente-450", "gabinete-m"]);
+    expect(r.salen).toEqual(["ryzen-5#0"]);
+    expect(r.entran.map((p) => p.id)).toEqual(["ryzen-9"]);
     expect(r.a.puestas.map((p) => p.ranura).sort()).toEqual(["fuente", "m2", "placa", "ram"]);
     expect(completo(solo(r.a))).toBe(true);
-    const g = traer(a, ["kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-xl"]);
+    const g = traer(a, [
+      "ryzen-5",
+      "placa-b650m",
+      "ram-d5-32",
+      "frio-torre",
+      "disco-m2-1",
+      "fuente-450",
+      "gabinete-xl",
+    ]);
     expect(g.a.puestas.every((p) => p.en === "placa")).toBe(true);
     expect(g.a.puestas.some((p) => p.ranura === "cpu")).toBe(true);
-    const pl = traer(a, ["kuntur-5", "pacha-x67", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-m"]);
+    const pl = traer(a, ["ryzen-5", "placa-x670", "ram-d5-32", "frio-torre", "disco-m2-1", "fuente-450", "gabinete-m"]);
     expect(pl.a.puestas.map((p) => p.ranura)).toEqual(["fuente"]);
   });
   it("dos piezas iguales tienen claves distintas y se quita solo una", () => {
-    const a = de("yachay-m2-1", "yachay-m2-1");
+    const a = de("disco-m2-1", "disco-m2-1");
     expect(new Set(a.piezas.map((p) => p.clave)).size).toBe(2);
-    const r = traer(a, ["yachay-m2-1"]);
+    const r = traer(a, ["disco-m2-1"]);
     expect(r.salen).toHaveLength(1);
     expect(r.a.piezas).toHaveLength(1);
-    expect(traer(r.a, ["yachay-m2-1", "yachay-m2-1"]).a.piezas).toHaveLength(2);
+    expect(traer(r.a, ["disco-m2-1", "disco-m2-1"]).a.piezas).toHaveLength(2);
   });
   it("al azar: nunca queda algo flotando ni un choque físico puesto", () => {
     let s = 7;

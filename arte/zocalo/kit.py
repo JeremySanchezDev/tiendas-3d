@@ -599,7 +599,7 @@ class Kit:
                         np.repeat(M, 4, 0),
                     )
 
-    def rotor(s, c, r, esp, n=9, tin=GRAF, eje="y", hub="aspa_wayra", aro=False, tin_hub=None, sentido=1, cubo=0.32):
+    def rotor(s, c, r, esp, n=9, tin=GRAF, eje="y", hub="aspa_frio", aro=False, tin_hub=None, sentido=1, cubo=0.32):
         """Ventilador sin marco: cubo con su emblema y palas."""
         h = r * cubo
         s.aspas(c, h * 0.96, r, n, esp * 0.78, tin, eje, sentido=sentido)

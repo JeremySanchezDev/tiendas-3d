@@ -14,7 +14,7 @@ describe("los paquetes de modelos", () => {
     "vivero/public/recursos/detalle/lavanda",
     "vivero/public/recursos/detalle/hortensia",
     "vivero/public/recursos/persona",
-    "zocalo/public/recursos/detalle/inti-60",
+    "zocalo/public/recursos/detalle/gpu-60",
     "zocalo/public/recursos/gente/asesora",
   ])("%s se abre entero y sin vértices sueltos", async (r) => {
     const M = await abre(r),

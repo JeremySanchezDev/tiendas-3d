@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { PRECIOS_DE } from "../datos/precios";
 import type { Nivel } from "@motor/calidad";
 import { soles, total, unidades } from "@motor/dinero";
 import { TopeFotogramas } from "@motor/ui/Fotogramas";
@@ -14,27 +15,34 @@ import {
   SIN_BUSQUEDA,
   salirDeMesa,
   tapada,
+  tomarODejar,
   useTienda,
 } from "../tienda";
-import { Ajustes, Armar, Asesor, Carrito, Cerrar, ConSonido, Lista, Persona, SinSonido } from "./iconos";
+import { Ajustes, Armar, Asesor, Carrito, Cerrar, ConSonido, Lista, Manos, Persona, SinSonido } from "./iconos";
 
-/** Los contactos de un zócalo de procesador; el triángulo marca el primero. */
-export function Pines({ n = 7, llenos = Infinity }: { n?: number; llenos?: number }) {
-  const P: [number, number][] = [];
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) if (!(i > 1 && i < n - 2 && j > 1 && j < n - 2)) P.push([i, j]);
+/** La marca: un tornillo visto de frente. Mientras abre la tienda gira hasta quedar ajustado. */
+export function Tornillo({ avance }: { avance?: number }) {
+  const v = 2 * Math.PI * 15;
   return (
-    <svg className="pines" viewBox={`0 0 ${n * 4 - 1} ${n * 4 - 1}`} aria-hidden="true">
-      {P.map(([i, j], k) => (
-        <rect key={k} x={i * 4} y={j * 4} width="3" height="3" data-lleno={k < llenos} />
-      ))}
+    <svg className="tornillo" viewBox={avance === undefined ? "0 0 24 24" : "-6 -6 36 36"} aria-hidden="true">
+      {avance !== undefined && (
+        <g fill="none" strokeWidth="2.4" transform="rotate(-90 12 12)">
+          <circle className="vuelta" cx="12" cy="12" r="15" />
+          <circle className="lleva" cx="12" cy="12" r="15" strokeDasharray={v} strokeDashoffset={v * (1 - avance)} />
+        </g>
+      )}
+      <path
+        style={{ rotate: `${20 + (avance ?? 0) * 340}deg` }}
+        fillRule="evenodd"
+        d="M12 .8a11.200 11.200 0 1 0 0 22.400A11.200 11.200 0 0 0 12 .8zM10.200 4.600h3.600v5.600h5.600v3.600h-5.600v5.600h-3.600v-5.600H4.600v-3.600h5.600z"
+      />
     </svg>
   );
 }
 export const Marca = () => (
   <span className="marca">
-    <Pines />
-    Zócalo
+    <Tornillo />
+    Tornillo Suelto
   </span>
 );
 
@@ -45,6 +53,7 @@ export function Barra() {
     atras = useTienda(tapada),
     mesa = useTienda((s) => s.mesa !== null),
     lejos = useTienda((s) => s.lejos),
+    lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
     n = unidades(carro),
     suma = total(carro, (id) => producto(id).precio);
@@ -89,6 +98,17 @@ export function Barra() {
           >
             <Persona />
             <span>Vista</span>
+          </button>
+          <button
+            type="button"
+            className="compacto manos"
+            aria-pressed={lleva}
+            disabled={mesa}
+            title={lleva ? "Caminar sin carrito (C)" : "Tomar el carrito (C)"}
+            onClick={tomarODejar}
+          >
+            <Manos />
+            <span>{lleva ? "Dejar carrito" : "Tomar carrito"}</span>
           </button>
           <button
             type="button"
@@ -159,6 +179,13 @@ export function PanelAjustes() {
           <dd>Arrastra con un dedo.</dd>
         </div>
         <div>
+          <dt>Usar el carrito</dt>
+          <dd>
+            Caminas con las manos libres. Lo tomas con su botón<span className="con-raton"> o la tecla C</span>, y
+            aparece solo al llevar algo.
+          </dd>
+        </div>
+        <div>
           <dt>Cambiar de vista</dt>
           <dd>
             Con el botón Vista<span className="con-raton"> o la tecla V</span> pasas de tus ojos a verte desde atrás.
@@ -214,7 +241,10 @@ export function PanelAjustes() {
           </button>
         </p>
       )}
-      <p className="menor">Tienda de demostración: marcas inventadas, productos y precios de ejemplo.</p>
+      <p className="menor">
+        Proyecto de práctica, sin relación con las marcas. Las piezas y sus medidas son reales; las formas 3D,
+        aproximadas. Los precios son de referencia en Perú, de {PRECIOS_DE}, y cambian con el tiempo.
+      </p>
     </div>
   );
 }

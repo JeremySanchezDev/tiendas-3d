@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Regulador } from "../src/calidad";
+import { esTele, Regulador } from "../src/calidad";
 
 /** Un equipo de mentira: su pantalla o su navegador marcan un paso y la gráfica cuesta según los píxeles. */
 function equipo(op: { paso: number; carga: number; sinMedir?: boolean }) {
@@ -104,4 +104,15 @@ describe("la nitidez se ajusta sola", () => {
     e.corre(20);
     expect(e.r.escala).toBeLessThan(0.7);
   });
+});
+
+describe("televisores", () => {
+  it.each([
+    ["Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 Version/7.0 TV Safari/537.36", true],
+    ["Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/108 Safari/537.36 WebAppManager", true],
+    ["Mozilla/5.0 (Linux; Android 11; AFTKA) AppleWebKit/537.36 Silk/120 Safari/537.36", true],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0 Safari/537.36", false],
+    ["Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/142 Mobile Safari/537.36", false],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1", false],
+  ])("%s", (a, si) => expect(esTele(a)).toBe(si));
 });

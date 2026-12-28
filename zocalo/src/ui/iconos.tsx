@@ -79,6 +79,13 @@ export const Girar = () => (
     <path d="M6.400 2.700v4.300h4.300" />
   </Trazo>
 );
+/** Dos manos en la barra que empuja. */
+export const Manos = () => (
+  <Trazo>
+    <path d="M2.800 8.500h18.400M7 8.500v3.200M17 8.500v3.200" />
+    <path d="M4.800 5.800h4.400v5.400H4.800zM14.800 5.800h4.400v5.400h-4.400zM7 14.500v5M17 14.500v5" />
+  </Trazo>
+);
 export const Persona = () => (
   <Trazo>
     <circle cx="12" cy="7.700" r="3.700" />

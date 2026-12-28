@@ -1,7 +1,7 @@
 import "@fontsource-variable/archivo/standard.css";
 import "./estilos.css";
 import { createRoot } from "react-dom/client";
-import { hay3D } from "@motor/calidad";
+import { esTele, hay3D } from "@motor/calidad";
 import { cuidarFotos } from "@motor/red";
 import { Fallo } from "@motor/ui/Fallo";
 import { Resguardo } from "@motor/ui/Resguardo";
@@ -10,6 +10,7 @@ import { Marca } from "./ui/Barra";
 import { Tienda } from "./ui/Tienda";
 
 cuidarFotos();
+document.documentElement.toggleAttribute("data-tele", esTele(navigator.userAgent));
 if (!hay3D()) acc.useTienda.setState({ fase: "plana", motivo: "navegador" });
 createRoot(document.getElementById("raiz")!).render(
   <Resguardo

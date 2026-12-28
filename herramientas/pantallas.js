@@ -195,10 +195,19 @@ const PANTALLAS = {
   },
   zocalo: () => {
     const L = (...ids) => ids.map((id) => ({ id, n: 1 })),
-      bien = ["kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "inti-60", "yachay-m2-1", "qori-650", "rumi-m"],
-      choca = ["puma-3", "pacha-x67", "yachay-d4-16", "wayra-baja", "inti-90", "yachay-m2-1", "qori-450", "rumi-mini"],
+      bien = ["ryzen-5", "placa-b650m", "ram-d5-32", "frio-torre", "gpu-60", "disco-m2-1", "fuente-650", "gabinete-m"],
+      choca = [
+        "intel-3",
+        "placa-x670",
+        "ram-d4-16",
+        "frio-baja",
+        "gpu-90",
+        "disco-m2-1",
+        "fuente-450",
+        "gabinete-mini",
+      ],
       ids =
-        "puma-3 kuntur-5 puma-7 kuntur-9 pacha-b76m pacha-b65m pacha-b76i pacha-x67 yachay-d4-16 yachay-d4-32 yachay-d5-32 yachay-d5-64 wayra-baja wayra-torre wayra-agua inti-50 inti-60 inti-70 inti-90 yachay-sata yachay-m2-1 yachay-m2-2 qori-450 qori-650 qori-600s qori-850 rumi-m rumi-xl rumi-mini".split(
+        "intel-3 ryzen-5 intel-7 ryzen-9 placa-b760m placa-b650m placa-b760i placa-x670 ram-d4-16 ram-d4-32 ram-d5-32 ram-d5-64 frio-baja frio-torre frio-agua gpu-50 gpu-60 gpu-70 gpu-90 disco-sata disco-m2-1 disco-m2-2 fuente-450 fuente-650 fuente-600s fuente-850 gabinete-m gabinete-xl gabinete-mini".split(
           " ",
         ),
       pc = {
@@ -236,10 +245,10 @@ const PANTALLAS = {
       }),
       error = {
         tono: "error",
-        texto: "La Inti 90 mide 340 mm y en el Rumi Mini entran 270.",
+        texto: "La MSI RTX 4080 Gaming X Trio mide 337 mm y en Fractal Terra caben 322.",
         arreglo: "Elige una tarjeta más corta o un gabinete más grande.",
         ver: "gpu",
-        clave: "inti-90-0",
+        clave: "gpu-90-0",
       };
     return [
       ["paseo", {}],
@@ -268,7 +277,7 @@ const PANTALLAS = {
           carro: L(...bien),
           aviso: {
             n: 9001,
-            texto: "Yachay 32 GB DDR5, en tu carrito",
+            texto: "Corsair Vengeance RGB 32 GB DDR5, en tu carrito",
             detalle: "Encaja con lo que ya llevas.",
             accion: "carrito",
           },

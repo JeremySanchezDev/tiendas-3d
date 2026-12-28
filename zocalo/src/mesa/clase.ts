@@ -3,14 +3,14 @@ import { type Categoria, producto } from "../datos/productos";
 
 /** El equipo que se arma en la clase: uno equilibrado, con una pieza de cada tipo. */
 export const PRACTICA: readonly string[] = [
-  "kuntur-5",
-  "pacha-b65m",
-  "yachay-d5-32",
-  "yachay-m2-1",
-  "wayra-torre",
-  "qori-650",
-  "inti-60",
-  "rumi-m",
+  "ryzen-5",
+  "placa-b650m",
+  "ram-d5-32",
+  "disco-m2-1",
+  "frio-torre",
+  "fuente-650",
+  "gpu-60",
+  "gabinete-m",
 ];
 const L = PRACTICA.map(producto);
 

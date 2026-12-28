@@ -27,10 +27,10 @@ def _comun(q, zoc, cx, cz, ram_x, nram, pcie, atx, eps, x0io=0):
 
 
 def plano(pid):
-    if pid == "pacha-x67":
+    if pid == "placa-x670":
         q = dict(
             formato="ATX",
-            nombre="PACHA X67",
+            nombre="PRIME X670-P",
             gama=3,
             pcb="#17181b",
             pista="#2f323a",
@@ -69,7 +69,7 @@ def plano(pid):
             dict(t="m2", x0=70, z=146, n=1, tapa=(66, 154, 134, 158, 8.5)),
             dict(t="m2", x0=62, z=201, n=2, tapa=(58, 152, 184, 220, 8.5)),
             dict(t="m2", x0=62, z=251, n=3, tapa=(58, 152, 239, 264, 8.5)),
-            dict(t="chipset", x0=158, x1=226, z0=184, z1=264, h=9.5, glifo=20),
+            dict(t="chipset", x0=158, x1=226, z0=184, z1=264, h=9.5),
         ]
         P += [dict(t="sata", x=237, z=196 + 14.5 * i, doble=True) for i in range(2)] + [
             dict(t="usb3", x=236, z=160),
@@ -91,10 +91,10 @@ def plano(pid):
             ]
         )
         q["io"] = ["ps2usb", "usb2x4", "usb3x2", "usb3x2", "rj45usb", "typec", "hdmidp", "wifi", "audio"]
-    elif pid == "pacha-b65m":
+    elif pid == "placa-b650m":
         q = dict(
             formato="Micro-ATX",
-            nombre="PACHA B65-M",
+            nombre="B650M DS3H",
             gama=2,
             pcb="#1b1c20",
             pista="#343740",
@@ -128,7 +128,7 @@ def plano(pid):
         P += [
             dict(t="m2", x0=70, z=146, n=1),
             dict(t="m2", x0=62, z=211, n=2),
-            dict(t="chipset", x0=172, x1=212, z0=182, z1=222, h=8, glifo=16),
+            dict(t="chipset", x0=172, x1=212, z0=182, z1=222, h=8),
         ]
         P += [dict(t="sata", x=237, z=186 + 14.5 * i, doble=True) for i in range(2)] + [
             dict(t="usb3", x=236, z=160),
@@ -150,10 +150,10 @@ def plano(pid):
             ]
         )
         q["io"] = ["ps2usb", "usb2x4", "hdmidp", "usb3x2", "rj45usb", "typec", "audio"]
-    elif pid == "pacha-b76m":
+    elif pid == "placa-b760m":
         q = dict(
             formato="Micro-ATX",
-            nombre="PACHA B76-M D4",
+            nombre="PRO B760M-A DDR4",
             gama=1,
             pcb="#12382b",
             pista="#22604a",
@@ -188,7 +188,7 @@ def plano(pid):
         P += [
             dict(t="m2", x0=70, z=146, n=1),
             dict(t="m2", x0=70, z=231, n=2),
-            dict(t="chipset", x0=176, x1=210, z0=184, z1=218, h=8, glifo=14),
+            dict(t="chipset", x0=176, x1=210, z0=184, z1=218, h=8),
         ]
         P += [dict(t="sata", x=237, z=184 + 11 * i) for i in range(4)] + [
             dict(t="usb3", x=236, z=160),
@@ -213,7 +213,7 @@ def plano(pid):
     else:
         q = dict(
             formato="Mini-ITX",
-            nombre="PACHA B76-I",
+            nombre="MPG B760I EDGE",
             gama=2,
             pcb="#dadcda",
             pista="#c8cbca",
@@ -237,8 +237,8 @@ def plano(pid):
         )
         P += [
             dict(t="m2", x0=40, z=134, n=1, tapa=(36, 124, 121, 146, 9)),
-            dict(t="sata", x=163, z=104),
-            dict(t="sata", x=163, z=115),
+            dict(t="sata", x=163, z=104, doble=True),
+            dict(t="sata", x=163, z=118.5, doble=True),
             dict(t="usb3", x=164, z=134),
             dict(t="pila", x=18, z=138, pie=True),
             dict(t="chip", x=130, z=114, w=6, h=6),
@@ -258,7 +258,7 @@ def plano(pid):
     return q
 
 
-PLACAS = ["pacha-b76m", "pacha-b65m", "pacha-b76i", "pacha-x67"]
+PLACAS = ["placa-b760m", "placa-b650m", "placa-b760i", "placa-x670"]
 
 
 def huella(p):

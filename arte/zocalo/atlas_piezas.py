@@ -12,10 +12,10 @@ from atlas_plantas import reducir, repartir
 ANCHO, ALTO, MARGEN = 4096, 2048, 8
 _c = lambda w, h, k=2: ((w, h), (w * k, h * k))
 CELDAS = {
-    "pcb_x67": ((832, 1024), (1248, 1536)),
-    "pcb_b65m": ((832, 832), (1408, 1408)),
-    "pcb_b76m": ((832, 832), (1408, 1408)),
-    "pcb_b76i": ((576, 576), (1408, 1408)),
+    "pcb_x670": ((832, 1024), (1248, 1536)),
+    "pcb_b650m": ((832, 832), (1408, 1408)),
+    "pcb_b760m": ((832, 832), (1408, 1408)),
+    "pcb_b760i": ((576, 576), (1408, 1408)),
     "plastico": _c(256, 256),
     "pintura": _c(256, 256),
     "metal": _c(512, 256),
@@ -44,7 +44,7 @@ CELDAS = {
     "zocalo_am5": _c(256, 256),
     "zocalo_lga": _c(256, 256),
     "luz": _c(32, 32),
-    **{f"cpu_{p}": _c(256, 256, 4) for p in ("puma-3", "kuntur-5", "puma-7", "kuntur-9")},
+    **{f"cpu_{p}": _c(256, 256, 4) for p in ("intel-3", "ryzen-5", "intel-7", "ryzen-9")},
     "pads_am5": _c(256, 256, 3),
     "pads_lga": _c(256, 212, 3),
     **{f"ram_{p}": _c(512, 128, 4) for p in ("d4_16", "d4_32", "d5_32", "d5_64")},
@@ -54,18 +54,16 @@ CELDAS = {
     **{f"fuente_{p}": _c(448, 256, 3) for p in ("450", "650", "600s", "850")},
     **{f"gpu_{p}": _c(512, 88, 3) for p in ("50", "60", "70", "90")},
     "dorso": _c(960, 360),
-    "aspa_wayra": _c(128, 128, 4),
-    "aspa_inti": _c(128, 128, 4),
+    "aspa_frio": _c(128, 128, 4),
+    "aspa_gpu": _c(128, 128, 4),
 }
 # añadidas en el hueco de abajo: así las demás no cambian de sitio
 APARTE = {
-    "pacha_io": ((0, 1640), _c(128, 400, 3)),
-    "pacha_b": ((352, 1640), _c(128, 400, 3)),
-    "pacha_chip": ((128, 1640), _c(224, 256, 4)),
-    "piedra": ((480, 1640), _c(256, 256)),
-    "faja": ((736, 1640), _c(512, 96, 4)),
-    "rumi": ((128, 1896), _c(224, 64, 3)),
-    "rumi_osc": ((128, 1960), _c(224, 64, 3)),
+    "tapa_io": ((0, 1640), _c(128, 400, 3)),
+    "tapa_b": ((352, 1640), _c(128, 400, 3)),
+    "tapa_chip": ((128, 1640), _c(224, 256, 4)),
+    "case": ((128, 1896), _c(224, 64, 3)),
+    "case_osc": ((128, 1960), _c(224, 64, 3)),
 }
 SITIO = repartir({n: t[0] for n, t in CELDAS.items()}, ANCHO, ALTO)
 assert SITIO, "el atlas no cabe"

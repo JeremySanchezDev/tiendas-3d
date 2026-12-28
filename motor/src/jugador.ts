@@ -40,9 +40,10 @@ export class Jugador {
   /** rumbo del cuerpo y del carro. En primera persona es el de la mirada */ cuerpo: number;
   /** tercera persona: la mirada queda libre y el cuerpo se vuelve hacia donde camina */ lejos = false;
   private wc = 0;
+  /** cuánto más atrás se para quien va sin carro para ver lo mismo */ retraso = 0;
   constructor(
-    readonly suelo: Suelo,
-    readonly rejilla: Rejilla,
+    public suelo: Suelo,
+    public rejilla: Rejilla,
     readonly op: OpcionesJugador,
   ) {
     this.p = { x: op.x, z: op.z };
@@ -286,6 +287,10 @@ export class Jugador {
     this.sm.p = this.mira;
     muelle(this.sm, m, w * 0.8, dt);
     this.mira = this.sm.p;
+  }
+  /** Un lugar pensado para el carro, corrido hacia atrás si no se lleva. */
+  retirado(p: Punto, giro: number): Punto {
+    return { x: p.x + Math.sin(giro) * this.retraso, z: p.z + Math.cos(giro) * this.retraso };
   }
   /** Dónde quedan los ojos si se para en `p` mirando hacia ese rumbo. */
   ojos(p: Punto, giro: number, en: Vector3): Vector3 {

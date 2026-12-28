@@ -4,15 +4,17 @@ import type { Palanca } from "@motor/entrada";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { desliza } from "@motor/ui/desliza";
-import { ensayarVentanas } from "@motor/ui/Dialogo";
+import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
 import { Fotogramas } from "@motor/ui/Fotogramas";
+import { Aprenderas, Camino, Meta, type Tramo } from "@motor/ui/Meta";
 import { Mientras } from "@motor/ui/Mientras";
 import { Muestras } from "@motor/ui/Muestras";
 import { costo } from "../datos/compat";
 import { piezasDe } from "../datos/equipos";
 import { NOTAS } from "../datos/notas";
+import { LOGRO, SIN_LOGROS, TITULO, tramos } from "../datos/meta";
 import { PERSONAS } from "../datos/personas";
 import { producto } from "../datos/productos";
 import { empezada } from "../mesa/clase";
@@ -23,6 +25,8 @@ import {
   callar,
   cerrarNota,
   conectar,
+  irATramo,
+  cerrarPanel,
   deshacer,
   elMundo,
   equipoDe,
@@ -36,7 +40,7 @@ import {
   tapada,
   useTienda,
 } from "../tienda";
-import { Barra, Marca, PanelAjustes, Pines } from "./Barra";
+import { Barra, Marca, PanelAjustes, Tornillo } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarrito } from "./Carrito";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
@@ -67,13 +71,34 @@ function Carga() {
       aria-hidden={fase === "lista"}
       aria-label="Abriendo la tienda"
     >
-      <Pines n={11} llenos={Math.round(p * 72)} />
+      <Aprenderas que={TITULO} tramos={tramos(SIN_LOGROS)} />
+      <Tornillo avance={p} />
       <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo la tienda"}</p>
       <progress className="oculto" max={100} value={n} aria-label="Abriendo la tienda">
         {n}%
       </progress>
       <Mientras key={fase} avance={p} alVer={() => abrirPanel("catalogo")} />
     </section>
+  );
+}
+
+/** Los tramos de la meta, con el botón que lleva a cada uno. */
+const useCamino = (): Tramo[] => {
+  const l = useTienda((s) => s.logros);
+  return tramos(l).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
+};
+function MiMeta() {
+  const lista = useTienda((s) => s.fase === "lista" && !s.charla),
+    L = useCamino();
+  return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
+}
+function PanelMeta() {
+  const abierto = useTienda((s) => s.panel === "meta"),
+    L = useCamino();
+  return (
+    <Dialogo abierto={abierto} alCerrar={cerrarPanel} titulo={TITULO} clase="media">
+      <Camino tramos={L} logro={LOGRO} />
+    </Dialogo>
   );
 }
 
@@ -98,10 +123,14 @@ function Aviso() {
               type="button"
               className="enlace"
               onClick={() =>
-                a.accion === "carrito" ? abrirPanel("carrito") : a.accion === "mesa" ? irAMesa() : deshacer()
+                a.accion === "carrito" || a.accion === "meta"
+                  ? abrirPanel(a.accion)
+                  : a.accion === "mesa"
+                    ? irAMesa()
+                    : deshacer()
               }
             >
-              {{ carrito: "Ver carrito", mesa: "Armarla", deshacer: "Deshacer" }[a.accion]}
+              {{ carrito: "Ver carrito", mesa: "Armarla", deshacer: "Deshacer", meta: "Ver mi meta" }[a.accion]}
             </button>
           )}
           <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
@@ -184,7 +213,7 @@ function Pie() {
     return (
       <div className="pie suelto">
         <button type="button" className="enlace" onClick={() => irANota(cerca)}>
-          {cerca === "guia" ? "Qué tiene que coincidir" : "Qué cuenta este mural"}
+          {cerca === "guia" ? "Qué tiene que coincidir" : "Qué hace cada pieza"}
         </button>
       </div>
     );
@@ -356,6 +385,7 @@ function Taller() {
       <Ficha />
       <FichaEquipo />
       {enClase ? <Clase /> : <Mesa />}
+      <MiMeta />
       <Nota />
       <Charla />
       <Pie />
@@ -381,7 +411,7 @@ export function Tienda() {
       {plana ? (
         <main className="plana">
           <h1 className="oculto" tabIndex={-1}>
-            Zócalo, tienda de computadoras
+            Tornillo Suelto, tienda de computadoras
           </h1>
           <p className="plana-nota">
             {sin3D && "Este navegador no muestra la tienda en 3D. "}
@@ -402,7 +432,7 @@ export function Tienda() {
         </main>
       ) : (
         <main inert={atras}>
-          <h1 className="oculto">Zócalo, tienda de computadoras en 3D</h1>
+          <h1 className="oculto">Tornillo Suelto, tienda de computadoras en 3D</h1>
           <Taller />
         </main>
       )}
@@ -417,6 +447,7 @@ export function Tienda() {
           <Carga />
         </>
       )}
+      <PanelMeta />
       <PanelGuia />
       <PanelClase />
       <PanelCarrito />

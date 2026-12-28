@@ -22,8 +22,8 @@
   "vigas": [-6, -4, -2, 0, 2, 4, 6],
   "guia": { "x": -5.83, "y": 1.62, "ancho": 1.96, "alto": 0.5775 },
   "equipos": [
-    { "id": "estudio", "nombre": "Para estudiar", "dz": 0.76, "piezas": ["kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "yachay-m2-1", "qori-450", "rumi-m"] },
-    { "id": "juego", "nombre": "Para jugar", "dz": 0, "piezas": ["kuntur-9", "pacha-x67", "yachay-d5-32", "wayra-agua", "inti-90", "yachay-m2-2", "qori-850", "rumi-xl"] },
-    { "id": "viaje", "nombre": "Para llevar", "dz": -0.76, "piezas": ["puma-3", "pacha-b76i", "yachay-d5-32", "wayra-baja", "inti-50", "yachay-m2-1", "qori-600s", "rumi-mini"] }
+    { "id": "estudio", "nombre": "Para estudiar", "dz": 0.76, "piezas": ["ryzen-5", "placa-b650m", "ram-d5-32", "frio-torre", "disco-m2-1", "fuente-450", "gabinete-m"] },
+    { "id": "juego", "nombre": "Para jugar", "dz": 0, "piezas": ["ryzen-9", "placa-x670", "ram-d5-32", "frio-agua", "gpu-90", "disco-m2-2", "fuente-850", "gabinete-xl"] },
+    { "id": "viaje", "nombre": "Para llevar", "dz": -0.76, "piezas": ["intel-3", "placa-b760i", "ram-d5-32", "frio-baja", "gpu-50", "disco-m2-1", "fuente-600s", "gabinete-mini"] }
   ]
 }

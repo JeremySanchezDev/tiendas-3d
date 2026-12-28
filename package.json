@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Dos tiendas en 3D que se recorren y funcionan: Retoño (vivero) y Zócalo (computadoras por piezas).",
+  "description": "Dos tiendas en 3D que se recorren y funcionan: Tierra Suelta (vivero) y Tornillo Suelto (computadoras por piezas).",
   "scripts": {
     "vivero": "vite --config vivero/vite.config.ts",
     "zocalo": "vite --config zocalo/vite.config.ts",
@@ -12,6 +12,7 @@
     "ver:zocalo": "vite preview --config zocalo/vite.config.ts",
     "celular:vivero": "vite preview --config vivero/vite.config.ts --host",
     "celular:zocalo": "vite preview --config zocalo/vite.config.ts --host",
+    "cerebro": "vite build --config cerebro/vite.config.ts",
     "pruebas": "vitest run",
     "tipos": "tsc -p .",
     "formato": "prettier --write ."

@@ -182,3 +182,8 @@ export class Regulador {
     this.cambia(n);
   }
 }
+/** El navegador de un televisor: se mira desde el sillón y pide letra más grande, aunque diga medir como un monitor. */
+export const esTele = (agente: string): boolean =>
+  /smart-?tv|tizen.*tv|web0s|webos.*tv|bravia|googletv|android tv|appletv|\baft[a-z]|hbbtv|crkey|viera|netcast/i.test(
+    agente,
+  );

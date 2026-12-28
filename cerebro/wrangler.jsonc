@@ -1,0 +1,11 @@
+{
+  "name": "tiendas-cerebro",
+  "main": "../salida/cerebro/cerebro.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  // cada visitante, hasta 8 preguntas por minuto
+  "ratelimits": [{ "name": "FRENO", "namespace_id": "5381", "simple": { "limit": 8, "period": 60 } }],
+  "vars": { "ORIGENES": "https://jeremysanchezdev.github.io" },
+}

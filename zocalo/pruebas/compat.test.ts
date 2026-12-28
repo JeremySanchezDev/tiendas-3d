@@ -4,7 +4,6 @@ import {
   CATEGORIAS,
   datos,
   filtrar,
-  MARCAS,
   ORDEN,
   type Producto,
   PRODUCTOS,
@@ -17,7 +16,7 @@ const L = (...ids: string[]): Producto[] => ids.map(producto),
     C.filter((c) => c.nivel === n)
       .map((c) => c.regla)
       .sort();
-const BUENA = ["kuntur-5", "pacha-b65m", "yachay-d5-32", "wayra-torre", "inti-60", "yachay-m2-1", "qori-650", "rumi-m"];
+const BUENA = ["ryzen-5", "placa-b650m", "ram-d5-32", "frio-torre", "gpu-60", "disco-m2-1", "fuente-650", "gabinete-m"];
 
 describe("compatibilidad", () => {
   it("un equipo bien elegido no tiene quejas", () => {
@@ -31,38 +30,45 @@ describe("compatibilidad", () => {
   it("cada regla salta con su caso y solo con él", () => {
     const caso = (cambia: Record<string, string>, extra: string[] = []): Producto[] =>
       L(...BUENA.map((x) => cambia[x] ?? x), ...extra);
-    expect(reglas(revisar(caso({ "kuntur-5": "puma-7" })), "error")).toEqual(["zocalo"]);
-    expect(reglas(revisar(caso({ "yachay-d5-32": "yachay-d4-16" })), "error")).toEqual(["memoria"]);
-    expect(reglas(revisar(caso({}, ["yachay-d5-64"])), "error")).toEqual(["ranuras"]);
-    expect(reglas(revisar(caso({ "pacha-b65m": "pacha-x67" })), "error")).toEqual(["tamano"]);
-    expect(reglas(revisar(caso({ "inti-60": "inti-90", "qori-650": "qori-850" })), "error")).toEqual(["largo"]);
-    expect(reglas(revisar(caso({ "wayra-torre": "wayra-baja" })), "error")).toEqual(["anclaje"]);
-    expect(reglas(revisar(caso({ "inti-60": "inti-70", "qori-650": "qori-450" })), "aviso")).toEqual(["margen"]);
+    expect(reglas(revisar(caso({ "ryzen-5": "intel-7" })), "error")).toEqual(["zocalo"]);
+    expect(reglas(revisar(caso({ "ram-d5-32": "ram-d4-16" })), "error")).toEqual(["memoria"]);
+    expect(reglas(revisar(caso({}, ["ram-d5-64"])), "error")).toEqual(["ranuras"]);
+    expect(reglas(revisar(caso({ "placa-b650m": "placa-x670" })), "error")).toEqual(["tamano"]);
     expect(
-      reglas(revisar(caso({ "inti-60": "inti-90", "rumi-m": "rumi-xl", "qori-650": "qori-450" })), "error"),
+      reglas(
+        revisar([...caso({ "gpu-60": "gpu-90", "fuente-650": "fuente-850", "gabinete-m": "gabinete-mini" })]),
+        "error",
+      ),
+    ).toContain("largo");
+    const soloIntel = caso({}).map((p) => (p.categoria === "frio" ? { ...p, zocalos: ["LGA1700" as const] } : p));
+    expect(reglas(revisar(soloIntel), "error")).toEqual(["anclaje"]);
+    expect(reglas(revisar(caso({ "gpu-60": "gpu-70", "fuente-650": "fuente-450" })), "aviso")).toEqual(["margen"]);
+    expect(
+      reglas(revisar(caso({ "gpu-60": "gpu-90", "gabinete-m": "gabinete-xl", "fuente-650": "fuente-450" })), "error"),
     ).toEqual(["potencia"]);
-    expect(reglas(revisar(caso({}, ["yachay-m2-2", "yachay-m2-1"])), "error")).toEqual(["m2"]);
-    expect(reglas(revisar(caso({}, ["yachay-sata", "yachay-sata", "yachay-sata"])), "error")).toEqual(["bahias"]);
-    expect(reglas(revisar(caso({ "qori-650": "qori-600s" })), "aviso")).toEqual(["fuente"]);
+    expect(reglas(revisar(caso({}, ["disco-m2-2", "disco-m2-1"])), "error")).toEqual(["m2"]);
+    expect(reglas(revisar(caso({}, ["disco-sata", "disco-sata", "disco-sata"])), "error")).toEqual(["bahias"]);
+    expect(reglas(revisar(caso({ "fuente-650": "fuente-600s" })), "aviso")).toEqual(["fuente"]);
     const mini = L(
-      "puma-3",
-      "pacha-b76i",
-      "yachay-d5-32",
-      "wayra-torre",
-      "inti-50",
-      "yachay-m2-1",
-      "qori-450",
-      "rumi-mini",
+      "intel-3",
+      "placa-b760i",
+      "ram-d5-32",
+      "frio-torre",
+      "gpu-50",
+      "disco-m2-1",
+      "fuente-450",
+      "gabinete-mini",
     );
     expect(reglas(revisar(mini), "error")).toEqual(["alto", "fuente"]);
-    expect(reglas(revisar(mini), "aviso")).toEqual(["velocidad"]);
-    expect(reglas(revisar(L("wayra-agua", "rumi-mini")), "error")).toEqual(["radiador"]);
-    expect(reglas(revisar(L("puma-7", "wayra-baja")), "aviso")).toEqual(["calor"]);
-    expect(reglas(revisar(L("puma-3")), "aviso")).toEqual(["imagen"]);
-    expect(revisar(L("puma-3", "inti-50"))).toEqual([]);
+    const lenta = L("placa-b760m", "ram-d4-32").map((p) => (p.categoria === "placa" ? { ...p, tope: 3200 } : p));
+    expect(reglas(revisar(lenta), "aviso")).toEqual(["velocidad"]);
+    expect(reglas(revisar(L("frio-agua", "gabinete-mini")), "error")).toEqual(["radiador"]);
+    expect(reglas(revisar(L("intel-7", "frio-baja")), "aviso")).toEqual(["calor"]);
+    expect(reglas(revisar(L("intel-3")), "aviso")).toEqual(["imagen"]);
+    expect(revisar(L("intel-3", "gpu-50"))).toEqual([]);
   });
   it("los errores van antes que los avisos y dicen qué hacer", () => {
-    const C = revisar(L("puma-7", "pacha-b65m", "wayra-baja", "yachay-d4-32", "qori-450", "inti-90"));
+    const C = revisar(L("intel-7", "placa-b650m", "frio-baja", "ram-d4-32", "fuente-450", "gpu-90"));
     expect(C.length).toBeGreaterThan(3);
     const n = C.map((c) => c.nivel);
     expect(n.lastIndexOf("error")).toBeLessThan(n.includes("aviso") ? n.indexOf("aviso") : 99);
@@ -74,25 +80,25 @@ describe("compatibilidad", () => {
     }
   });
   it("encaja mira solo a la pieza nueva y cuenta con que reemplaza a la de su tipo", () => {
-    expect(encaja(producto("kuntur-9"), L("puma-3", "pacha-b65m", "yachay-d4-16")).map((c) => c.regla)).toEqual([]);
-    expect(encaja(producto("puma-7"), L("kuntur-5", "pacha-b65m")).map((c) => c.regla)).toEqual(["zocalo"]);
+    expect(encaja(producto("ryzen-9"), L("intel-3", "placa-b650m", "ram-d4-16")).map((c) => c.regla)).toEqual([]);
+    expect(encaja(producto("intel-7"), L("ryzen-5", "placa-b650m")).map((c) => c.regla)).toEqual(["zocalo"]);
   });
   it("sumar reemplaza lo que va de a uno y respeta los topes", () => {
-    const a = sumar(L("puma-3", "pacha-b76m"), producto("puma-7"));
-    expect(a.map((p) => p.id)).toEqual(["pacha-b76m", "puma-7"]);
+    const a = sumar(L("intel-3", "placa-b760m"), producto("intel-7"));
+    expect(a.map((p) => p.id)).toEqual(["placa-b760m", "intel-7"]);
     let d = L();
-    for (let i = 0; i < 9; i++) d = sumar(d, producto("yachay-sata"));
+    for (let i = 0; i < 9; i++) d = sumar(d, producto("disco-sata"));
     expect(d).toHaveLength(CATEGORIAS.disco.tope);
   });
   it("faltan dice lo justo para encender", () => {
     expect(faltan([])).toEqual(["cpu", "placa", "ram", "frio", "disco", "fuente", "gabinete"]);
-    expect(faltan(L("puma-3"))).toContain("gpu");
-    expect(faltan(L("kuntur-5"))).not.toContain("gpu");
+    expect(faltan(L("intel-3"))).toContain("gpu");
+    expect(faltan(L("ryzen-5"))).not.toContain("gpu");
   });
   it("el consumo crece con las piezas", () => {
     expect(consumo([])).toBe(0);
-    expect(consumo(L("kuntur-9", "inti-90"))).toBeGreaterThan(consumo(L("kuntur-5", "inti-90")));
-    expect(consumo(L("kuntur-9", "inti-90"))).toBeLessThan(620);
+    expect(consumo(L("ryzen-9", "gpu-90"))).toBeGreaterThan(consumo(L("ryzen-5", "gpu-90")));
+    expect(consumo(L("ryzen-9", "gpu-90"))).toBeLessThan(620);
   });
 });
 describe("catálogo de piezas", () => {
@@ -121,7 +127,7 @@ describe("catálogo de piezas", () => {
   it("cada una tiene todo escrito y sin repetir identificador", () => {
     expect(new Set(PRODUCTOS.map((p) => p.id)).size).toBe(PRODUCTOS.length);
     for (const p of PRODUCTOS) {
-      expect(MARCAS[p.nombre.split(" ")[0]!], p.nombre).toBeTruthy();
+      expect(p.nombre.startsWith(p.marca.split(" ")[0]!) && p.nombre.endsWith(p.modelo), p.nombre).toBe(true);
       expect(p.precio).toBeGreaterThan(0);
       expect(p.intro).toMatch(/\.$/);
       expect(p.consejo).toMatch(/\.$/);
@@ -133,9 +139,9 @@ describe("catálogo de piezas", () => {
   });
   it("busca sin tildes, por medida y por tipo", () => {
     const b = (texto: string): string[] => filtrar({ ...SIN_FILTRO, texto }).map((p) => p.id);
-    expect(b("grafica")).toEqual(["inti-50", "inti-60", "inti-70", "inti-90"]);
-    expect(b("am5")).toEqual(expect.arrayContaining(["kuntur-5", "pacha-x67", "wayra-torre"]));
-    expect(b("ddr4")).toEqual(expect.arrayContaining(["pacha-b76m", "yachay-d4-16"]));
+    expect(b("grafica")).toEqual(["gpu-50", "gpu-60", "gpu-70", "gpu-90"]);
+    expect(b("am5")).toEqual(expect.arrayContaining(["ryzen-5", "placa-x670", "frio-torre"]));
+    expect(b("ddr4")).toEqual(expect.arrayContaining(["placa-b760m", "ram-d4-16"]));
     expect(b("xyz")).toEqual([]);
   });
 });

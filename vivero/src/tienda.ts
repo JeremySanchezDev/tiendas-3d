@@ -2,15 +2,18 @@ import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
+import { cumplido } from "@motor/ui/Meta";
 import type { EstadoHuerto } from "./escena/huerto";
 import type { Mundo } from "./escena/mundo";
-import { conocida, type Mal, type Prueba, saber, SABERES, seConoce, TODO } from "./datos/conocer";
+import { conocida, type Mal, MALES, malesDe, type Prueba, saber, SABERES, seConoce, TODO } from "./datos/conocer";
+import { tramos } from "./datos/meta";
 import type { IdNota } from "./datos/notas";
-import { existe, producto } from "./datos/productos";
+import type { IdPersona, Lugar } from "./datos/personas";
+import { existe, producto, PRODUCTOS } from "./datos/productos";
 import { type Cultivo, CULTIVOS, type Falta, type Herramienta } from "./huerto/parcela";
 
 export const TOPE = 20;
-export type Panel = "catalogo" | "guia" | "cuaderno" | "carretilla" | "caja";
+export type Panel = "meta" | "catalogo" | "guia" | "cuaderno" | "carretilla" | "caja";
 export type Pestana = "comprar" | "conocer" | "cuidar";
 /** carga: abriendo el vivero · lista: se puede pasear · plana: catálogo sin 3D · fallo: algo no cargó */
 export type Fase = "carga" | "lista" | "plana" | "fallo";
@@ -26,7 +29,7 @@ export interface Aviso {
   texto: string;
   detalle?: string;
   producto?: string;
-  accion?: "carretilla";
+  accion?: "carretilla" | "meta";
 }
 export interface Estado {
   fase: Fase;
@@ -42,7 +45,14 @@ export interface Estado {
   cercaHuerto: boolean;
   /** pieza con historia que tiene a un paso */ cerca: IdNota | null;
   /** la que se está contando */ nota: IdNota | null;
+  /** con quién conversa, y ante qué estaba parada esa persona */ charla: {
+    quien: IdPersona;
+    ante: Lugar | null;
+  } | null;
+  /** alguien del vivero que tiene a un paso */ junto: IdPersona | null;
+  /** lo que alguien dice en voz alta */ dice: { n: number; quien: IdPersona; texto: string } | null;
   /** lo sembrado y lo que toca hacer, mientras se trabaja el bancal */ huerto: EstadoHuerto | null;
+  /** tiene la carretilla en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
   /** en la ficha: qué se mira de la planta, por qué parte se va, qué se le está haciendo pasar y de qué se la acaba de curar */ pestana: Pestana;
@@ -51,6 +61,7 @@ export interface Estado {
   mal: Mal | null;
   curada: Mal | null;
   /** el cuaderno de campo: por planta, un bit por cada parte que ya se vio */ cuaderno: Record<string, number>;
+  /** los males que ya supo curar */ curadas: Mal[];
   /** la que se busca con una pista, y si toca proponerlo */ busca: string | null;
   invita: boolean;
   carro: Linea[];
@@ -58,7 +69,12 @@ export interface Estado {
   aviso: Aviso | null;
 }
 
-const LLAVE = { carro: "retono:carretilla", ajustes: "retono:ajustes", cuaderno: "retono:cuaderno" } as const;
+const LLAVE = {
+  carro: "retono:carretilla",
+  ajustes: "retono:ajustes",
+  cuaderno: "retono:cuaderno",
+  curadas: "retono:curadas",
+} as const;
 const lee = (k: string): string | null => {
   try {
     return localStorage.getItem(k);
@@ -103,6 +119,15 @@ export function leerCuaderno(t: string | null): Record<string, number> {
   }
 }
 
+export function leerCuradas(t: string | null): Mal[] {
+  try {
+    const j: unknown = JSON.parse(t ?? "[]");
+    return Array.isArray(j) ? MALES.map((m) => m.id).filter((m) => j.includes(m)) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** La portada, o el aviso de que no abrió, está encima: lo de atrás no debe recibir el foco. */
 export const tapada = (s: Pick<Estado, "fase">): boolean => s.fase === "carga" || s.fase === "fallo";
 export const useTienda = create<Estado>()(() => ({
@@ -119,7 +144,11 @@ export const useTienda = create<Estado>()(() => ({
   cercaHuerto: false,
   cerca: null,
   nota: null,
+  charla: null,
+  junto: null,
+  dice: null,
   huerto: null,
+  lleva: false,
   lejos: false,
   trayendo: false,
   pestana: "comprar",
@@ -128,6 +157,7 @@ export const useTienda = create<Estado>()(() => ({
   mal: null,
   curada: null,
   cuaderno: leerCuaderno(lee(LLAVE.cuaderno)),
+  curadas: leerCuradas(lee(LLAVE.curadas)),
   busca: null,
   invita: false,
   carro: leerCarro(lee(LLAVE.carro), existe),
@@ -138,9 +168,11 @@ const pon = useTienda.setState,
   ve = useTienda.getState;
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
-  const { carro, ajustes, cuaderno } = ve();
-  pon({ ...useTienda.getInitialState(), carro, ajustes, cuaderno, fase: "plana" });
+  const { carro, ajustes, cuaderno, curadas } = ve();
+  pon({ ...useTienda.getInitialState(), carro, ajustes, cuaderno, curadas, fase: "plana" });
 }
+/** Un tramo recién cumplido: se dice cuando termina con lo que tiene delante. */
+let logrado: Omit<Aviso, "n"> | null = null;
 const DE_MUESTRA: Linea[] = [{ id: "romero", n: 2 }];
 /** Lo que hay en la carretilla. Detrás de la portada, algo de muestra: las ventanas se ensayan llenas (ensayarVentanas). */
 export const loQueLleva = (s: Estado): Linea[] => (s.carro.length || s.fase !== "carga" ? s.carro : DE_MUESTRA);
@@ -148,6 +180,26 @@ useTienda.subscribe((s, a) => {
   if (s.carro !== a.carro) guarda(LLAVE.carro, s.carro);
   if (s.ajustes !== a.ajustes) guarda(LLAVE.ajustes, s.ajustes);
   if (s.cuaderno !== a.cuaderno) guarda(LLAVE.cuaderno, s.cuaderno);
+  if (s.curadas !== a.curadas) guarda(LLAVE.curadas, s.curadas);
+  if (s.cuaderno !== a.cuaderno || s.curadas !== a.curadas) {
+    const antes = tramos(a.cuaderno, a.curadas),
+      ahora = tramos(s.cuaderno, s.curadas),
+      t = ahora.find((x, i) => cumplido(x) && !cumplido(antes[i]!)),
+      falta = ahora.find((x) => !cumplido(x));
+    if (t)
+      logrado = {
+        texto: falta ? `Hecho: ${t.nombre.toLowerCase()}` : "Cumpliste tu meta",
+        detalle: falta ? `Lo que sigue: ${falta.nombre.toLowerCase()}.` : "Ya sabes cuidar plantas y sembrar.",
+        accion: "meta",
+      };
+  }
+  if (logrado && !s.ficha && !s.huerto && s.fase === "lista") {
+    const l = logrado;
+    logrado = null;
+    queueMicrotask(() => avisar(l));
+  }
+  if (a.charla && s.charla?.quien !== a.charla.quien) mundo?.despedir();
+  if (s.dice !== a.dice) mundo?.decir(s.dice?.quien ?? s.charla?.quien ?? null, s.dice?.texto);
 });
 
 const calmar = (si: boolean): void => {
@@ -188,16 +240,24 @@ export const callar = (n: number): void => {
   if (ve().aviso?.n === n) pon({ aviso: null });
 };
 
+const CALLADO = { nota: null, charla: null, dice: null } as const;
+
 // ───────── paneles
 export function abrirPanel(panel: Panel): void {
   pendiente = null;
-  pon({ panel, nota: null, yendoACaja: false, aviso: null });
+  pon({ panel, ...CALLADO, yendoACaja: false, aviso: null });
 }
-export const cerrarPanel = (): void => pon({ panel: null });
+export function cerrarPanel(): void {
+  pon({ panel: null });
+  if (pagado) {
+    pagado = false;
+    decir("cajero", "¡Gracias! Riégalas al llegar a casa, solo si la tierra está seca.");
+  }
+}
 /** Se acerca a la planta en el vivero, o muestra su ficha si no hay 3D. */
 export function verDeCerca(id: string): void {
   if (espera(() => verDeCerca(id))) return;
-  pon({ panel: null, nota: null, pista: false, yendoACaja: false, aviso: null });
+  pon({ panel: null, ...CALLADO, pista: false, yendoACaja: false, aviso: null });
   abre(id);
   mundo?.abrir(id);
 }
@@ -281,7 +341,11 @@ export function enfermar(mal: Mal | null): void {
   const s = ve();
   if (s.mal === mal) return;
   if (s.pestana !== "cuidar") cambiarPestana("cuidar");
-  pon({ mal, curada: mal ? null : s.mal });
+  pon({
+    mal,
+    curada: mal ? null : s.mal,
+    ...(!mal && s.mal && !s.curadas.includes(s.mal) ? { curadas: [...s.curadas, s.mal] } : {}),
+  });
   mundo?.enfermar(mal);
 }
 
@@ -304,7 +368,7 @@ export function darPista(): void {
   if (ficha) cerrarFicha();
   pon({
     panel: null,
-    nota: null,
+    ...CALLADO,
     pista: false,
     aviso: null,
     yendoACaja: false,
@@ -356,6 +420,7 @@ export function reponer(antes: Linea[]): void {
 export function vaciar(): void {
   pon({ carro: [] });
   mundo?.vaciar();
+  mundo?.dejarCarro();
 }
 /** Camina hasta la caja y abre el pedido al llegar. Sin 3D se abre de una vez. */
 export function irACaja(): void {
@@ -367,14 +432,14 @@ export function irACaja(): void {
     abrirPanel("caja");
     return;
   }
-  pon({ panel: null, ficha: null, nota: null, pista: false, aviso: null, yendoACaja: unidades(ve().carro) > 0 });
+  pon({ panel: null, ficha: null, ...CALLADO, pista: false, aviso: null, yendoACaja: unidades(ve().carro) > 0 });
   mundo.irACaja();
 }
 
 // ───────── huerto
 export function irAlHuerto(): void {
   if (espera(irAlHuerto)) return;
-  pon({ panel: null, ficha: null, nota: null, pista: false, invita: false, aviso: null, yendoACaja: false });
+  pon({ panel: null, ficha: null, ...CALLADO, pista: false, invita: false, aviso: null, yendoACaja: false });
   mundo?.irAlHuerto();
 }
 export const salirDelHuerto = (): void => mundo?.salirDelHuerto();
@@ -388,12 +453,50 @@ const FALTAS: Record<Falta, Omit<Aviso, "n">> = {
 // ───────── Cajamarca
 /** Camina hasta la pieza; al llegar se abre lo que se cuenta de ella. */
 export function irANota(n: IdNota): void {
-  pon({ panel: null, ficha: null, nota: null, pista: false, aviso: null, yendoACaja: false });
+  pon({ panel: null, ficha: null, ...CALLADO, pista: false, aviso: null, yendoACaja: false });
   mundo?.verNota(n);
 }
 export const cerrarNota = (): void => {
   if (ve().nota) pon({ nota: null });
 };
+
+// ───────── la gente
+/** Se acerca a alguien del vivero para conversar. */
+export function hablar(q: IdPersona): void {
+  pon({ panel: null, ficha: null, ...CALLADO, pista: false, invita: false, aviso: null, yendoACaja: false });
+  mundo?.hablar(q);
+}
+export const cerrarCharla = (): void => {
+  if (ve().charla) pon({ charla: null, dice: null });
+};
+let frases = 0,
+  /** acaba de pagar: quien cobra lo despide al cerrar el recibo */ pagado = false;
+export const decir = (quien: IdPersona, texto: string): void => pon({ dice: { n: ++frases, quien, texto } });
+export const callarse = (n: number): void => {
+  if (ve().dice?.n === n) pon({ dice: null });
+};
+export const yaPago = (): void => {
+  pagado = !!mundo;
+};
+
+// ───────── la meta
+/** Abre una planta directo en los cuidados, para ver qué le pasa y curarla. */
+export function practicar(): void {
+  const L = PRODUCTOS.filter((p) => seConoce(p.id) && malesDe(p).some((m) => !ve().curadas.includes(m.id))),
+    id = L[Math.floor(Math.random() * L.length)]?.id ?? "monstera";
+  pon({ busca: null, pestana: "cuidar" });
+  verDeCerca(id);
+}
+/** Lleva a lo que sigue de cada tramo. */
+export const irATramo: Record<string, () => void> = { conocer: darPista, curar: practicar, sembrar: irAlHuerto };
+
+/** Toma la carretilla, o la deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
+export function tomarODejar(): void {
+  const s = ve();
+  if (!mundo || s.ficha || s.huerto || s.fase !== "lista") return;
+  if (s.lleva) mundo.dejarCarro();
+  else mundo.tomarCarro();
+}
 
 // ───────── ajustes
 /** Pasa de mirar con los propios ojos a seguir a la persona desde atrás, y al revés. */
@@ -402,10 +505,15 @@ export function cambiarVista(): void {
   if (s.trayendo || s.huerto || s.fase !== "lista") return;
   ajustar({ lejos: !s.lejos });
   void mundo?.verLejos(!s.lejos).then(() => {
-    const { nota } = ve();
-    if (!nota) return;
-    if (!mundo?.pegado) mundo?.verNota(nota); /* que la persona no quede delante */
-    else if (!s.lejos) cerrarNota(); /* si no, en el celular no se vería el cambio */
+    const { nota, charla } = ve();
+    if (!nota && !charla) return;
+    if (mundo?.pegado) {
+      if (!s.lejos) {
+        cerrarNota();
+        cerrarCharla();
+      } /* si no, en el celular no se vería el cambio */
+    } else if (nota) mundo?.verNota(nota);
+    else if (charla) mundo?.hablar(charla.quien); /* que la persona no quede delante */
   });
 }
 export function ajustar(a: Partial<Ajustes>): void {
@@ -423,11 +531,12 @@ export const avisosDelMundo = {
     } else pon({ avance: Math.max(avance, ve().avance) });
   },
   eligio: (id: string): void => {
-    pon({ nota: null, pista: false, yendoACaja: false, aviso: null });
+    pon({ ...CALLADO, pista: false, yendoACaja: false, aviso: null });
     abre(id);
   },
   pideCerrar: (): void => {
     cerrarNota();
+    cerrarCharla();
     cerrarFicha();
   },
   enCaja: (enCaja: boolean): void => {
@@ -436,7 +545,9 @@ export const avisosDelMundo = {
   },
   tocoCaja: irACaja,
   seMovio: (): void => {
-    if (ve().pista || ve().yendoACaja || ve().nota) pon({ pista: false, yendoACaja: false, nota: null });
+    const s = ve();
+    if (s.pista || s.yendoACaja || s.nota || s.charla)
+      pon({ pista: false, yendoACaja: false, nota: null, ...(s.charla ? { charla: null, dice: null } : {}) });
   },
   senala: (senalada: string | null): void => pon({ senalada }),
   enMano: (enMano: string | null): void => {
@@ -453,7 +564,7 @@ export const avisosDelMundo = {
   /** El equipo soltó la gráfica: pasa al volver de otra app. Casi siempre la devuelve enseguida y la página se abre sola; si tarda, se ofrece seguir sin 3D. */
   perdido: (): void => {
     conectar(null);
-    pon({ fase: "carga", avance: 0, panel: null, ficha: null, enMano: null, nota: null, huerto: null });
+    pon({ fase: "carga", avance: 0, panel: null, ficha: null, enMano: null, ...CALLADO, junto: null, huerto: null });
     let queda = 8;
     const cuenta = setInterval(() => {
       if (document.hidden || --queda > 0) return;
@@ -466,6 +577,24 @@ export const avisosDelMundo = {
   tocoNota: irANota,
   nota: (nota: IdNota): void => pon({ nota, pista: false }),
   tocoHuerto: irAlHuerto,
+  tocoPersona: hablar,
+  charla: (quien: IdPersona): void =>
+    pon({ charla: { quien, ante: mundo?.ante(quien) ?? null }, pista: false, dice: null }),
+  junto: (junto: IdPersona | null): void => pon({ junto }),
+  saluda: (quien: IdPersona): void => {
+    const s = ve();
+    if (s.panel || s.ficha || s.huerto || s.charla) return;
+    decir(
+      quien,
+      quien === "asesora"
+        ? "¡Hola! Soy Nelly. Te enseño a conocer las plantas, a curarlas y a sembrar."
+        : unidades(s.carro)
+          ? "Buenas. Cuando quieras, pasamos tu pedido."
+          : "Buenas. Aquí se paga; mira con calma.",
+    );
+  },
+  pideCarro: tomarODejar,
+  lleva: (lleva: boolean): void => pon({ lleva }),
   pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
   huerto: (huerto: EstadoHuerto | null): void => pon({ huerto }),
@@ -484,3 +613,4 @@ export const avisosDelMundo = {
     return true;
   },
 };
+export { esPersona } from "./datos/personas";

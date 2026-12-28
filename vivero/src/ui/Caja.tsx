@@ -1,4 +1,5 @@
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { PRECIOS_DE } from "../datos/precios";
 import { type Linea, soles } from "@motor/dinero";
 import {
   costoEnvio,
@@ -12,7 +13,7 @@ import {
   validar,
 } from "../datos/pedido";
 import { producto } from "../datos/productos";
-import { abrirPanel, cerrarPanel, elMundo, loQueLleva, useTienda, vaciar } from "../tienda";
+import { abrirPanel, cerrarPanel, elMundo, loQueLleva, useTienda, vaciar, yaPago } from "../tienda";
 import { copiarTexto } from "@motor/ui/copiar";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { describe } from "@motor/pagos";
@@ -220,7 +221,10 @@ function Formulario({
         <button type="submit" className="principal">
           {d.pago && d.pago !== "recibir" ? <>Ir a pagar {soles(t)}</> : <>Confirmar pedido por {soles(t)}</>}
         </button>
-        <p className="menor">Es una tienda de demostración: el pago es de práctica y no se cobra nada.</p>
+        <p className="menor">
+          Es una tienda de demostración: el pago es de práctica y no se cobra nada. Precios de referencia de{" "}
+          {PRECIOS_DE}.
+        </p>
       </div>
     </form>
   );
@@ -301,6 +305,7 @@ export function PanelCaja() {
   const terminar = (h: Hecho): void => {
     setPaso({ t: "listo", h });
     vaciar();
+    yaPago();
     elMundo()?.sonido.campana();
   };
   return (
@@ -327,7 +332,7 @@ export function PanelCaja() {
             activo={abierto}
             como={paso.h.datos}
             total={cuenta(paso.h.lineas, paso.h.datos.entrega).total}
-            tienda="Retoño"
+            tienda="Tierra Suelta"
             numero={paso.h.numero}
             alCambiar={(c) => setPaso({ t: "pagar", h: { ...paso.h, datos: { ...paso.h.datos, ...c } } })}
             alPagar={() => terminar(paso.h)}

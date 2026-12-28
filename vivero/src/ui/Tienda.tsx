@@ -4,13 +4,19 @@ import type { Palanca } from "@motor/entrada";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { cuantasConoce, saber, SABERES } from "../datos/conocer";
+import { LOGRO, TITULO, tramos } from "../datos/meta";
 import { type IdNota, NOTAS } from "../datos/notas";
+import { PERSONAS } from "../datos/personas";
 import { producto } from "../datos/productos";
 import {
   abrirPanel,
   avisosDelMundo,
   callar,
   cerrarNota,
+  cerrarPanel,
+  esPersona,
+  hablar,
+  irATramo,
   conectar,
   darPista,
   dejarPista,
@@ -23,16 +29,18 @@ import {
   useTienda,
 } from "../tienda";
 import { desliza } from "@motor/ui/desliza";
-import { ensayarVentanas } from "@motor/ui/Dialogo";
+import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
 import { Fotogramas } from "@motor/ui/Fotogramas";
+import { Aprenderas, Camino, Meta, type Tramo } from "@motor/ui/Meta";
 import { Mientras } from "@motor/ui/Mientras";
 import { Muestras } from "@motor/ui/Muestras";
 import { Barra, Marca, PanelAjustes } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarretilla } from "./Carretilla";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
+import { Charla, Globo } from "./Charla";
 import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
@@ -59,6 +67,7 @@ function Carga() {
       aria-hidden={fase === "lista"}
       aria-label="Abriendo el vivero"
     >
+      <Aprenderas que={TITULO} tramos={tramos({}, [])} />
       <svg viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
         <path
           d="M60 128C59 104 62 86 60 40"
@@ -91,6 +100,27 @@ function Carga() {
   );
 }
 
+/** Los tramos de la meta, con el botón que lleva a cada uno. */
+const useCamino = (): Tramo[] => {
+  const cuaderno = useTienda((s) => s.cuaderno),
+    curadas = useTienda((s) => s.curadas);
+  return tramos(cuaderno, curadas).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
+};
+function MiMeta() {
+  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto),
+    L = useCamino();
+  return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
+}
+function PanelMeta() {
+  const abierto = useTienda((s) => s.panel === "meta"),
+    L = useCamino();
+  return (
+    <Dialogo abierto={abierto} alCerrar={cerrarPanel} titulo={TITULO} clase="media">
+      <Camino tramos={L} logro={LOGRO} />
+    </Dialogo>
+  );
+}
+
 function Aviso() {
   const a = useTienda((s) => s.aviso),
     enHuerto = useTienda((s) => !!s.huerto),
@@ -110,8 +140,8 @@ function Aviso() {
             {a.detalle && <span>{a.detalle}</span>}
           </p>
           {a.accion && (
-            <button type="button" className="enlace" onClick={() => abrirPanel("carretilla")}>
-              Ver carretilla
+            <button type="button" className="enlace" onClick={() => abrirPanel(a.accion!)}>
+              {a.accion === "meta" ? "Ver mi meta" : "Ver carretilla"}
             </button>
           )}
           <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
@@ -131,11 +161,26 @@ const CONOCER: Record<IdNota, string> = {
 };
 /** Lo que toca hacer ahora, abajo al centro: una sola cosa a la vez. */
 function Pie() {
-  const { fase, ficha, nota, pista, enCaja, yendoACaja, carro, cercaHuerto, cerca, huerto, busca, invita, cuaderno } =
-      useTienda(),
+  const {
+      fase,
+      ficha,
+      nota,
+      charla,
+      junto,
+      pista,
+      enCaja,
+      yendoACaja,
+      carro,
+      cercaHuerto,
+      cerca,
+      huerto,
+      busca,
+      invita,
+      cuaderno,
+    } = useTienda(),
     n = unidades(carro),
     sabe = cuantasConoce(cuaderno);
-  if (fase !== "lista" || ficha || nota || huerto) return null;
+  if (fase !== "lista" || ficha || nota || charla || huerto) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -180,6 +225,14 @@ function Pie() {
         </button>
         <button type="button" className="redondo" onClick={dejarPista} aria-label="Dejar de buscar">
           <Cerrar />
+        </button>
+      </div>
+    );
+  if (junto)
+    return (
+      <div className="pie suelto">
+        <button type="button" className="enlace" onClick={() => hablar(junto)}>
+          Hablar con {PERSONAS[junto].nombre}
         </button>
       </div>
     );
@@ -268,9 +321,15 @@ function Senalada() {
   const id = useTienda((s) => (s.ficha ? null : s.senalada)),
     [visto, setVisto] = useState(id);
   if (id && id !== visto) setVisto(id);
-  const p = visto ? producto(visto) : null;
+  const q = visto ? esPersona(visto) : null,
+    p = visto && !q ? producto(visto) : null;
   return (
     <span className="senalada" data-abierta={!!id}>
+      {q && (
+        <>
+          {PERSONAS[q].nombre} <b>{PERSONAS[q].cargo}</b>
+        </>
+      )}
       {p && (
         <>
           {p.nombre} <b>{soles(p.precio)}</b>
@@ -284,6 +343,7 @@ function Vivero() {
   const caja = useRef<HTMLDivElement>(null),
     etiqueta = useRef<HTMLDivElement>(null),
     aro = useRef<HTMLDivElement>(null),
+    globo = useRef<HTMLDivElement>(null),
     panel = useTienda((s) => s.panel),
     fps = useTienda((s) => s.ajustes.fps),
     fase = useTienda((s) => s.fase);
@@ -322,6 +382,7 @@ function Vivero() {
         );
       quita = () => m.destruir();
       m.etiqueta = etiqueta.current;
+      m.globo = globo.current;
       await m.cargar();
       if (!vivo) return;
       conectar(m, s.carro);
@@ -355,12 +416,15 @@ function Vivero() {
       <div ref={etiqueta} className="sigue-planta" aria-hidden="true">
         <Senalada />
       </div>
+      <Globo caja={globo} />
       <div ref={aro} className="palanca" data-abierta="false" aria-hidden="true">
         <i />
       </div>
       <Ficha />
       <Huerto />
+      <MiMeta />
       <Nota />
+      <Charla />
       <Pie />
       {fps && fase === "lista" && <Fotogramas lee={() => elMundo()?.estadisticas() ?? null} />}
     </>
@@ -384,7 +448,7 @@ export function Tienda() {
       {plana ? (
         <main className="plana">
           <h1 className="oculto" tabIndex={-1}>
-            Retoño, vivero
+            Tierra Suelta, vivero
           </h1>
           <p className="plana-nota">
             {sin3D && "Este navegador no muestra el vivero en 3D. "}
@@ -407,7 +471,7 @@ export function Tienda() {
         </main>
       ) : (
         <main inert={atras}>
-          <h1 className="oculto">Retoño, vivero en 3D</h1>
+          <h1 className="oculto">Tierra Suelta, vivero en 3D</h1>
           <Vivero />
         </main>
       )}
@@ -422,6 +486,7 @@ export function Tienda() {
           <Carga />
         </>
       )}
+      <PanelMeta />
       <PanelGuia />
       <PanelCuaderno />
       <PanelCarretilla />

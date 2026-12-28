@@ -289,7 +289,7 @@ export class Taller {
     ]);
     const M = plano.caja,
       qr = await cartelQr(
-        "Zócalo",
+        "Tornillo Suelto",
         {
           papel: "#f7f8f8",
           tinta: "#1d1f23",

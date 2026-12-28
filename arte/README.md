@@ -7,7 +7,7 @@ Todo lo que se ve en las dos tiendas se construye aquí con código. Solo hace f
 ```sh
 uv venv --python 3.13 entorno
 uv pip install --python entorno bpy==5.2.6 numpy scipy pillow
-uv pip install --target humanos anny==0.6.2     # solo para las personas de Zócalo
+uv pip install --target humanos anny==0.6.2     # solo para las personas
 ```
 
 Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proyecto (ocupa unos 4 GB). Las variables `HILOS` y `PROCESOS` dicen cuántos núcleos usar.
@@ -38,7 +38,7 @@ node herramientas/retratos.mjs T/retratos vivero/public/retratos 400
 
 Para cambiar una sola planta basta con `hornear_plantas`, `cerca`, `esqueleto`, `retratos` y sus pasos de vuelta. El esqueleto y las texturas de cerca dependen del orden de los vértices: si se rehace la planta, se rehacen los dos.
 
-## Zócalo
+## Tornillo Suelto (`zocalo`)
 
 | Paso                           | Orden                                                                                                                                                                                   |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ python arte/comun/persona.py armar T/persona T/persona T/tex vivero      # y zoc
 node herramientas/empacar-persona.mjs T && node herramientas/ktx.mjs T/ktx_persona.json
 ```
 
-**La gente de Zócalo** (`asesora`, `cajero`, `cliente` y `clienta`) parte de la malla base de MakeHuman, que viene dentro del paquete `anny`. Quién viste qué está en `VISTE`, dentro de `comun/ropa.py`:
+**La gente** (`asesora`, `cajero`, `cliente` y `clienta` en la tienda; `viverista`, `cobrador`, `vecino` y `vecina` en el vivero) parte de la malla base de MakeHuman, que viene dentro del paquete `anny`. Quién viste qué está en `VISTE`, dentro de `comun/ropa.py`:
 
 ```sh
 export HUMANOS=humanos/anny/data/mpfb2
@@ -79,7 +79,8 @@ python arte/comun/gente.py cabeza asesora T/gente       # la cara; su foto va en
 python arte/comun/ropa.py asesora polo T/gente          # una vez por prenda
 python arte/comun/gente.py armar asesora T/gente T/tex
 node herramientas/empacar-gente.mjs T zocalo asesora cajero cliente clienta
-node herramientas/ktx.mjs T/ktx_gente.json
+node herramientas/empacar-gente.mjs T vivero viverista=asesora cobrador=cajero vecino=cliente vecina=clienta
+node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 ```
 
 ## Para revisar sin abrir la web

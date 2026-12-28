@@ -299,6 +299,7 @@ def cortar_campo(P, I, s):
 
 CORTES = {
     "polo": dict(ancho=0.017, cae=0.75, manga=0.62, ancho_manga=0.017, bajo=-0.035, cuello=0.071),
+    # "corte" en la ficha de cada persona cambia estas medidas; vuelo: cuánta tela sobra para los pliegues
     "polera": dict(ancho=0.034, cae=0.8, manga=2, ancho_manga=0.024, bajo=-0.050, cuello=0.076, dobla=5.0, pune=True),
     "chompa": dict(ancho=0.022, cae=0.6, manga=2, ancho_manga=0.016, bajo=-0.045, cuello=0.068, dobla=4.0, pune=True),
     # basta: medio ancho, y cuánto sale adelante y atrás del tobillo; hasta dónde baja
@@ -311,12 +312,16 @@ VISTE = {
     "cajero": ("polo", "recto"),
     "cliente": ("polera", "vaquero"),
     "clienta": ("chompa", "recto"),
+    "viverista": ("polo", "pitillo"),
+    "cobrador": ("polo", "vaquero"),
+    "vecino": ("polera", "pitillo"),
+    "vecina": ("chompa", "pitillo"),
 }
 
 
-def coser(M, campo, prenda, paso=0.0125, bajo=None, cuello=None):
+def coser(M, campo, prenda, paso=0.0125, bajo=None, cuello=None, corte=None, abajo_=None):
     """Corta la prenda y la deja caer. bajo: el pantalón sobre el que cae. Devuelve P e I."""
-    c = dict(CORTES[prenda])
+    c = CORTES[prenda] | (corte or {})
     c["cuello"] = cuello or c.get("cuello")
     up = vec(0, 1, 0)
     pel = M.pelvis[1]
@@ -371,11 +376,12 @@ def coser(M, campo, prenda, paso=0.0125, bajo=None, cuello=None):
         else:
             hol = np.where(br, 0.35, 0.45 + 0.45 * np.exp(-(((y - pel - 0.08) / 0.10) ** 2)))
             puno = 0 * y
+        hol = hol * c.get("vuelo", 1)
         if c.get("pune"):
             fijo = np.maximum(fijo, suave(c["bajo"] + 0.055, c["bajo"] + 0.020, y) * 0.85)
         deb = campo
         if bajo:
-            q = dict(CORTES[bajo])
+            q = CORTES[bajo] | (abajo_ or {})
             q["alto"] += pel
             pa = abajo(M, q)
             deb = lambda X: np.minimum(
@@ -401,7 +407,7 @@ def coser(M, campo, prenda, paso=0.0125, bajo=None, cuello=None):
             P,
             I,
             np.maximum(suave(c["alto"] - 0.045, c["alto"] - 0.012, y), suave(0.115, 0.090, y) * 0.85),
-            np.clip(hol, 0, 1),
+            np.clip(hol * c.get("vuelo", 1), 0, 1),
             campo,
             dobla=8,
             masa=0.35,
@@ -416,6 +422,14 @@ if __name__ == "__main__":
     n, p, car = sys.argv[1:4]
     V = de_pie(H.esculpir(**PERSONAS[n]["cuerpo"]))
     M = Medidas(V)
-    P, I, P0 = coser(M, Campo(V), p, bajo=VISTE[n][1], cuello=PERSONAS[n].get("cuello"))
+    P, I, P0 = coser(
+        M,
+        Campo(V),
+        p,
+        bajo=VISTE[n][1],
+        cuello=PERSONAS[n].get("cuello"),
+        corte=PERSONAS[n].get("corte" if p == VISTE[n][0] else "corte_abajo"),
+        abajo_=PERSONAS[n].get("corte_abajo"),
+    )
     np.savez_compressed(f"{car}/{n}_{p}.npz", P=P, I=I, P0=P0)
     print(n, p, len(P), "vértices", len(bordes(I)), "bordes")

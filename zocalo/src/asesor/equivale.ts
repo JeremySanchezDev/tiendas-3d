@@ -3,21 +3,6 @@ import { puntosDe } from "./graficas";
 import type { Leida } from "./pc";
 import { veces } from "./consejo";
 import type { Producto } from "../datos/productos";
-/** Las marcas de la tienda son inventadas; las medidas, no. Cada pieza está hecha con las cifras de una de verdad, para que lo aprendido aquí sirva en cualquier tienda. */
-export const PARECE: Record<string, string> = {
-  "puma-3": "Intel Core i3-13100F",
-  "kuntur-5": "AMD Ryzen 5 8600G",
-  "puma-7": "Intel Core i7-13700K",
-  "kuntur-9": "AMD Ryzen 9 9900X",
-  "inti-50": "NVIDIA GeForce RTX 3050 de 6 GB",
-  "inti-60": "NVIDIA GeForce RTX 5060",
-  "inti-70": "NVIDIA GeForce RTX 4070 SUPER",
-  "inti-90": "NVIDIA GeForce RTX 4080",
-  "pacha-b76m": "Placas con chipset Intel B760 y DDR4",
-  "pacha-b65m": "Placas con chipset AMD B650",
-  "pacha-b76i": "Placas Mini-ITX con chipset Intel B760",
-  "pacha-x67": "Placas con chipset AMD X670",
-};
 /** Una pieza de la tienda frente a la PC que ya tiene. null si no hay nada útil que decir. */
 export function enTuPc(p: Producto, l: Leida): { bien: boolean; texto: string } | null {
   const c: Procesador | null = l.cpu,

@@ -47,10 +47,10 @@
 }
 .medio > span {
   display: grid;
-  grid-template-columns: 38px 1fr;
+  grid-template-columns: calc(38 * var(--px)) 1fr;
   column-gap: 0.75rem;
   align-content: center;
-  min-height: 58px;
+  min-height: calc(58 * var(--px));
   padding: 0.4rem 0.8rem 0.4rem 0.6rem;
   border-radius: var(--p-canto);
   box-shadow: inset 0 0 0 1.5px var(--borde);
@@ -59,8 +59,8 @@
 .medio i {
   grid-row: 1 / 3;
   align-self: center;
-  width: 38px;
-  height: 38px;
+  width: calc(38 * var(--px));
+  height: calc(38 * var(--px));
   display: grid;
   place-items: center;
   border-radius: calc(var(--p-canto) - 1px);
@@ -203,7 +203,7 @@
 /* el cartelito con el código que hay en cualquier mostrador */
 .cartel-qr {
   justify-self: center;
-  width: 216px;
+  width: calc(216 * var(--px));
   overflow: hidden;
   border-radius: calc(var(--p-canto) + 4px);
   background: #fff;
@@ -222,7 +222,7 @@
 }
 .cartel-codigo {
   position: relative;
-  width: 176px;
+  width: calc(176 * var(--px));
   margin: 0.55rem auto 0.35rem;
 }
 .cartel-codigo > svg {
@@ -259,7 +259,7 @@
 }
 .cartel-visto svg {
   box-sizing: content-box;
-  padding: 14px;
+  padding: calc(14 * var(--px));
   border-radius: 50%;
   background: var(--p-marca);
   color: #fff;
@@ -284,16 +284,16 @@
 .pos {
   position: relative;
   justify-self: center;
-  width: 232px;
-  height: 236px;
+  width: calc(232 * var(--px));
+  height: calc(236 * var(--px));
 }
 .pos-cuerpo {
   position: absolute;
-  left: 18px;
+  left: calc(18 * var(--px));
   top: 0;
-  width: 148px;
+  width: calc(148 * var(--px));
   height: 100%;
-  padding: 11px;
+  padding: calc(11 * var(--px));
   border-radius: 16px 16px 22px 22px;
   background: linear-gradient(100deg, #3a3e44, #25282c 55%, #1b1d20);
   box-shadow:
@@ -301,11 +301,11 @@
     0 16px 26px -14px rgb(0 0 0 / 0.65);
 }
 .pos-pantalla {
-  height: 78px;
+  height: calc(78 * var(--px));
   display: grid;
   align-content: center;
   gap: 2px;
-  padding: 0 9px;
+  padding: 0 calc(9 * var(--px));
   border-radius: 5px;
   background: #e8f1ec;
   box-shadow:
@@ -326,11 +326,11 @@
 .pos-teclas {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px 8px;
-  margin-top: 13px;
+  gap: 7px calc(8 * var(--px));
+  margin-top: calc(13 * var(--px));
 }
 .pos-teclas i {
-  height: 24px;
+  height: calc(24 * var(--px));
   border-radius: 6px;
   background: #d5d9dd;
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.22);
@@ -347,9 +347,9 @@
 .pos-tarjeta {
   position: absolute;
   right: 0;
-  bottom: 14px;
-  width: 128px;
-  height: 81px;
+  bottom: calc(14 * var(--px));
+  width: calc(128 * var(--px));
+  height: calc(81 * var(--px));
   border-radius: 8px;
   background: linear-gradient(
     120deg,
@@ -365,10 +365,10 @@
 }
 .pos-tarjeta i {
   position: absolute;
-  left: 13px;
-  top: 27px;
-  width: 23px;
-  height: 17px;
+  left: calc(13 * var(--px));
+  top: calc(27 * var(--px));
+  width: calc(23 * var(--px));
+  height: calc(17 * var(--px));
   border-radius: 3px;
   background:
     linear-gradient(90deg, #0000 32%, rgb(0 0 0 / 0.35) 32% 36%, #0000 36% 64%, rgb(0 0 0 / 0.35) 64% 68%, #0000 68%),

@@ -471,7 +471,12 @@ export function materialPieza(op: {
  * La gente. El color de cada vértice no tiñe: dice qué es (rojo piel, verde tela, azul pelo) y su alfa es la oclusión; `flex` lleva la dirección de la hebra.
  * El pelo y las pestañas se recortan con el alfa de la textura, y con las muestras del suavizado los bordes salen limpios. `velo` la desvanece con un punteado fino.
  */
-export function materialGente(op: { map: Texture; nra: Texture; velo: { value: number } }): MeshStandardMaterial {
+export function materialGente(op: {
+  map: Texture;
+  nra: Texture;
+  velo: { value: number };
+  /** 1 mientras se conversa con ella: la cara recibe más luz de frente */ foco: { value: number };
+}): MeshStandardMaterial {
   const m = new MeshStandardMaterial({
     map: op.map,
     normalMap: op.nra,
@@ -484,6 +489,7 @@ export function materialGente(op: { map: Texture; nra: Texture; velo: { value: n
   });
   m.onBeforeCompile = (s: Sombreador) => {
     s.uniforms.uVelo = op.velo;
+    s.uniforms.uFoco = op.foco;
     s.vertexShader = pon(
       pon(s.vertexShader, "#include <common>", "#include <common>\nattribute vec4 flex; varying vec3 vHebra;"),
       "#include <skinnormal_vertex>",
@@ -494,7 +500,11 @@ export function materialGente(op: { map: Texture; nra: Texture; velo: { value: n
         #endif
         vHebra = normalMatrix * h; }`,
     );
-    let f = pon(s.fragmentShader, "#include <common>", "#include <common>\nvarying vec3 vHebra; uniform float uVelo;");
+    let f = pon(
+      s.fragmentShader,
+      "#include <common>",
+      "#include <common>\nvarying vec3 vHebra; uniform float uVelo, uFoco;",
+    );
     // de lejos el alfa promediado adelgaza el pelo: se compensa según el nivel de la textura
     f = pon(
       f,
@@ -514,7 +524,7 @@ export function materialGente(op: { map: Texture; nra: Texture; velo: { value: n
       f,
       "#include <aomap_fragment>",
       `${oclusion(" * aoV").replace("OCLUSION_LUZ", "")}
-      vec3 arriba = ( viewMatrix * vec4( .12, .98, .1, 0. ) ).xyz; reflectedLight.indirectDiffuse += BRDF_Lambert( material.diffuseContribution ) * getIBLIrradiance( arriba ) * ( .12 + .26 * tipo.r ) * nra.a * aoV * ( .3 + .7 * saturate( dot( geometryNormal, geometryViewDir ) ) ); // la sala también devuelve luz desde donde se mira: que las caras se lean a contraluz
+      vec3 arriba = ( viewMatrix * vec4( .12, .98, .1, 0. ) ).xyz; reflectedLight.indirectDiffuse += BRDF_Lambert( material.diffuseContribution ) * getIBLIrradiance( arriba ) * ( .12 + .26 * tipo.r + uFoco * ( .30 + .30 * tipo.r ) ) * nra.a * aoV * ( .3 + .7 * saturate( dot( geometryNormal, geometryViewDir ) ) ); // la sala también devuelve luz desde donde se mira: que las caras se lean a contraluz
       if ( tipo.b > .02 ) { vec3 H = normalize( vHebra ), m = normalize( arriba + geometryViewDir ); float t1 = dot( normalize( H + geometryNormal * ( .10 + ( nra.x - .5 ) * .5 ) ), m ), t2 = dot( normalize( H - geometryNormal * ( .12 - ( nra.y - .5 ) * .5 ) ), m ), da = smoothstep( - .25, .55, dot( geometryNormal, arriba ) ) * nra.a * aoV; vec3 luz = getIBLIrradiance( arriba );
         reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, reflectedLight.indirectSpecular * .35 + luz * da * ( .020 * pow( max( 0., 1. - t1 * t1 ), 60. ) + .26 * diffuseColor.rgb * pow( max( 0., 1. - t2 * t2 ), 14. ) ), tipo.b ); }`,
     );

@@ -8,22 +8,27 @@ sys.path[:0] = [AQ, os.path.join(AQ, "..", "comun")]
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from estantes import CAJA, SURTIDO, caja, cat
-from lienzo import GLIFO, fuente
+from lienzo import fuente
 from malla import escribir_glb
 from ruido import azar, espectral
 
 ANCHO, ALTO, S = 4096, 2048, 2
 hex_ = lambda c: tuple(int(c.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
+# fondo, fondo del costado, letras y acento. Son colores propios: no copian los empaques de verdad
 MARCA = {
-    "Kuntur": ("#E4572E", "#C9441E", "#FFFFFF", "#FFD2BF"),
-    "Puma": ("#1B6CA8", "#145889", "#FFFFFF", "#BFE0F6"),
-    "Pacha": ("#24272B", "#191B1E", "#F6F2EC", "#E59A5C"),
-    "Yachay": ("#5A3E8E", "#472F74", "#FFFFFF", "#F4C3E0"),
-    "Disco": ("#EDE7F7", "#DDD3EF", "#3D2868", "#7A55BE"),
-    "Inti": ("#121316", "#1D1F24", "#FFFFFF", "#FFB21A"),
-    "Qori": ("#17171B", "#232329", "#F7EFD9", "#D2A84A"),
-    "Wayra": ("#F2F6F7", "#DCEBF3", "#1D2A33", "#2F93CC"),
-    "Rumi": ("#BC9062", "#A97E52", "#2A1F16", "#2A1F16"),
+    "Intel": ("#1F5C93", "#184A78", "#FFFFFF", "#BFE0F6"),
+    "AMD": ("#33363B", "#26282C", "#FFFFFF", "#F2A074"),
+    "MSI": ("#24272B", "#191B1E", "#F6F2EC", "#F08A78"),
+    "Gigabyte": ("#E8ECEF", "#D6DDE2", "#1C2A38", "#C25A1E"),
+    "ASUS": ("#1D3048", "#142338", "#F2F6FA", "#8CC4EE"),
+    "Corsair": ("#1B1C20", "#25262B", "#F8F6F0", "#FFC531"),
+    "Kingston": ("#7E2430", "#631B25", "#FFFFFF", "#F6C3B8"),
+    "Crucial": ("#EAF1F6", "#D5E3EC", "#123A56", "#1E76AE"),
+    "Thermalright": ("#F0EADC", "#E2D9C5", "#2A2620", "#A65E1E"),
+    "DeepCool": ("#E2EFEC", "#CDE2DD", "#12302B", "#17806E"),
+    "Palit": ("#3A2C5E", "#2C214A", "#FFFFFF", "#FFC531"),
+    "Fractal Design": ("#BC9062", "#A97E52", "#2A1F16", "#2A1F16"),
+    "Lian Li": ("#C39A6C", "#B0885B", "#2A1F16", "#2A1F16"),
 }
 DENS = {
     "cpu": 3300,
@@ -35,7 +40,7 @@ DENS = {
     "fuente": 1380,
     "gabinete": 640,
 }
-RUG = {"Rumi": 0.90, "Wayra": 0.42, "Disco": 0.46}
+RUG = {"gabinete": 0.90, "frio": 0.42, "disco": 0.46}
 
 
 class Cara:
@@ -68,17 +73,6 @@ class Cara:
             alto *= 0.96
         s.d.text((x * s.k, y * s.k), t, hex_(c), fuente(alto / 0.7 * s.k, peso, an), ancla)
         return alto
-
-    def glifo(s, x, y, lado, G, c, a=255):
-        n = len(G)
-        q = lado / n
-        [
-            s.caja(x + i * q, y + j * q, x + (i + 1) * q + 0.02, y + (j + 1) * q + 0.02, c, a)
-            for j, f in enumerate(G)
-            for i, v in enumerate(f)
-            if v == "#"
-        ]
-        return s
 
     def foto(s, F, cx, cy, w=None, h=None, giro=0, sombra=0.55):
         """F: (objeto recortado, sombra propia). Se centra en cx, cy."""
@@ -147,143 +141,118 @@ def recorte(ruta):
     return Image.fromarray((im * 255 + 0.5).astype("u1")[y.min() : y.max() + 1, x.min() : x.max() + 1])
 
 
-def marca(p):
-    return "Disco" if p["id"].startswith("yachay-m2") or p["id"] == "yachay-sata" else p["nombre"].split()[0]
-
-
 def frente(p, F, k):
     w, h, f = (v * 1000 for v in caja(p["id"]))
-    M = p["nombre"].split()[0]
-    q = marca(p)
-    B, O, T, A = MARCA[q]
-    G = GLIFO[M]
+    B, O, T, A = MARCA[p["marca"]]
+    q = p["categoria"]
+    M, N = p["marca"], p["modelo"]
     c = Cara(w, h, k, B)
     u = min(w, h) / 100
-    resto = p["nombre"][len(M) + 1 :]
-    m = 5 * u if p["categoria"] not in ("ram",) else 6
-    if p["categoria"] == "cpu":
-        c.glifo(w * 0.16, -h * 0.10, w * 1.12, G, O)
-        c.glifo(6, 7, 13, G, T).texto(22, 17.4, M, 8.2, T, 700)
-        c.texto(6, 57, resto.split()[0], 33, T, 700)
-        c.texto(6, 113, resto.split()[1], 8.0, T, 700)
-        c.texto(94, 113, p["zocalo"], 5.2, A, 600, "rs")
-        c.foto(F, 65, 66, w=62, sombra=0.45)
+    m = 6 if q in ("cpu", "ram") else 5 * u
+    if q == "cpu":
+        for i in range(14):  # los contactos del procesador, muy grandes
+            [
+                c.caja(w * 0.30 + i * 7, h * 0.02 + j * 7, w * 0.30 + i * 7 + 4.4, h * 0.02 + j * 7 + 4.4, O, r=0.8)
+                for j in range(12)
+            ]
+        linea, num = N.rsplit(" ", 1) if M == "AMD" else (N.split("-")[0], N.split("-")[1])
+        c.texto(6, 13.5, M, 6.4, T, 600)
+        c.texto(6, 24.5, linea, 8.2, A, 700)
+        c.foto(F, 57, 62, w=66, sombra=0.45)
         c.linea([(6, 101.5), (94, 101.5)], 0.45, T, 150)
-        c.texto(6, 97.6, f"{p['nucleos']} núcleos", 4.4, T, 500)
-        c.texto(94, 97.6, f"{p['ghz']} GHz", 4.4, T, 500, "rs")
-    elif p["categoria"] == "placa":
+        c.texto(6, 113, num, 8.4, T, 700)
+        c.texto(94, 113, p["zocalo"], 4.8, A, 600, "rs")
+    elif q == "placa":
         s = 9 * u
-        [
+        for i in range(5):  # pistas en diagonal
             c.linea(
                 [
-                    (w * 0.40 + i * s, h * 1.02),
-                    (w * 0.40 + i * s, h * 0.60 - i * s * 0.5),
-                    (w * 0.62 + i * s, h * 0.60 - i * s * 0.5),
-                    (w * 0.62 + i * s, h * 0.30 - i * s * 0.5),
-                    (w * 1.02, h * 0.30 - i * s * 0.5),
+                    (w * 0.36 + i * s, h * 1.02),
+                    (w * 0.36 + i * s, h * 0.72),
+                    (w * 0.80 + i * s, h * 0.72 - w * 0.44),
+                    (w * 0.80 + i * s, -2),
                 ],
                 1.5 * u,
                 A,
-                120,
+                90,
             )
-            for i in range(5)
-        ]
-        n = resto.replace(" D4", "")
         if w > h * 1.15:
             c.foto(F, w - h * 0.47, h * 0.505, h=h * 0.90)
-            c.glifo(m, m, 17 * u, G, A)
-            c.texto(m, 38 * u, "Pacha", 9.2 * u, T, 700)
-            c.texto(m, 56 * u, n, 12.5 * u, A, 700, max_=w - h * 0.86 - m)
-            y = h - m
+            c.texto(m, 14 * u, M, 8.6 * u, T, 600)
             [
-                c.texto(m, y - i * 7.6 * u, t, 4.3 * u, T, 500, max_=w - h * 0.84 - m)
-                for i, t in enumerate((f"{p['ranuras']} ranuras", p["ddr"], p["formato"], f"Zócalo {p['zocalo']}"))
+                c.texto(m, (30 + i * 14) * u, t, 10.5 * u, A, 700, max_=w - h * 0.86 - m)
+                for i, t in enumerate(N.rsplit(" ", 1))
+            ]
+            [
+                c.texto(m, h - m - i * 7.6 * u, t, 4.3 * u, T, 500, max_=w - h * 0.84 - m)
+                for i, t in enumerate((f"{p['ranuras']} ranuras", p["ddr"], p["formato"], p["zocalo"]))
             ]
         else:
             c.foto(F, w * 0.635, h * 0.615, h=h * 0.735)
-            c.glifo(m, m, 15 * u, G, A)
-            c.texto(m + 18.5 * u, m + 11.6 * u, "Pacha", 8.4 * u, T, 700)
-            c.texto(w - m, m + 11.6 * u, n, 8.4 * u, A, 700, "rs")
+            c.texto(m, 11.4 * u, M, 6.6 * u, T, 600)
+            c.texto(m, 21.6 * u, N, 7.4 * u, A, 700, max_=w - 2 * m)
             [
                 c.texto(m, h - m - i * 7.4 * u, t, 3.7 * u, T, 500, max_=w * 0.245)
                 for i, t in enumerate((f"{p['ranuras']} ranuras", p["ddr"], p["formato"], p["zocalo"]))
             ]
-    elif p["categoria"] == "ram":
-        V = p["ddr"] == "DDR5"
-        c.degradado(*(("#6A3FA0", "#3B2470") if V else ("#0F7F86", "#0A5561")), 60)
-        O2 = "#FFFFFF"
+    elif q == "ram":
         [
             c.poli(
                 [
-                    (w * (0.34 + i * 0.085), h),
-                    (w * (0.34 + i * 0.085), h * (0.90 - i * 0.10)),
-                    (w * (0.425 + i * 0.085), h * (0.90 - i * 0.10)),
-                    (w * (0.425 + i * 0.085), h),
+                    (w * (0.42 + i * 0.075), h),
+                    (w * (0.42 + i * 0.075) + h * 0.7, 0),
+                    (w * (0.45 + i * 0.075) + h * 0.7, 0),
+                    (w * (0.45 + i * 0.075), h),
                 ],
-                O2,
-                16 + i * 5,
+                A,
+                40,
             )
             for i in range(8)
         ]
-        c.foto(F, w * 0.56, h * 0.53, w=w * 0.80, giro=6)
-        c.glifo(6, 6, 13, G, T)
-        c.texto(22.5, 16.3, "Yachay", 7.6, T, 700)
-        c.texto(6, h - 7, f"{p['gb']} GB", 15, T, 700)
+        c.foto(F, w * 0.56, h * 0.55, w=w * 0.80, giro=6)
+        c.texto(6, 11.6, M, 5.2, T, 500)
+        c.texto(6, 21.4, " ".join(N.split(" GB")[0].split()[:-1]), 6.8, A, 700)
+        c.texto(6, h - 7, f"{p['gb']} GB", 14, T, 700)
         c.texto(w - 6, h - 7.4, f"{p['ddr']}  {p['mts']}", 5.6, T, 600, "rs")
-        c.texto(w - 6, 15.4, f"{p['modulos']} × {p['gb'] // p['modulos']} GB", 5.0, T, 500, "rs")
-    elif p["categoria"] == "disco":
-        c.glifo(w * 0.30, h * 0.30, w * 0.95, G, O)
+        c.texto(w - 6, 11.6, f"{p['modulos']} × {p['gb'] // p['modulos']} GB", 5.0, T, 500, "rs")
+    elif q == "disco":
+        c.caja(0, h * 0.24, w, h * 0.68, O)
         c.foto(
             F,
-            w * 0.54,
-            h * 0.45,
-            w=w * (0.84 if p["tipo"] == "M.2" else 0.70),
+            w * 0.52,
+            h * 0.46,
+            w=w * (0.84 if p["tipo"] == "M.2" else 0.62),
             giro=14 if p["tipo"] == "M.2" else 6,
             sombra=0.35,
         )
-        c.glifo(7, 8, 13, G, T)
-        c.texto(24, 18.4, "Yachay", 7.6, T, 700)
-        c.texto(7, h - 21, f"{p['gb'] // 1000} TB", 17, T, 700)
-        c.texto(7, h - 9.5, f"SSD {p['tipo']}", 5.2, A, 600)
-        c.texto(w - 7, h - 9.5, f"{p['mbs']} MB/s", 4.6, T, 500, "rs")
-    elif p["categoria"] == "gpu":
-        cx, cy = w * 0.70, h * 0.40
-        R = h * 1.05
-        [
-            c.poli(
-                [
-                    (cx, cy),
-                    (cx + R * 1.9 * np.cos(a - 0.055), cy + R * 1.9 * np.sin(a - 0.055)),
-                    (cx + R * 1.9 * np.cos(a + 0.055), cy + R * 1.9 * np.sin(a + 0.055)),
-                ],
-                "#F2701D",
-                60,
-            )
-            for a in np.arange(24) * np.pi / 12
-        ]
-        c.d.ellipse(
-            [v * c.k for v in (cx - h * 0.44, cy - h * 0.44, cx + h * 0.44, cy + h * 0.44)], (*hex_("#FFB21A"), 255)
-        )
-        c.d.ellipse(
-            [v * c.k for v in (cx - h * 0.36, cy - h * 0.36, cx + h * 0.36, cy + h * 0.36)], (*hex_("#F58A1E"), 255)
-        )
-        c.foto(F, w * 0.625, h * 0.53, w=w * 0.70, giro=5, sombra=0.75)
-        c.glifo(m, m, 17 * u, G, A)
-        c.texto(m + 21.5 * u, m + 13.4 * u, "Inti", 10.4 * u, T, 700)
-        n = resto.split()[0]
-        c.texto(m, h - m - 13 * u, n, 34 * u, T, 700)
-        c.texto(m, h - m, " ".join(resto.split()[1:]) or f"{p['gb']} GB de video", 5.4 * u, A, 600)
-        c.texto(w - m, h - m, f"{p['largo']} mm   {p['vatios']} W", 5.4 * u, T, 500, "rs")
-    elif p["categoria"] == "fuente":
-        n = 7
-        s = h / (n * 1.0)
-        [c.caja(w - (i + 1) * s * 0.92, i * s, w, (i + 1) * s + 0.2, A) for i in range(n)]
+        c.texto(7, 14, M, 6, T, 500)
+        c.texto(7, 25.5, N.rsplit(" ", 2)[0], 8.4, A, 700)
+        c.texto(7, h - 19, f"{p['gb'] // 1000} TB", 14, T, 700)
+        c.texto(7, h - 8.5, f"SSD {p['tipo']}", 5.0, A, 600)
+        c.texto(w - 7, h - 8.5, f"{p['mbs']} MB/s", 4.4, T, 500, "rs")
+    elif q == "gpu":
+        for i in range(9):  # aire que atraviesa la tarjeta
+            x = w * (0.28 + i * 0.10)
+            c.poli([(x, h), (x + h * 0.55, 0), (x + h * 0.55 + w * 0.035, 0), (x + w * 0.035, h)], A, 26 + i * 7)
+        L = N.split()
+        i = L.index("RTX")
+        num = " ".join(L[i + 1 : i + (3 if "SUPER" in L else 2)])
+        linea = " ".join(x for x in (L[:i] + L[i + 1 :]) if x not in num.split())
+        c.foto(F, w * 0.605, h * 0.50, w=w * 0.72, giro=5, sombra=0.75)
+        c.texto(m, m + 8.6 * u, M, 8.6 * u, T, 600)
+        c.texto(m, m + 20 * u, linea, 6.6 * u, A, 600)
+        c.texto(m, h - m - 27 * u, "GeForce RTX", 5.6 * u, T, 600)
+        c.texto(m, h - m - 8.6 * u, num, 15 * u, T, 700, max_=w * 0.62)
+        c.texto(m, h - m + 0.6 * u, f"{p['gb']} GB de video", 5 * u, A, 600)
+        c.texto(w - m, h - m + 0.6 * u, f"{p['largo']} mm   {p['vatios']} W", 5 * u, T, 500, "rs")
+    elif q == "fuente":
+        c.poli([(w * 0.52, h), (w * 0.72, 0), (w, 0), (w, h)], A)
         c.foto(F, w * 0.735, h * 0.52, h=h * 0.68, sombra=0.7)
-        c.glifo(m, m, 18 * u, G, A)
-        c.texto(m + 22.5 * u, m + 14 * u, "Qori", 10.4 * u, T, 700)
-        c.texto(m, h - m - 13.5 * u, f"{p['vatios']}", 27 * u, A, 700)
+        c.texto(m, m + 8.6 * u, M, 8.6 * u, T, 600)
+        c.texto(m, m + 23 * u, N, 10.5 * u, A, 700)
+        c.texto(m, h - m - 13.5 * u, f"{p['vatios']}", 25 * u, T, 700)
         c.texto(m, h - m, f"vatios   {p['formato']}", 6.4 * u, T, 500)
-    elif p["categoria"] == "frio":
+    elif q == "frio":
         for i in range(9):  # corrientes de aire
             y = h * (0.10 + i * 0.11)
             t = np.linspace(0, 1, 60)
@@ -296,19 +265,18 @@ def frente(p, F, k):
             h=h * (0.80 if q_ else 0.66 if w > h else 0.54),
             sombra=0.35,
         )
-        c.glifo(m, m, 17 * u, G, A)
-        c.texto(m + 21.5 * u, m + 13.2 * u, "Wayra", 9.8 * u, T, 700)
-        c.texto(m, h - m - 9.6 * u, resto, (11 if q_ else 12) * u, T, 700)
+        c.texto(m, m + 8 * u, M, 7.6 * u, T, 600)
+        c.texto(m, h - m - 9.6 * u, N, (11 if q_ else 12) * u, T, 700, max_=w - 2 * m)
         c.texto(m, h - m, f"Hasta {p['capacidad']} W", 5.6 * u, A, 600)
     else:
         D = A
-        c.glifo(m, m, 20 * u, G, D)
-        c.texto(m + 25 * u, m + 16.5 * u, "Rumi", 13 * u, D, 700)
-        c.texto(m, h - m - 13 * u, resto, (25 if len(resto) < 3 else 17) * u, D, 700)
+        c.texto(m, m + 10 * u, M, 9.5 * u, D, 600)
+        c.texto(m, m + 27 * u, N, 13 * u, D, 700, max_=w - 2 * m)
         c.texto(m, h - m - 1 * u, f"Placas {p['placas'][0]}", 5.6 * u, D, 500)
-        W, H = {"rumi-m": (400, 410), "rumi-xl": (480, 500), "rumi-mini": (335, 230)}[p["id"]]
-        e = min(h * 0.80 / H, w * 0.47 / W)
-        x1, y1 = w - m * 1.6, h - m * (1.6 if w > h * 1.6 else 4.4)
+        W, H = {"gabinete-m": (400, 410), "gabinete-xl": (480, 500), "gabinete-mini": (350, 236)}[p["id"]]
+        y0_ = m + 34 * u  # el dibujo empieza debajo del nombre
+        e = min((h - y0_ - m * 1.6) / H, w * 0.47 / W)
+        x1, y1 = w - m * 1.6, h - m * 1.6
         x0, y0 = x1 - W * e, y1 - H * e
         L = 1.4 * u
         q_ = lambda a, b: (x0 + (x1 - x0) * a, y0 + (y1 - y0) * b)  # dibujo de línea del gabinete visto de costado
@@ -331,30 +299,24 @@ def frente(p, F, k):
 
 def costado(p, k):
     w, h, f = (v * 1000 for v in caja(p["id"]))
-    M = p["nombre"].split()[0]
-    q = marca(p)
-    B, O, T, A = MARCA[q]
-    c = Cara(f, h, k, O if q != "Rumi" else B)
-    G = GLIFO[M]
+    B, O, T, A = MARCA[p["marca"]]
+    carton = p["categoria"] == "gabinete"
+    c = Cara(f, h, k, B if carton else O)
     n = p["nombre"]
-    if p["categoria"] == "ram":
-        c.degradado(*(("#4C2C7E", "#301C5E") if p["ddr"] == "DDR5" else ("#0B666D", "#08464F")), 0)
     if f < 60:  # lomo angosto: el nombre de abajo hacia arriba
-        i = Image.new("RGB", (round(h * c.k), round(f * c.k)))
         g = Cara(h, f, k, B)
         g.im = c.im.rotate(-90, expand=True)
         g.d = ImageDraw.Draw(g.im, "RGBA")
         a = f * 0.30
-        g.glifo(f * 0.28, f * 0.22, f * 0.56, G, A)
-        g.texto(f * 1.15, f * 0.5 + a / 2, n, a, T, 700, max_=h - f * 1.6)
+        g.texto(f * 0.35, f * 0.5 + a / 2, n, a, T, 700, max_=h - f * 0.7)
         c.im = g.im.rotate(90, expand=True)
         c.d = ImageDraw.Draw(c.im, "RGBA")
         return c
     m = f * 0.09
-    c.glifo(m, m, f * 0.24, G, A)
-    y = m + f * 0.24 + f * 0.13
-    al = c.texto(m, y, n, f * 0.085, T, 700, max_=f - 2 * m)
-    y += f * 0.10
+    c.texto(m, m + f * 0.075, p["marca"], f * 0.075, A, 600, max_=f - 2 * m)
+    y = m + f * 0.20
+    c.texto(m, y, p["modelo"], f * 0.085, T, 700, max_=f - 2 * m)
+    y += f * 0.13
     for a, b in p["datos"][:5]:
         if y > h - f * 0.30:
             break
@@ -365,7 +327,7 @@ def costado(p, k):
     if h - y > f * 0.10:
         b = min(f * 0.16, h - y - m * 0.6)
         c.barras(f - m - f * 0.36, h - m - b, f * 0.36, b, sum(map(ord, p["id"])))
-    if q == "Rumi" and h - y > f * 0.24:
+    if carton and h - y > f * 0.24:
         for i in range(2):
             x = m + i * f * 0.13
             c.linea([(x + f * 0.045, h - m), (x + f * 0.045, h - m - f * 0.15)], f * 0.016, T).poli(
@@ -376,14 +338,9 @@ def costado(p, k):
 
 def tapa(p, k):
     w, h, f = (v * 1000 for v in caja(p["id"]))
-    M = p["nombre"].split()[0]
-    q = marca(p)
-    B, O, T, A = MARCA[q]
+    B, O, T, A = MARCA[p["marca"]]
     c = Cara(w, f, k, B)
-    G = GLIFO[M]
-    if p["categoria"] == "ram":
-        c.degradado(*(("#6A3FA0", "#4C2C7E") if p["ddr"] == "DDR5" else ("#0F7F86", "#0B666D")), 90)
-    if q == "Rumi":  # solapas que se juntan al centro, con cinta
+    if p["categoria"] == "gabinete":  # solapas que se juntan al centro, con cinta
         c.caja(0, f * 0.5 - 0.7, w, f * 0.5 + 0.7, "#5E4226")
         c.caja(0, f * 0.5 - 26, w, f * 0.5 + 26, "#D9BE93", 120)
         r = azar(4)
@@ -391,9 +348,7 @@ def tapa(p, k):
         c.texto(w * 0.06, f * 0.22, p["nombre"], f * 0.075, T, 700)
         return c
     a = min(f * 0.30, w * 0.085)
-    c.glifo(f * 0.20 if f < 60 else w * 0.05, f * 0.5 - a * 0.9, a * 1.8, G, A)
-    x = (f * 0.20 if f < 60 else w * 0.05) + a * 2.3
-    c.texto(x, f * 0.5 + a * 0.5, p["nombre"], a, T, 700, max_=w - x - w * 0.05)
+    c.texto(w * 0.05, f * 0.5 + a * 0.5, p["nombre"], a, T, 700, max_=w * 0.9)
     return c
 
 
@@ -440,17 +395,17 @@ def lamina(P, ret):
     A = np.full((ALTO, ANCHO, 4), 0.5, "f4")
     r = {}
     for i, (p, cu, wf, ta) in enumerate(K):
-        q = marca(p)
+        q = p["categoria"]
         rug = RUG.get(q, 0.36)
         for j, im in ((0, cu), (1, ta)):
             x, y, w, h = pos[(i, j)]
             g = np.clip(
-                1 + espectral(max(h, 8), max(w, 8), 1.2, i * 2 + j)[:h, :w] * (0.030 if q == "Rumi" else 0.006),
+                1 + espectral(max(h, 8), max(w, 8), 1.2, i * 2 + j)[:h, :w] * (0.030 if q == "gabinete" else 0.006),
                 0.8,
                 1.2,
             )[..., None]
             im = im * g
-            if q == "Rumi":
+            if q == "gabinete":
                 im = im * (1 + espectral(h, w, 0.9, 90 + i, estirar=(1, 26)) * 0.018)[..., None]
             e = np.minimum.reduce(
                 np.broadcast_arrays(

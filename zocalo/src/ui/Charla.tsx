@@ -3,6 +3,7 @@ import { soles, total, unidades } from "@motor/dinero";
 import { huecoDe } from "@motor/recuadro";
 import { desliza } from "@motor/ui/desliza";
 import { useVuelta } from "@motor/ui/foco";
+import { Lectura, Preguntar, usePreguntas } from "@motor/ui/Preguntar";
 import { contada } from "../asesor/pc";
 import { paraArmar, revisar } from "../datos/compat";
 import { COMENTA, type IdPersona, type Lugar, PERSONAS } from "../datos/personas";
@@ -20,6 +21,7 @@ import {
   useTienda,
   verOpciones,
 } from "../tienda";
+import { SABERES, VOCES } from "../datos/saberes";
 import { Cerrar } from "./iconos";
 
 interface Dicho {
@@ -86,7 +88,8 @@ export function Charla() {
     titulo = useRef<HTMLHeadingElement>(null),
     q = c?.quien;
   const d = c && dicho(c.quien, c.ante, carro, conPc),
-    texto = d?.texto;
+    { respuesta, pregunta } = usePreguntas("tornillo-suelto", q, SABERES, q && VOCES[q]),
+    texto = respuesta ? respuesta.texto : d?.texto;
   useEffect(() => {
     const e = ref.current;
     if (!q || !e) return;
@@ -117,7 +120,7 @@ export function Charla() {
         <span>{p.cargo}</span>
       </header>
       <div ref={desliza} className="nota-texto desliza vertical">
-        <p id="charla-dice">{d.texto}</p>
+        <Lectura id="charla-dice" texto={d.texto} respuesta={respuesta} />
       </div>
       <div className="charla-hacer">
         {d.hacer.map(([t, f], i) => (
@@ -126,6 +129,7 @@ export function Charla() {
           </button>
         ))}
       </div>
+      <Preguntar key={c.quien} a={p.nombre} sobre="¿Qué quieres saber?" pregunta={pregunta} />
       <button type="button" className="redondo" onClick={cerrarCharla} aria-label="Terminar la conversación">
         <Cerrar />
       </button>

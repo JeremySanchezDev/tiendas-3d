@@ -1,0 +1,187 @@
+/* La meta de la visita: compartida por las dos webs. Toma los colores de cada una. */
+.meta,
+.camino,
+.camino-logro,
+.aprenderas {
+  --m-tinta: var(--tinta, var(--savia));
+  --m-suave: var(--tinta-2, var(--savia-2));
+  --m-panel: var(--panel, var(--vidrio));
+  --m-lleno: var(--senal, var(--brote));
+}
+.meta {
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--margen) + var(--seg-t) + calc(56 * var(--px)));
+  left: calc(var(--margen) + var(--seg-l));
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: calc(100vw - var(--margen) * 2 - var(--seg-l) - var(--seg-r));
+  min-height: calc(44 * var(--px));
+  padding: 0.2rem 0.95rem 0.25rem 0.8rem;
+  background: var(--papel);
+  color: var(--m-tinta);
+  border-radius: var(--canto, 4px);
+  box-shadow: var(--sombra);
+  text-align: left;
+  line-height: 1.15;
+}
+.meta b {
+  font-weight: 700;
+}
+.meta small {
+  font-size: 1em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.meta-cuenta {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.meta-cuenta i {
+  width: calc(9 * var(--px));
+  height: calc(22 * var(--px));
+  border: 1.5px solid var(--m-tinta);
+  border-radius: 2px;
+  background: linear-gradient(var(--m-lleno) 0 0) bottom / 100% calc(var(--va) * 100%) no-repeat;
+  transition: background-size 0.5s;
+}
+/* con algo abierto que se lee o se trabaja, deja libre la vista */
+:root:has(:is(.nota, .mesa, .bandeja, .ficha[data-abierta="true"])) .meta {
+  visibility: hidden;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .meta {
+    min-height: calc(40 * var(--px));
+  }
+}
+
+.camino {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 1.25rem 0.6rem;
+  display: grid;
+}
+.camino > li {
+  display: grid;
+  grid-template-columns: calc(40 * var(--px)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 1.05rem 0;
+}
+.camino > li + li {
+  border-top: 1.5px solid var(--m-panel);
+}
+.camino-n {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: calc(40 * var(--px));
+  height: calc(40 * var(--px));
+  border: 2px solid var(--m-tinta);
+  border-radius: 50%;
+  font-size: 1.15rem;
+  font-weight: 740;
+  line-height: 1;
+}
+.camino [data-ya="true"] > .camino-n {
+  background: var(--m-lleno);
+}
+.camino h2 {
+  font-size: 1.22rem;
+  font-weight: 740;
+  line-height: 1.2;
+}
+.camino p {
+  margin-top: 0.2rem;
+  text-wrap: pretty;
+}
+.camino .camino-va {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+.camino progress {
+  appearance: none;
+  width: min(calc(220 * var(--px)), 60%);
+  height: calc(8 * var(--px));
+  border: 0;
+  border-radius: 4px;
+  background: var(--m-panel);
+  overflow: hidden;
+}
+.camino progress::-webkit-progress-bar {
+  background: transparent;
+}
+.camino progress::-webkit-progress-value {
+  background: var(--m-tinta);
+}
+.camino progress::-moz-progress-bar {
+  background: var(--m-tinta);
+}
+.camino > li > button {
+  min-height: calc(46 * var(--px));
+  padding-inline: 1rem;
+}
+.camino-logro {
+  margin: 0 1.25rem 1.25rem;
+  padding: 0.9rem 1.1rem 1rem;
+  background: var(--m-panel);
+  border-radius: var(--canto, 4px);
+  font-weight: 640;
+  text-wrap: pretty;
+}
+@media (max-width: 560px) {
+  .camino > li {
+    grid-template-columns: calc(40 * var(--px)) minmax(0, 1fr);
+  }
+  .camino > li > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.aprenderas {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  max-width: 34rem;
+  color: var(--m-tinta);
+}
+.aprenderas h2 {
+  font-size: clamp(1.45rem, 5vw, 2rem);
+  font-weight: 780;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.aprenderas ol {
+  margin: 0;
+  padding: 0;
+  list-style: decimal inside;
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  font-size: 1.1rem;
+}
+.aprenderas li::marker {
+  font-weight: 740;
+}
+@media (max-height: 480px) {
+  .aprenderas ol {
+    grid-auto-flow: column;
+    gap: 1.1rem;
+    font-size: 1rem;
+  }
+}
+/* en el celular comparte la fila con dos botones */
+@media (max-width: 499px) {
+  .meta {
+    max-width: calc(100vw - var(--margen) * 2 - var(--seg-l) - var(--seg-r) - calc(112 * var(--px)));
+  }
+}

@@ -40,11 +40,45 @@ def estampa(im, u, v):
     )
 
 
+def brote(u, v):
+    """El brote del vivero: un tallo y dos hojas; u, v de -1 a 1."""
+    hoja = lambda x, y, a, l, w: (
+        lambda p, q: (
+            suave(0.0, 0.10, np.minimum(p, 1 - p))
+            * suave(1.0, 0.80, np.abs(q) / (w * 4 * np.clip(p * (1 - p), 1e-3, 1)))
+        )
+    )((x * np.cos(a) + y * np.sin(a)) / l, (y * np.cos(a) - x * np.sin(a)) / l)
+    y = v * -1
+    tallo = suave(0.13, 0.08, np.abs(u)) * (y > -0.95) * (y < 0.10)
+    return np.maximum(tallo, np.maximum(hoja(u, y + 0.15, 2.45, 1.15, 0.30), hoja(u, y - 0.02, 0.75, 1.20, 0.30)))
+
+
+CASAS = {
+    "tienda": dict(
+        tela=GRAFITO,
+        vivo=AMARILLO,
+        emblema=emblema,
+        nombre="Tornillo Suelto",
+        franja=(29, 31, 35),
+        letra=(255, 197, 49),
+    ),
+    "vivero": dict(
+        tela=C_(44, 92, 62),
+        vivo=C_(222, 236, 190),
+        emblema=brote,
+        nombre="Tierra Suelta",
+        franja=(31, 90, 56),
+        letra=(236, 246, 214),
+    ),
+}
+
+
 class Taller:
     def __init__(self, at, M, r3, cfg, corte, bajo):
         self.at, self.M, self.r3, self.cfg, self.corte = at, M, r3, cfg, corte
         n = at.n
         self.bajo = bajo
+        self.casa = CASAS[cfg.get("casa", "tienda")]
         self.fi = espectral(n, n, 0.7, 3)
         self.ve = espectral(n, n, 0.9, 5, estirar=(1, 0.10))
         self.ho = espectral(n, n, 0.9, 6, estirar=(0.10, 1))
@@ -82,7 +116,7 @@ class Taller:
 
     # ───── prendas de arriba
     def polo(self):
-        at, M = self.at, self.M
+        at, M, T = self.at, self.M, self.casa
         h = M.hombro
         m, P, N, _, U = self.lee("torso", "manga", "mangaI")
         mg = at.en("manga", "mangaI")[m]
@@ -90,16 +124,16 @@ class Taller:
         n = self.r3(P, 0.055, 2)
         fi = self.fi[m]
         piq = np.sin(U[:, 0] * 2 * np.pi / 0.0040) * np.sin(U[:, 1] * 2 * np.pi / 0.0040)
-        col = GRAFITO * (1 + 0.045 * n + 0.05 * fi + 0.05 * piq)[:, None]
+        col = T["tela"] * (1 + 0.045 * n + 0.05 * fi + 0.05 * piq)[:, None]
         al = 0.45 * piq + 0.25 * fi
         cos = self.costuras(P, N, S, tb, mg)
         fin = self.lb * self.corte["manga"]
         t = fin - tb
         pu = suave(0.0265, 0.0250, t) * mg
         can = np.sin(U[:, 0] * 2 * np.pi / 0.0043)
-        col = mez(col, GRAFITO * (0.93 + 0.10 * can)[:, None], pu)
+        col = mez(col, T["tela"] * (0.93 + 0.10 * can)[:, None], pu)
         al = al * (1 - pu) + 0.8 * can * pu
-        col = mez(col, AMARILLO * (0.94 + 0.05 * can)[:, None], pu * linea(t - 0.0175, 0.0021))
+        col = mez(col, T["vivo"] * (0.94 + 0.05 * can)[:, None], pu * linea(t - 0.0175, 0.0021))
         cos = np.maximum(cos, linea(t - 0.0262, 0.0014) * mg)
         do = P[:, 1] - self.bajo
         pes = linea(do - 0.021, 0.0008) * punt(U[:, 0]) * ~mg
@@ -112,7 +146,7 @@ class Taller:
         tap = suave(0.0006, -0.0006, bo) * ta_
         bor = linea(bo, 0.0016) * ta_
         pes = np.maximum(pes, linea(bo + 0.0028, 0.0007) * punt(P[:, 1] + P[:, 0]) * ta_)
-        col = mez(col, GRAFITO * (0.95 + 0.05 * can)[:, None], tap * 0.6)
+        col = mez(col, T["tela"] * (0.95 + 0.05 * can)[:, None], tap * 0.6)
         cos = np.maximum(cos, bor)
         bot = np.zeros(len(P))
         aro = np.zeros(len(P))
@@ -123,22 +157,22 @@ class Taller:
             aro = np.maximum(aro, suave(0.0090, 0.0060, d) * ta_)
             hoy = np.maximum(hoy, suave(0.0013, 0.0007, np.hypot(bx - 0.0014, np.abs(P[:, 1] - y) - 0.0014)) * ta_)
         col = col * (1 - 0.34 * cos - 0.22 * aro * (1 - bot))[:, None]
-        col = mez(col, GRAFITO * 1.55, pes * 0.8)
+        col = mez(col, T["tela"] * 1.55, pes * 0.8)
         col = mez(col, C_(26, 27, 31), bot)
         col = mez(col, C_(150, 152, 158), hoy * bot * 0.7)
         al = al - 1.1 * cos + 0.5 * pes + 1.8 * bot - 1.2 * hoy
         ru = 0.90 - 0.50 * bot
         # emblema bordado en el pecho y la marca en la espalda
-        e = emblema((P[:, 0] + 0.072) / 0.0205, -(P[:, 1] - h[1] + 0.082) / 0.0205) * (P[:, 2] < h[2]) * ~mg
+        e = T["emblema"]((P[:, 0] + 0.072) / 0.0205, -(P[:, 1] - h[1] + 0.082) / 0.0205) * (P[:, 2] < h[2]) * ~mg
         hil = np.sin((P[:, 0] + P[:, 1]) * 2 * np.pi / 0.0036)
-        col = mez(col, AMARILLO * (0.93 + 0.07 * hil)[:, None], e)
+        col = mez(col, T["vivo"] * (0.93 + 0.07 * hil)[:, None], e)
         al = al * (1 - e) + e * (1.8 + 0.4 * hil)
         ru = ru - 0.30 * e
-        tx = letras("zócalo", 90, 700, 100)
-        w = 0.205
+        tx = letras(T["nombre"], 90, 700, 100)
+        w = 0.250
         a = w * tx.shape[0] / tx.shape[1]
         q = estampa(tx, (P[:, 0]) / w + 0.5, (h[1] - 0.070 - P[:, 1]) / a) * (P[:, 2] > h[2]) * ~mg
-        col = mez(col, AMARILLO * 0.97, q)
+        col = mez(col, T["vivo"] * 0.97, q)
         ru = ru - 0.18 * q
         al = al * (1 - 0.5 * q) + 0.5 * q
         at.pon(m, col, al, ru, 1 - 0.25 * cos)
@@ -147,16 +181,16 @@ class Taller:
         v = U[:, 1]
         vb = self.borde_cuello
         can = np.sin(U[:, 0] * 2 * np.pi / 0.0036)
-        col = GRAFITO * (0.98 + 0.09 * can + 0.04 * self.fi[m])[:, None]
+        col = T["tela"] * (0.98 + 0.09 * can + 0.04 * self.fi[m])[:, None]
         ra = np.maximum(linea(v - vb + 0.0065, 0.0016), linea(v - vb + 0.0118, 0.0016))
-        col = mez(col, AMARILLO * (0.95 + 0.04 * can)[:, None], ra)
+        col = mez(col, T["vivo"] * (0.95 + 0.04 * can)[:, None], ra)
         at.pon(m, col, 0.8 * can, 0.90)
 
     def polera(self):
         """Polera de felpa en dos tonos, con bolsillo canguro y puños de canalé."""
         at, M = self.at, self.M
         h = M.hombro
-        osc, cla = C_(104, 40, 44), C_(208, 198, 180)
+        osc, cla = self.cfg.get("polera", (C_(104, 40, 44), C_(208, 198, 180)))
         m, P, N, _, U = self.lee("torso", "manga", "mangaI")
         mg = at.en("manga", "mangaI")[m]
         S, tb, ta = self.brazo(P)
@@ -228,16 +262,15 @@ class Taller:
         return i.astype(int) % vueltas, j.astype(int), h, y, d
 
     def chompa(self):
-        """Chompa de lana con una banda tejida de rombos y chakanas. Dibujo propio."""
+        """Chompa de lana: con rayas en la tienda; en el vivero, con una banda tejida de rombos y chakanas de dibujo propio."""
         at, M = self.at, self.M
         h = M.hombro
-        base, crudo, guin, noche, oro = (
-            C_(150, 104, 70),
-            C_(226, 212, 184),
-            C_(126, 38, 44),
-            C_(46, 40, 52),
-            C_(206, 150, 62),
-        )
+        tejida = self.cfg.get("casa") == "vivero"
+        if tejida:
+            pal = np.stack([C_(150, 104, 70), C_(226, 212, 184), C_(126, 38, 44), C_(46, 40, 52), C_(206, 150, 62)])
+        else:
+            pal = np.stack([C_(58, 88, 108), C_(228, 222, 208), C_(34, 50, 64)])
+        base = pal[0]
         al_, m, P, N, _, U = 0.0066, *self.lee("torso", "manga", "mangaI")
         mg = at.en("manga", "mangaI")[m]
         S, tb, ta = self.brazo(P)
@@ -255,18 +288,30 @@ class Taller:
         # la banda empieza a la misma altura en el pecho y en las mangas
         j0 = np.where(mg, int((h[1] - (h[1] - 0.095)) / al_ + 1), int((self.alto - (h[1] - 0.070)) / al_))
         f = j - j0
-        K = np.full(len(P), 0)
-        r = f - 7
-        di = np.stack([motivo(0, 19), motivo(1, 19)])
-        q = (r >= 0) & (r < 19)
-        K[q] = di[(i[q] // 19) % 2, r[q], i[q] % 19]
-        pal = np.stack([base, crudo, guin, noche, oro])
         c = np.zeros(len(P), int)
-        c[q] = np.array([3, 1, 4])[K[q]]
-        for a, b, k in ((0, 1, 2), (2, 3, 1), (3, 5, 2), (5, 6, 1), (27, 28, 1), (28, 30, 2), (30, 31, 1), (32, 33, 2)):
-            c[(f >= a) & (f < b)] = k
-        z = (f == 4) & (i % 2 == 0)
-        c[z] = 4
+        if tejida:
+            K = np.full(len(P), 0)
+            r = f - 7
+            di = np.stack([motivo(0, 19), motivo(1, 19)])
+            q = (r >= 0) & (r < 19)
+            K[q] = di[(i[q] // 19) % 2, r[q], i[q] % 19]
+            c[q] = np.array([3, 1, 4])[K[q]]
+            for a, b, k in (
+                (0, 1, 2),
+                (2, 3, 1),
+                (3, 5, 2),
+                (5, 6, 1),
+                (27, 28, 1),
+                (28, 30, 2),
+                (30, 31, 1),
+                (32, 33, 2),
+            ):
+                c[(f >= a) & (f < b)] = k
+            z = (f == 4) & (i % 2 == 0)
+            c[z] = 4
+        else:
+            for a, b, k in ((0, 5, 1), (8, 10, 1), (13, 18, 2), (21, 23, 1), (26, 31, 1)):
+                c[(f >= a) & (f < b)] = k
         lt = np.linalg.norm(M.mano - M.codo)
         fin = lt * (self.corte["manga"] - 1) - ta
         do = P[:, 1] - self.bajo
@@ -427,12 +472,13 @@ class Taller:
         )
 
     def credencial(self, foto, nombre, cargo):
+        T = self.casa
         m, P, N, _, U = self.lee("cinta")
         hi = np.sin((U[:, 0] + U[:, 1]) * 2 * np.pi / 0.0030)
         per = 0.034
         u = (U[:, 0] % per) / per
-        e = emblema((u - 0.5) * per / 0.0042, (U[:, 1] - 0.00625) / 0.0042 * -1)
-        col = mez(AMARILLO * (0.95 + 0.04 * hi)[:, None], C_(40, 38, 34), e * 0.95)
+        e = T["emblema"]((u - 0.5) * per / 0.0042, (U[:, 1] - 0.00625) / 0.0042 * -1)
+        col = mez(T["vivo"] * (0.95 + 0.04 * hi)[:, None], C_(40, 38, 34), e * 0.95)
         bor = suave(0.0011, 0.0004, np.minimum(U[:, 1], 0.0125 - U[:, 1]))
         self.at.pon(m, col * (1 - 0.15 * bor)[:, None], 0.5 * hi, 0.74)
         from lienzo import fuente
@@ -443,16 +489,16 @@ class Taller:
         d = ImageDraw.Draw(im)
         for x in (0, 59 * k):
             d.rounded_rectangle([x + k // 2, 3 * k, x + w + k // 2, 3 * k + h], 3 * k, fill=(246, 246, 244))
-            d.rounded_rectangle([x + k // 2, 3 * k, x + w + k // 2, 3 * k + 17 * k], 3 * k, fill=(29, 31, 35))
-            d.rectangle([x + k // 2, 3 * k + 12 * k, x + w + k // 2, 3 * k + 17 * k], fill=(29, 31, 35))
+            d.rounded_rectangle([x + k // 2, 3 * k, x + w + k // 2, 3 * k + 17 * k], 3 * k, fill=T["franja"])
+            d.rectangle([x + k // 2, 3 * k + 12 * k, x + w + k // 2, 3 * k + 17 * k], fill=T["franja"])
             d.rounded_rectangle(
                 [x + k // 2 + 22 * k, 3 * k + 2 * k, x + k // 2 + 36 * k, 3 * k + int(4.6 * k)], k, fill=(150, 152, 158)
             )
             d.text(
                 (x + k // 2 + 29 * k, 3 * k + int(11.6 * k)),
-                "zócalo",
-                font=fuente(9 * k, 700),
-                fill=(255, 197, 49),
+                T["nombre"],
+                font=fuente(int(6.4 * k), 700),
+                fill=T["letra"],
                 anchor="mm",
             )
             y0 = 3 * k
@@ -467,10 +513,10 @@ class Taller:
             )
             im.paste(c, (x + k // 2 + 13 * k, y0 + 20 * k))
             d.text(
-                (x + k // 2 + 29 * k, y0 + 64 * k), nombre, font=fuente(10.5 * k, 700), fill=(29, 31, 35), anchor="mm"
+                (x + k // 2 + 29 * k, y0 + 64 * k), nombre, font=fuente(10.5 * k, 700), fill=T["franja"], anchor="mm"
             )
             d.text((x + k // 2 + 29 * k, y0 + 74 * k), cargo, font=fuente(6.6 * k, 500), fill=(84, 90, 99), anchor="mm")
-            d.rectangle([x + k // 2, y0 + 80 * k, x + k // 2 + w, y0 + 83 * k], fill=(255, 197, 49))
+            d.rectangle([x + k // 2, y0 + 80 * k, x + k // 2 + w, y0 + 83 * k], fill=T["letra"])
         q = np.asarray(im.resize((im.width // 8, im.height // 8), Image.LANCZOS), float) / 255
         m, P, N, _, U = self.lee("credencial")
         self.at.pon(m, estampa(q, U[:, 0] / 0.118, U[:, 1] / 0.092), 0, 0.26)
@@ -615,6 +661,50 @@ ROPA = {
             suela=C_(58, 48, 42),
             cordon=C_(56, 38, 30),
             acento=C_(98, 66, 48),
+        ),
+    ),
+    "viverista": dict(
+        arriba="polo",
+        pantalon=dict(tono=(C_(98, 84, 62), C_(134, 118, 90)), vaquero=False),
+        zapatillas=dict(
+            tela=C_(92, 66, 44),
+            puntera=C_(74, 52, 36),
+            suela=C_(52, 44, 38),
+            cordon=C_(168, 140, 96),
+            acento=C_(116, 84, 56),
+        ),
+    ),
+    "cobrador": dict(
+        arriba="polo",
+        pantalon=dict(tono=(C_(34, 46, 72), C_(92, 114, 146)), gasto=0.5),
+        zapatillas=dict(
+            tela=C_(70, 74, 70),
+            puntera=C_(54, 58, 55),
+            suela=C_(214, 210, 200),
+            cordon=C_(222, 220, 212),
+            acento=C_(96, 124, 92),
+        ),
+    ),
+    "vecino": dict(
+        arriba="polera",
+        pantalon=dict(tono=(C_(52, 50, 48), C_(104, 100, 96)), gasto=0.5),
+        zapatillas=dict(
+            tela=C_(186, 116, 60),
+            puntera=C_(222, 214, 200),
+            suela=C_(232, 228, 218),
+            cordon=C_(238, 236, 230),
+            acento=C_(52, 72, 92),
+        ),
+    ),
+    "vecina": dict(
+        arriba="chompa",
+        pantalon=dict(tono=(C_(38, 50, 76), C_(108, 130, 160)), gasto=0.4),
+        zapatillas=dict(
+            tela=C_(196, 190, 178),
+            puntera=C_(228, 224, 214),
+            suela=C_(236, 232, 224),
+            cordon=C_(240, 238, 232),
+            acento=C_(156, 62, 58),
         ),
     ),
 }

@@ -1,7 +1,7 @@
 """Dibujo de los circuitos impresos: pistas en haces con quiebres a 45 grados, vías, serigrafía y componentes de montaje superficial."""
 
 import numpy as np
-from lienzo import GLIFO, Lienzo, lin
+from lienzo import Lienzo, lin
 from placas import huella, plano
 from ruido import azar, espectral, suave
 
@@ -177,14 +177,12 @@ def dibujar(pid, k):
             L.texto(p["x"], d + 2, "ATX_12V", 1.2, 600, "mm")
         if t == "pines" and p.get("panel") and H > 200:
             L.texto(p["x"], b - 2.4, "F_PANEL", 1.2, 600, "mm")
-    big = {"pacha-b76i": 3.4, "pacha-b76m": 4.5}.get(pid, 5.6)
-    nx, nz = {"pacha-x67": (62, 226), "pacha-b65m": (92, 184), "pacha-b76m": (87, 200)}.get(pid, (60, 153.6))
+    big = {"placa-b760i": 3.4, "placa-b760m": 4.5}.get(pid, 5.6)
+    nx, nz = {"placa-x670": (62, 226), "placa-b650m": (92, 184), "placa-b760m": (87, 200)}.get(pid, (60, 153.6))
     oc[int(nz - big * 0.8) : int(nz + big * 0.9) + 1, int(nx - big * 2) : int(nx + big * 13.2)] = True
     rz = H - 11 if H > 200 else 92
     oc[int(rz) - 2 : int(rz) + 3, int(W) - 16 : int(W) - 3] = True
     L.texto(nx, nz, q["nombre"], big, 700, "lm", 100, aire=0.10)
-    if pid != "pacha-b76i":
-        L.glifo(nx - big * 1.7, nz - big * 0.62, big * 1.24, GLIFO["Pacha"])
     if H > 200:
         L.linea([(42, 178), (42, H - 26), (34, H - 18), (34, H - 3)], 0.5)  # la zona de audio va aislada
         for i in range(5):

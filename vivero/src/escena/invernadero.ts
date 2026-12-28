@@ -206,7 +206,7 @@ export class Invernadero {
         m.geo.setAttribute("flex", new BufferAttribute(new Uint8Array(m.geo.attributes.position!.count * 4), 4, true));
     const M = plano.caja,
       qr = await cartelQr(
-        "Retoño",
+        "Tierra Suelta",
         {
           papel: "#fbfcf8",
           tinta: "#12291c",

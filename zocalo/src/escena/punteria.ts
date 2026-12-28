@@ -3,7 +3,7 @@ import type { Punto } from "@motor/choques";
 import type { Selector } from "@motor/seleccion";
 import type { IdNota } from "../datos/notas";
 import type { IdPersona } from "../datos/personas";
-import { BANCA, cuerpoDe, type Equipo, type Modulo, MOSTRADOR, plano, type Unidad } from "../datos/plano";
+import { BANCA, cuerpoDe, type Equipo, type Modulo, MOSTRADOR, PARQUEO, plano, type Unidad } from "../datos/plano";
 
 /** Muebles que tapan el piso y lo que hay detrás. */
 interface Bloque {
@@ -13,7 +13,7 @@ interface Bloque {
   y1: number;
   z0: number;
   z1: number;
-  que: "estante" | "caja" | "mesa" | "pila" | "nota" | "otro";
+  que: "estante" | "carro" | "caja" | "mesa" | "pila" | "nota" | "otro";
   modulo?: Modulo;
   nota?: IdNota;
 }
@@ -22,6 +22,7 @@ export type Bajo =
   | { que: "equipo"; equipo: Equipo }
   | { que: "estante"; modulo: Modulo; x: number }
   | { que: "caja" }
+  | { que: "carro" }
   | { que: "mesa" }
   | { que: "pila" }
   | { que: "nota"; nota: IdNota }
@@ -107,6 +108,16 @@ const BLOQUES: Bloque[] = [
   },
 ];
 
+/** El carro en su sitio, mientras nadie lo lleva. */
+const CARRO: Bloque = {
+  x0: PARQUEO.x - PARQUEO.mx,
+  x1: PARQUEO.x + PARQUEO.mx,
+  y0: 0,
+  y1: 0.95,
+  z0: PARQUEO.z - PARQUEO.mz,
+  z1: PARQUEO.z + PARQUEO.mz,
+  que: "carro",
+};
 const NDC = new Vector3();
 export function rayoDe(cam: PerspectiveCamera, x: number, y: number, ancho: number, alto: number): Ray {
   const o = new Vector3().setFromMatrixPosition(cam.matrixWorld);
@@ -143,11 +154,12 @@ export function apuntar(
   unidades: readonly Unidad[],
   tactil: boolean,
   gente: { quien: IdPersona; t: number } | null = null,
+  parqueado = false,
 ): Bajo {
   const a = sel.lanza(r, tactil ? 0.012 : 0, 18);
   let t = Infinity,
     b: Bloque | null = null;
-  for (const q of BLOQUES) {
+  for (const q of parqueado ? [...BLOQUES, CARRO] : BLOQUES) {
     const d = choca(r, q);
     if (d < t) {
       t = d;
@@ -164,7 +176,9 @@ export function apuntar(
   if (b && t < piso) {
     if (b.modulo) return { que: "estante", modulo: b.modulo, x: r.origin.x + r.direction.x * t };
     if (b.nota) return { que: "nota", nota: b.nota };
-    return b.que === "caja" || b.que === "mesa" || b.que === "pila" ? { que: b.que } : { que: "nada" };
+    return b.que === "caja" || b.que === "carro" || b.que === "mesa" || b.que === "pila"
+      ? { que: b.que }
+      : { que: "nada" };
   }
   if (piso > 26) return { que: "nada" };
   const p = { x: r.origin.x + r.direction.x * piso, z: r.origin.z + r.direction.z * piso };

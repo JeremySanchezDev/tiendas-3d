@@ -61,7 +61,7 @@ let kb = 0,
   n = 0;
 for (const f of fs.readdirSync(T + "/piezas").filter((f) => f.endsWith("_0.glb"))) {
   const L = leerGlb(`${T}/piezas/${f}`).map(conLuz);
-  if (/^(rumi|wayra)/.test(f)) for (const m of L) if (m.nombre === "rotor") luzDeAspas(m);
+  if (/^(gabinete|frio)/.test(f)) for (const m of L) if (m.nombre === "rotor") luzDeAspas(m);
   /* segunda UV: la de las texturas de cerca */ {
     const b = fs.readFileSync(`${T}/cerca_z/${f.slice(0, -6)}.uv`),
       uv = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));

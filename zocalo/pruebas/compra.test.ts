@@ -22,20 +22,20 @@ const azar = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 describe("pedido", () => {
   const L = [
-      { id: "kuntur-5", n: 1 },
-      { id: "yachay-d5-32", n: 2 },
+      { id: "ryzen-5", n: 1 },
+      { id: "ram-d5-32", n: 2 },
     ],
-    sub = producto("kuntur-5").precio + 2 * producto("yachay-d5-32").precio;
+    sub = producto("ryzen-5").precio + 2 * producto("ram-d5-32").precio;
   it("suma envío y armado solo cuando toca", () => {
     expect(cuenta(L, "recojo")).toEqual({ sub, envio: 0, armado: 0, total: sub });
-    const caro = [{ id: "inti-90", n: 1 }];
+    const caro = [{ id: "gpu-90", n: 1 }];
     expect(cuenta(caro, "envio").envio).toBe(0);
-    const barato = [{ id: "puma-3", n: 1 }];
-    expect(producto("puma-3").precio).toBeLessThan(GRATIS_DESDE);
+    const barato = [{ id: "intel-3", n: 1 }];
+    expect(producto("intel-3").precio).toBeLessThan(GRATIS_DESDE);
     expect(cuenta(barato, "envio", true)).toMatchObject({
       envio: ENVIO,
       armado: ARMADO,
-      total: producto("puma-3").precio + ENVIO + ARMADO,
+      total: producto("intel-3").precio + ENVIO + ARMADO,
     });
     expect(cuenta([], "envio", true).total).toBe(0);
   });
@@ -67,8 +67,8 @@ describe("pedido", () => {
     for (const x of [
       "Z2612-ABC",
       "Ana & Luis",
-      `1 × ${producto("kuntur-5").nombre}: ${soles(producto("kuntur-5").precio)}`,
-      `2 × ${producto("yachay-d5-32").nombre}: ${soles(2 * producto("yachay-d5-32").precio)}`,
+      `1 × ${producto("ryzen-5").nombre}: ${soles(producto("ryzen-5").precio)}`,
+      `2 × ${producto("ram-d5-32").nombre}: ${soles(2 * producto("ram-d5-32").precio)}`,
       `Subtotal: ${soles(sub)}`,
       `Armado y prueba: ${soles(ARMADO)}`,
       `Total: ${soles(c.total)}`,
@@ -110,13 +110,13 @@ describe("lo que pasa del carrito a la mesa", () => {
   });
   it("de lo que va de a uno pasa lo último, y nunca más de lo que cabe", () => {
     const E = paraArmar([
-        { id: "puma-3", n: 3 },
-        { id: "kuntur-9", n: 1 },
-        { id: "yachay-d5-32", n: 9 },
-        { id: "yachay-sata", n: 9 },
+        { id: "intel-3", n: 3 },
+        { id: "ryzen-9", n: 1 },
+        { id: "ram-d5-32", n: 9 },
+        { id: "disco-sata", n: 9 },
       ]),
       de = (c: string): string[] => E.filter((p) => p.categoria === c).map((p) => p.id);
-    expect(de("cpu")).toEqual(["kuntur-9"]);
+    expect(de("cpu")).toEqual(["ryzen-9"]);
     expect(de("ram")).toHaveLength(CATEGORIAS.ram.tope);
     expect(de("disco")).toHaveLength(CATEGORIAS.disco.tope);
     expect(paraArmar([])).toEqual([]);

@@ -649,7 +649,7 @@ function Consejo({ a, uso, tope, celular }: { a: Asesoria; uso: Uso; tope: numbe
         {lista}
         <p className="menor">
           {celular
-            ? "Si abres Zócalo en esa PC, parte de esto se llena solo."
+            ? "Si abres Tornillo Suelto en esa PC, parte de esto se llena solo."
             : "Con «Leer mi PC completa» se llena todo de una vez."}
         </p>
       </>
@@ -676,7 +676,7 @@ function Consejo({ a, uso, tope, celular }: { a: Asesoria; uso: Uso; tope: numbe
           ) : (
             <>
               <p>
-                Con {soles(tope)} no alcanza para una completa: empiezan cerca de {soles(2600)}.
+                Con {soles(tope)} no alcanza para una completa: empiezan cerca de {soles(3900)}.
               </p>
               <button type="button" className="secundario" onClick={() => abrirAsesoria("nueva")}>
                 Ver cómo sería una nueva
@@ -731,7 +731,7 @@ function Consejo({ a, uso, tope, celular }: { a: Asesoria; uso: Uso; tope: numbe
 }
 
 const DESDE = 150,
-  HASTA = 6000;
+  HASTA = 9000;
 /** Lo último que dejó ver el navegador: al volver no hay que esperar a que se mire otra vez. */
 let ultima: Vista | null = null;
 export function Mejorar({ uso, setUso, arriba }: { uso: Uso; setUso(u: Uso): void; arriba: ReactNode }) {
@@ -739,7 +739,7 @@ export function Mejorar({ uso, setUso, arriba }: { uso: Uso; setUso(u: Uso): voi
     abierta = useTienda((s) => s.panel === "guia"),
     mira = useTienda((s) => abierta || s.fase !== "carga"),
     [vista, setVista] = useState(ultima),
-    [tope, setTope] = useState(1500),
+    [tope, setTope] = useState(2500),
     [dicho, setDicho] = useState(""),
     l = useMemo(() => interpreta(pc), [pc]),
     a = useMemo(() => aconsejar(l, uso, tope), [l, uso, tope]),
@@ -801,7 +801,7 @@ export function Mejorar({ uso, setUso, arriba }: { uso: Uso; setUso(u: Uso): voi
               (pc.origen === "informe"
                 ? "Se guarda solo en este navegador. Corrige lo que haga falta."
                 : vista?.celular
-                  ? "Abre Zócalo en tu PC para que la lea, o escribe aquí sus piezas."
+                  ? "Abre Tornillo Suelto en tu PC para que la lea, o escribe aquí sus piezas."
                   : ve.length && !sabe
                     ? `Tu navegador ya reconoció ${enLista(ve)}. Falta lo demás.`
                     : "Se guarda solo en este navegador.")}

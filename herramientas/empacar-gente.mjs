@@ -1,5 +1,5 @@
 // arte/ -> la gente de la tienda: una malla con esqueleto, gestos de la cara y tres niveles de detalle por persona, y la lista de texturas por comprimir.
-// node herramientas/empacar-gente.mjs carpeta_trabajo tienda nombre…
+// node herramientas/empacar-gente.mjs carpeta_trabajo tienda nombre[=como]…   «como»: el papel que cumple en la web
 import fs from "node:fs";
 import { MeshoptSimplifier as S } from "meshoptimizer/simplifier";
 import { leerGlb, empacar } from "./paquete.mjs";
@@ -66,8 +66,9 @@ const niveles = (m) => (I, viejo) => {
     };
   return [une(menos(cuerpo, 0.34, 0.006), menos(tiras, 0.5, 0.004)), menos(cuerpo, 0.11, 0.03, ["Prune"])];
 };
-for (const n of nombres) {
-  const [m] = leerGlb(`${T}/gente/gente_${n}.glb`);
+for (const x of nombres) {
+  const [de, n = de] = x.split("="),
+    [m] = leerGlb(`${T}/gente/gente_${de}.glb`);
   m.nombre = n;
   m.F = new Uint8Array(m.V.length);
   for (let i = 0; i < m.V.length; i++) m.F[i] = i % 4 === 3 ? 0 : Math.round(m.V[i] * 127.5 + 127.5);
@@ -81,14 +82,14 @@ for (const n of nombres) {
   ])
     J.push(
       {
-        e: `${T}/tex/gente_${n}_albedo.png`,
+        e: `${T}/tex/gente_${de}_albedo.png`,
         s: `${R}/tex/${d}gente_${n}_albedo.ktx2`,
         modo: "finoA",
         lado: 2048 / k,
         rdo: 1.5,
       },
       {
-        e: `${T}/tex/gente_${n}_nra.png`,
+        e: `${T}/tex/gente_${de}_nra.png`,
         s: `${R}/tex/${d}gente_${n}_nra.ktx2`,
         modo: "datos",
         lado: 1024 / k,
@@ -96,5 +97,5 @@ for (const n of nombres) {
       },
     );
 }
-fs.writeFileSync(`${T}/ktx_gente.json`, JSON.stringify(J));
+fs.writeFileSync(`${T}/ktx_gente_${tienda}.json`, JSON.stringify(J));
 console.log(J.length, "texturas");

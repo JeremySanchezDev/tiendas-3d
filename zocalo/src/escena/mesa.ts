@@ -211,7 +211,7 @@ const VISTAS: Record<string, [number, number, number][]> = {
 const LENTE = 0.7,
   /** alto de una fuente de tamaño normal */ ALTO_ATX = 0.0876;
 /** Cuántas ranuras de atrás ocupa cada tarjeta. */
-const RANURAS: Readonly<Record<string, number>> = { "inti-50": 2, "inti-60": 2, "inti-70": 3, "inti-90": 3 };
+const RANURAS: Readonly<Record<string, number>> = { "gpu-50": 2, "gpu-60": 2, "gpu-70": 3, "gpu-90": 3 };
 const AMBAR = new Color(1, 0.8, 0.5),
   UNO = new Vector3(1, 1, 1),
   ABAJO = new Vector3(0.12, -1, -0.1).normalize(),
@@ -420,7 +420,7 @@ export class Mesa {
   }
   /** Un ejemplo de cada material, para compilarlos antes de que hagan falta. */
   muestras(): { moviles: Object3D[]; escena: Object3D[] } {
-    const g = this.taller.rec.piezas.get("kuntur-5_2")!.geo,
+    const g = this.taller.rec.piezas.get("ryzen-5_2")!.geo,
       m = new Mesh(g, this.material);
     m.receiveShadow = true;
     const v = new Mesh(g, this.vidrio);
@@ -636,7 +636,7 @@ export class Mesa {
       O = [0, 0, 0] as const;
     if (cat === "ram")
       for (let i = 0; i < (pr as { modulos: number }).modulos; i++) una("cuerpo", cuerpo(caja(d, ["cuerpo", O])));
-    else if (p.id === "wayra-agua") {
+    else if (p.id === "frio-agua") {
       una("cuerpo", cuerpo(caja(d, ["cuerpo", O])));
       const g = cuerpo(caja(d, ["radiador", O]));
       una("radiador", g);
@@ -804,12 +804,13 @@ export class Mesa {
         padre: gb!.cuerpos[0]!.g,
         s: S(h),
       });
-    if (o.id === "wayra-agua") return P && G?.radiador ? [enP(P.frio[0]!), enG(G.radiador)] : [];
+    if (o.id === "frio-agua") return P && G?.radiador ? [enP(P.frio[0]!), enG(G.radiador)] : [];
     if (q.en === "placa")
       return P ? q.i.map((i) => enP((P[q.ranura as "ram"] as { p: number[]; q: number[] }[])[i]!)) : [];
     if (!G) return [];
     const D = enG(q.ranura === "placa" ? G.placa : q.ranura === "fuente" ? G.fuente : G.discos[q.i[0]!]!);
-    if (q.ranura === "fuente" && gb!.id !== "rumi-mini") D.s.p.z += Math.max(0, ALTO_ATX - o.cuerpos[0]!.caja.max.y);
+    if (q.ranura === "fuente" && gb!.id !== "gabinete-mini")
+      D.s.p.z += Math.max(0, ALTO_ATX - o.cuerpos[0]!.caja.max.y);
     /* una fuente chica en un gabinete grande también se apoya en el piso */ return [D];
   }
   /** Una pose de `padre` vista desde la mesa. */
@@ -872,7 +873,7 @@ export class Mesa {
       });
     });
     if (o.cat === "gpu") this.abrirRanuras(o.id, true);
-    if (o.id === "wayra-agua") this.ventFrente(false);
+    if (o.id === "frio-agua") this.ventFrente(false);
   }
   private asentada(o: Obj): void {
     this.revisarCables();
@@ -882,7 +883,7 @@ export class Mesa {
   }
   private aCasa(o: Obj, espera = 0): void {
     if (o.cat === "gpu") this.abrirRanuras(o.id, false);
-    if (o.id === "wayra-agua") this.ventFrente(true);
+    if (o.id === "frio-agua") this.ventFrente(true);
     this.revisarCables();
     o.cuerpos.forEach((c, i) => {
       this.cortar(c);
@@ -1196,7 +1197,7 @@ export class Mesa {
       quiere = new Set<string>();
     if (base) {
       for (const k of ["atx", "eps"] as const) if (!this.suyo || this.lec?.cables.includes(k)) quiere.add(k);
-      if (gp && en(gp) && gp.id !== "inti-50") quiere.add("gpu");
+      if (gp && en(gp) && gp.id !== "gpu-50") quiere.add("gpu");
     }
     for (const [k, c] of this.cables) c.meta = quiere.has(k) ? 1 : 0;
     for (const k of quiere) if (!this.cables.has(k)) this.tender(k, pl!, gb!, gp);
@@ -1206,7 +1207,7 @@ export class Mesa {
       G = GABINETES[gb.id]!,
       o = new Vector3(...G.placa.p),
       y = o.y - 0.005,
-      chico = gb.id === "rumi-mini",
+      chico = gb.id === "gabinete-mini",
       arriba = EJE.y,
       curva = new Curva(),
       c: Omit<Cable, "haz" | "malla" | "toma"> = {
@@ -1236,9 +1237,9 @@ export class Mesa {
       const L = (producto(gp!.id) as { largo: number }).largo / 1000,
         g = P.gpu[0]!.p,
         H = gp!.cuerpos[0]!.caja.max.y - 0.003,
-        x = L * (gp!.id === "inti-90" ? 0.8 : gp!.id === "inti-70" ? 0.804 : 0.84),
+        x = L * (gp!.id === "gpu-90" ? 0.8 : gp!.id === "gpu-70" ? 0.804 : 0.84),
         e = new Vector3(o.x + g[0] + x, o.y + g[1] + H + 0.008, o.z + g[2] + 0.008);
-      c.hilos = gp!.id === "inti-70" ? 8 : gp!.id === "inti-90" ? 6 : 4;
+      c.hilos = gp!.id === "gpu-70" ? 8 : gp!.id === "gpu-90" ? 6 : 4;
       c.alo = EJE.x;
       c.ancho = EJE.z;
       curva.tender(
@@ -2027,7 +2028,7 @@ export class Mesa {
     const entra = this.anims.some((x) => x.firme && x.c && x.c.g.parent === this.de("gabinete")?.cuerpos[0]!.g);
     if (ancha) return entra || dentro(this.a) ? "alto" : "todo";
     const s = this.cola[0] ?? siguiente(this.a)?.clave,
-      c = s && producto(this.a.piezas.find((p) => p.clave === s)?.id ?? "kuntur-5");
+      c = s && producto(this.a.piezas.find((p) => p.clave === s)?.id ?? "ryzen-5");
     if (entra) return "gabinete";
     if (
       !dentro(this.a) &&

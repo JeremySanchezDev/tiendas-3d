@@ -223,7 +223,7 @@ export function salenCon(a: Armado, clave: string): string[] {
   if (q.ranura === "placa")
     S.push(
       ...a.puestas
-        .filter((p) => p.ranura === "gpu" || (p.ranura === "frio" && producto(idDe(a, p.clave)).id === "wayra-agua"))
+        .filter((p) => p.ranura === "gpu" || (p.ranura === "frio" && producto(idDe(a, p.clave)).id === "frio-agua"))
         .map((p) => p.clave),
     );
   return [...S, clave];

@@ -332,8 +332,8 @@ function discos(l: Leida, uso: Uso): Mejora[] {
     id =
       /* en una laptop con disco de platos, el de 2.5 pulgadas entra seguro: va en su lugar */ !l.fija &&
       (d === "hdd" ? m2 : d === "nvme" && l.pc.discos.length < 2 && uso !== "estudio")
-        ? "yachay-m2-1"
-        : "yachay-sata",
+        ? "disco-m2-1"
+        : "disco-sata",
     p = producto(id);
   return [
     {
@@ -348,11 +348,11 @@ function discos(l: Leida, uso: Uso): Mejora[] {
         l.fija && d === "hdd"
           ? [
               "Va en el lugar de tu disco, que puede seguir como externo en un estuche USB.",
-              `Si tu ${l.portatil ? "laptop" : "PC"} tiene una ranura M.2 libre, lleva el Yachay M.2: es más rápido y conservas los dos.`,
+              `Si tu ${l.portatil ? "laptop" : "PC"} tiene una ranura M.2 libre, lleva un SSD M.2: es más rápido y conservas los dos.`,
             ]
           : [
-              id === "yachay-m2-1"
-                ? "Necesita una ranura M.2 libre. Si no la tienes, lleva el Yachay SATA."
+              id === "disco-m2-1"
+                ? "Necesita una ranura M.2 libre. Si no la tienes, lleva el Crucial MX500, que es SATA."
                 : l.fija
                   ? `Necesita un espacio de 2.5 pulgadas: muchas ${l.portatil ? "laptops delgadas" : "mini PC"} ya no lo traen.`
                   : "Pide un cable SATA de datos y uno de corriente.",
@@ -406,7 +406,7 @@ function procesadores(l: Leida, uso: Uso): Mejora[] {
     mejores = (de("cpu") as Cpu[])
       .filter((p) => p.rinde[k] >= hoy + 1.8 && (p.video || conTarjeta(l) || uso !== "estudio"))
       .sort((a, b) => a.precio - b.precio),
-    frio = (p: Cpu): string[] => (p.vatios > 95 ? ["wayra-torre"] : []),
+    frio = (p: Cpu): string[] => (p.vatios > 95 ? ["frio-torre"] : []),
     dan = "Más núcleos y más rápidos";
   const misma = mejores.filter((p) => p.zocalo === c.zocalo);
   if (vigente(c))
@@ -425,12 +425,12 @@ function procesadores(l: Leida, uso: Uso): Mejora[] {
     });
   const queda = l.ddr === "DDR4" && l.pc.ram >= 15;
   return mejores.flatMap((p): Mejora[] => {
-    const placa = p.zocalo === "AM5" ? "pacha-b65m" : "pacha-b76m",
+    const placa = p.zocalo === "AM5" ? "placa-b650m" : "placa-b760m",
       ids = [
         p.id,
         placa,
-        ...(p.zocalo === "AM5" ? ["yachay-d5-32"] : queda ? [] : [uso === "crear" ? "yachay-d4-32" : "yachay-d4-16"]),
-        "wayra-torre",
+        ...(p.zocalo === "AM5" ? ["ram-d5-32"] : queda ? [] : [uso === "crear" ? "ram-d4-32" : "ram-d4-16"]),
+        "frio-torre",
       ];
     return [
       {

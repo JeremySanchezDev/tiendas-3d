@@ -500,7 +500,7 @@ def construir():
     tabla((x, (ah - 0.03) / 2 + 0.05, z - af / 2 + 0.012), (aw - 0.048, ah - 0.13, 0.024), 2, 0, cantos="")
     w_ = aw - 0.10
     lamina(
-        gr, (x + w_ / 2, ah - 0.235, z - af / 2 - 0.0012), (-w_, 0, 0), (0, w_ * 64 / 804, 0), grafica.rect("tocapu", 1)
+        gr, (x + w_ / 2, ah - 0.235, z - af / 2 - 0.0012), (-w_, 0, 0), (0, w_ * 64 / 804, 0), grafica.rect("franja", 1)
     )
     tabla((x, 0.55, z + 0.05), (aw - 0.06, 0.018, af - 0.16), 1, 0, cantos="Z")
     u, v, nn = np.array((-1.0, 0, 0)), np.array((0, 1.0, 0)), np.array((0, 0, -1.0))

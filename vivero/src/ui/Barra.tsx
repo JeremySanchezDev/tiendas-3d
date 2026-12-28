@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { PRECIOS_DE } from "../datos/precios";
 import { soles, total, unidades } from "@motor/dinero";
 import type { Nivel } from "@motor/calidad";
 import { TopeFotogramas } from "@motor/ui/Fotogramas";
@@ -12,9 +13,10 @@ import {
   irAlHuerto,
   salirDelHuerto,
   tapada,
+  tomarODejar,
   useTienda,
 } from "../tienda";
-import { Ajustes, Brote, Carretilla, Cerrar, ConSonido, Cuaderno, Lista, Persona, SinSonido } from "./iconos";
+import { Ajustes, Brote, Carretilla, Cerrar, ConSonido, Cuaderno, Lista, Manos, Persona, SinSonido } from "./iconos";
 
 export function Marca() {
   return (
@@ -24,7 +26,7 @@ export function Marca() {
         <path d="M13 15C12.500 7 8 3.500 1.500 3.500 1.500 10.500 5.500 15 13 15z" fill="#7CB518" />
         <path d="M13 12.500C13 6 17 1.500 24.500 1.500c.2 7-3.800 11.400-11.500 11z" fill="#4d8b12" />
       </svg>
-      Retoño
+      Tierra Suelta
     </span>
   );
 }
@@ -36,6 +38,7 @@ export function Barra() {
     atras = useTienda(tapada),
     huerto = useTienda((s) => s.huerto !== null),
     lejos = useTienda((s) => s.lejos),
+    lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
     n = unidades(carro),
     suma = total(carro, (id) => producto(id).precio);
@@ -77,6 +80,17 @@ export function Barra() {
           >
             <Persona />
             <span>Vista</span>
+          </button>
+          <button
+            type="button"
+            className="compacto manos"
+            aria-pressed={lleva}
+            disabled={huerto}
+            title={lleva ? "Caminar sin carretilla (C)" : "Tomar la carretilla (C)"}
+            onClick={tomarODejar}
+          >
+            <Manos />
+            <span>{lleva ? "Dejar carretilla" : "Tomar carretilla"}</span>
           </button>
           <button type="button" className="solo-ancho" onClick={() => abrir("guia")}>
             <span>Ayúdame a elegir</span>
@@ -158,6 +172,13 @@ export function PanelAjustes() {
           <dd>Arrastra con un dedo.</dd>
         </div>
         <div>
+          <dt>Usar la carretilla</dt>
+          <dd>
+            Caminas con las manos libres. La tomas con su botón<span className="con-raton"> o la tecla C</span>, y
+            aparece sola al llevar algo.
+          </dd>
+        </div>
+        <div>
           <dt>Cambiar de vista</dt>
           <dd>
             Con el botón Vista<span className="con-raton"> o la tecla V</span> pasas de tus ojos a verte desde atrás.
@@ -216,7 +237,9 @@ export function PanelAjustes() {
           </button>
         </p>
       )}
-      <p className="menor">Tienda de demostración: productos y precios de ejemplo.</p>
+      <p className="menor">
+        Tienda de demostración. Los precios son de referencia en Perú, de {PRECIOS_DE}, y cambian con el tiempo.
+      </p>
     </div>
   );
 }

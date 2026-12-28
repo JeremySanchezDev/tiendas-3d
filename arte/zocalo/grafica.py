@@ -1,4 +1,4 @@
-"""Toda la gráfica de la sala en una lámina de 4096x2048: mural, guía de compatibilidad, comparador de placas, franja de tocapus y teclado. Aparte, el tapete de la mesa.
+"""Toda la gráfica de la sala en una lámina de 4096x2048: mural, guía de compatibilidad, comparador de placas, franja del mostrador y teclado. Aparte, el tapete de la mesa.
 python grafica.py salida  ->  grafica_albedo.png, tapete_albedo.png"""
 
 import os, sys
@@ -7,10 +7,9 @@ AQ = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [AQ, os.path.join(AQ, "..", "comun")]
 import numpy as np
 from PIL import Image, ImageDraw
-from lienzo import GLIFO, fuente
+from lienzo import fuente
 from mural import pintar
 from ruido import azar, espectral
-from tejido import motivo
 
 ANCHO, ALTO = 4096, 2048
 # celda: x, y, ancho, alto
@@ -18,7 +17,7 @@ CELDAS = {
     "mural": (0, 0, 4096, 1536),
     "guia": (0, 1540, 1724, 508),
     "placas": (1728, 1540, 1560, 432),
-    "tocapu": (3292, 1540, 804, 64),
+    "franja": (3292, 1540, 804, 64),
     "teclas": (3292, 1608, 804, 274),
     "liso": (3292, 1886, 64, 64),
 }
@@ -147,9 +146,9 @@ def placas(w, h):
     x = 60
     verde = "#0D363D"
     for n, an, al, cab, col in (
-        ("Mini-ITX", 170, 170, "Rumi Mini, Rumi M y Rumi XL", "#D9482B"),
-        ("Micro-ATX", 244, 244, "Rumi M y Rumi XL", "#2B7A73"),
-        ("ATX", 244, 305, "Rumi XL", "#0D363D"),
+        ("Mini-ITX", 170, 170, "Terra, Pop Mini Air y LANCOOL 216", "#D9482B"),
+        ("Micro-ATX", 244, 244, "Pop Mini Air y LANCOOL 216", "#2B7A73"),
+        ("ATX", 244, 305, "LANCOOL 216", "#0D363D"),
     ):
         y = base - al
         R(x, y, x + an, base, col, r=5)
@@ -176,22 +175,17 @@ def placas(w, h):
     return np.asarray(im.resize((w, h), Image.LANCZOS), "f4") / 255
 
 
-def tocapu(w, h):
-    n = 13
-    P = {
-        k: np.array(c3(v), "f4") / 255
-        for k, v in dict(o="#FFC531", r="#C93A24", v="#14514F", c="#F4F1E8", n="#1D1F23", a="#2B7A73").items()
-    }
-    S = [("r", "o", "n"), ("c", "v", "r"), ("n", "o", "c"), ("v", "c", "o"), ("o", "r", "n"), ("a", "n", "c")]
-    A = np.zeros((h, w, 3), "f4") + P["n"]
-    e = w / n
-    for i in range(n):
-        x0, x1 = round(i * e) + 2, round((i + 1) * e) - 2
-        f = np.stack([P[q] for q in S[(i * 5) % 6]])[motivo(i * 3 + 1, 14)]
-        A[3 : h - 3, x0:x1] = (
-            np.asarray(Image.fromarray((f * 255).astype("u1")).resize((x1 - x0, h - 6), Image.NEAREST), "f4") / 255
+def franja(w, h):
+    """Una regla de taller: marcas cada centímetro, más largas cada cinco."""
+    im = Image.new("RGB", (w * 3, h * 3), c3("#FFC531"))
+    d = ImageDraw.Draw(im)
+    for i in range(1, 181):
+        x = i * w * 3 / 181
+        d.rectangle(
+            [x - 1.4, 0, x + 1.4, h * 3 * (0.62 if i % 10 == 0 else 0.45 if i % 5 == 0 else 0.26)], c3("#1D1F23")
         )
-    return A
+        d.text((x + 7, h * 2.72), str(i), c3("#1D1F23"), fuente(h * 0.92, 700), "ls") if i % 10 == 0 else None
+    return np.asarray(im.resize((w, h), Image.LANCZOS), "f4") / 255
 
 
 def teclas(w, h):
@@ -290,15 +284,18 @@ def tapete(w=2048, h=966):
         x, y = 1306, 92 + i * 62
         d.ellipse([v * k for v in (x - r, y - r, x + r, y + r)], outline=c3("#CFE6DA"), width=round(1.1 * k))
         T(x - 26, y + 3, t, 6.4, n="rs")
-    q = 7.4
-    G = GLIFO["Pacha"]
-    [
-        d.rectangle([v * k for v in (62 + i * q, 548 + j * q, 62 + (i + 1) * q, 548 + (j + 1) * q)], c3("#FFC531"))
-        for j, f in enumerate(G)
-        for i, v in enumerate(f)
-        if v == "#"
-    ]
-    T(146, 594, "Zócalo", 34, "#F4F1E8", 700)
+    x, y, r = 96, 582, 32
+    d.ellipse([v * k for v in (x - r, y - r, x + r, y + r)], c3("#FFC531"))
+    for b in np.radians((20, 110)):
+        u, v = np.array([np.cos(b), np.sin(b)]), np.array([-np.sin(b), np.cos(b)])
+        d.polygon(
+            [
+                tuple((np.array([x, y]) + u * p * r * 0.66 + v * q * r * 0.145) * k)
+                for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+            ],
+            c3("#17474A"),
+        )
+    T(146, 594, "Tornillo Suelto", 30, "#F4F1E8", 700)
     T(148, 609, "Mesa de armado", 9, "#8CCBAE", 500)
     A = np.asarray(im.resize((w, h), Image.BOX), "f4") / 255
     n = espectral(h, w, 1.1, 77)
@@ -314,7 +311,7 @@ if __name__ == "__main__":
     pon("mural", pintar(4096))
     pon("guia", guia(*CELDAS["guia"][2:]))
     pon("placas", placas(*CELDAS["placas"][2:]))
-    pon("tocapu", tocapu(*CELDAS["tocapu"][2:]))
+    pon("franja", franja(*CELDAS["franja"][2:]))
     pon("teclas", teclas(*CELDAS["teclas"][2:]))
     pon("liso", np.full((64, 64, 3), 0.93, "f4"))
     Image.fromarray((np.clip(A, 0, 1) * 255 + 0.5).astype("u1")).save(f"{sal}/grafica_albedo.png", compress_level=3)

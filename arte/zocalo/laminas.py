@@ -8,7 +8,7 @@ sys.path[:0] = [
 ]
 import numpy as np
 from circuito import base, dibujar, generico
-from lienzo import GLIFO, Lienzo, lin
+from lienzo import Lienzo, lin
 from ruido import azar, celular, espectral, mezcla, suave
 
 # muestras lisas: tamaño real en milímetros. Con esto la malla sabe cuánta superficie cubre cada celda
@@ -31,8 +31,6 @@ MM = {
     "carton": (200, 200),
     "madera": (240, 120),
     "tela": (30, 30),
-    "piedra": (120, 120),
-    "faja": (160, 30),
 }
 PERIODICAS = {"malla", "hex", "aletas", "contactos", "conector", "ranura", "cable", "tela"}
 
@@ -221,18 +219,6 @@ def tela(L):
     L.O = 0.55 + 0.45 * h
 
 
-def piedra(L):
-    """Andesita labrada: grano fino, motas claras y oscuras y el picado del cincel."""
-    a, b, f = espectral(L.H, L.W, 1.6, 40), espectral(L.H, L.W, 2.4, 41), espectral(L.H, L.W, 0.5, 42)
-    c, o = espectral(L.H, L.W, 0.35, 43, corte=0.5), espectral(L.H, L.W, 0.35, 44, corte=0.5)
-    claro, oscuro = suave(1.7, 2.6, c), suave(1.6, 2.5, o)
-    L.C *= (1 + a * 0.045 + b * 0.05 + f * 0.035)[..., None] * np.array([1.0, 0.985, 0.955])
-    L.C *= (1 + claro * 0.22 - oscuro * 0.34)[..., None]
-    L.Z += a * 0.10 + f * 0.05 - oscuro * 0.05
-    L.R += f * 0.03
-    L.O *= 1 - np.clip(-a - 1.2, 0, 1) * 0.25
-
-
 LISAS = {
     "plastico": (plastico, 0.92, 0.52, 0),
     "pintura": (pintura, 0.92, 0.46, 0),
@@ -251,7 +237,6 @@ LISAS = {
     "carton": (carton, 0.9, 0.86, 0),
     "madera": (madera, 0.86, 0.55, 0),
     "tela": (tela, 0.9, 0.9, 0),
-    "piedra": (piedra, 0.62, 0.80, 0),
 }
 
 
@@ -316,7 +301,7 @@ def dibujo(n, W, H):
     if n in ("puertos", "puertos_b"):
         return puertos(k(64))
     if n.startswith("pcb_"):
-        return dibujar("pacha-" + n[4:], W / {"x67": 244, "b65m": 244, "b76m": 244, "b76i": 170}[n[4:]])
+        return dibujar("placa-" + n[4:], W / (170 if n == "pcb_b760i" else 244))
     if n == "pcb":
         return generico(k(120))
     if n.startswith("cpu_"):
@@ -333,28 +318,18 @@ def dibujo(n, W, H):
         return fuente_et(n, k(140))
     if n.startswith("gpu_"):
         return gpu_et(n, k(150))
-    if n == "faja":  # cinta tejida del asa: la misma técnica de la manta del vivero, con otra trama
-        from tejido import tejer
-
-        L = Lienzo(160, 30, k(160), (1, 1, 1), 0.88)
-        c, z, o = tejer(L.W, L.H, 150, 34, 12, banda=11)
-        g = tejer(L.H, L.W, 34, 150, 12, banda=10)
-        L.C[:] = np.transpose(g[0], (1, 0, 2))
-        L.Z += g[1].T * 0.22
-        L.O *= g[2].T
-        return L
     if n == "dorso":
         return dorso(k(300))
-    if n in ("pacha_io", "pacha_b", "pacha_chip"):
-        return pacha(n, k(70 if n == "pacha_chip" else 40))
-    if n in ("rumi", "rumi_osc"):
-        c = (0.80, 0.81, 0.82) if n == "rumi" else (0.12, 0.125, 0.13)
-        L = Lienzo(48, 14, k(48), (0.055, 0.057, 0.062) if n == "rumi" else (0.84, 0.845, 0.84), 0.46)
+    if n in ("tapa_io", "tapa_b", "tapa_chip"):
+        return tapa(n, k(70 if n == "tapa_chip" else 40))
+    if n in ("case", "case_osc"):
+        c = (0.80, 0.81, 0.82) if n == "case" else (0.12, 0.125, 0.13)
+        L = Lienzo(48, 14, k(48), (0.055, 0.057, 0.062) if n == "case" else (0.84, 0.845, 0.84), 0.46)
         pintura(L)
-        L.capa().glifo(1, 1, 12, GLIFO["Rumi"]).texto(16, 7, "RUMI", 6.2, 700, "lm", aire=0.14)
+        L.capa().disco(5, 7, 1.5).caja(9, 6.5, 44, 7.5, 0.5)
         L.pinta(c, 0.7, 0.3, 0.08)
         return L
-    if n in ("aspa_wayra", "aspa_inti"):
+    if n in ("aspa_frio", "aspa_gpu"):
         return centro(n, k(40))
     if n == "zocalo_am5":
         return zocalo(k(42), True)
@@ -499,18 +474,15 @@ def cpu(pid, k):
     a, g = espectral(L.H, L.W, 0.8, 40, estirar=(1, 30)), espectral(L.H, L.W, 2.2, 41)
     L.C *= (1 + a * 0.012 + g * 0.01)[..., None]
     L.R += a * 0.02 + g * 0.015
-    m, mod, l3 = {
-        "puma-3": ("Puma", "3  131F", "4 NÚCLEOS  4.5 GHz"),
-        "kuntur-5": ("Kuntur", "5  860", "6 NÚCLEOS  5.0 GHz"),
-        "puma-7": ("Puma", "7  147K", "16 NÚCLEOS  5.5 GHz"),
-        "kuntur-9": ("Kuntur", "9  990X", "12 NÚCLEOS  5.6 GHz"),
+    a_, b_, c_, d_ = {
+        "intel-3": ("INTEL", "CORE i3", "i3-13100F", "4 NÚCLEOS  4.5 GHz"),
+        "ryzen-5": ("AMD", "RYZEN 5", "8600G", "6 NÚCLEOS  5.0 GHz"),
+        "intel-7": ("INTEL", "CORE i7", "i7-13700K", "16 NÚCLEOS  5.4 GHz"),
+        "ryzen-9": ("AMD", "RYZEN 9", "9900X", "12 NÚCLEOS  5.6 GHz"),
     }[pid]
-    kt = m == "Kuntur"
-    L.capa().glifo(5, 6.2, 7.6 if kt else 8.4, GLIFO[m]).texto(
-        14.2 if kt else 15.4, 10.1, m.upper(), 3.25 if kt else 4.0, 700, "lm", 92
-    ).texto(5, 19.4, mod, 3.7, 600, "lm").texto(5, 25.2, l3, 1.55, 500, "lm").texto(
-        5, 28.4, "DISEÑADO EN LOS ANDES", 1.12, 400, "lm"
-    ).texto(5, 31.2, "Z26-" + pid.replace("-", "").upper() + "-0417", 1.25, 400, "lm")
+    L.capa().texto(5, 7.6, a_, 2.2, 500, "lm", aire=0.08).texto(5, 13.2, b_, 4.6, 700, "lm", 92).texto(
+        5, 19.6, c_, 3.4, 600, "lm"
+    ).texto(5, 25.2, d_, 1.55, 500, "lm").texto(5, 28.6, "LGA1700" if "intel" in pid else "SOCKET AM5", 1.3, 400, "lm")
     r = azar(len(pid) * 7 + ord(pid[0]))
     q = r.random((12, 12)) > 0.5
     q[0] = q[:, 0] = True
@@ -559,37 +531,30 @@ def ram(n, k):
     """Cara del disipador de cada memoria: 133 x 34 mm."""
     base_, borde, tinta, txt, rug = {
         "ram_d4_16": ((0.052, 0.054, 0.058), (0.10, 0.10, 0.11), (0.80, 0.81, 0.83), "DDR4  3200", 0.42),
-        "ram_d4_32": ((0.36, 0.37, 0.39), (0.22, 0.225, 0.235), (0.96, 0.96, 0.97), "DDR4  3600", 0.34),
+        "ram_d4_32": ((0.060, 0.061, 0.066), (0.13, 0.13, 0.14), (0.93, 0.93, 0.94), "DDR4  3600", 0.34),
         "ram_d5_32": ((0.86, 0.865, 0.86), (0.70, 0.705, 0.70), (0.12, 0.125, 0.13), "DDR5  6000", 0.38),
-        "ram_d5_64": ((0.045, 0.045, 0.05), (0.62, 0.44, 0.22), (0.86, 0.66, 0.36), "DDR5  5600", 0.36),
+        "ram_d5_64": ((0.045, 0.045, 0.05), (0.15, 0.15, 0.16), (0.93, 0.93, 0.94), "DDR5  5600", 0.36),
     }[n]
     L = Lienzo(133.4, 34, k, base_, rug, 0.75 if n != "ram_d5_32" else 0)
     a = espectral(L.H, L.W, 0.8, 50, estirar=(1, 40))
     L.C *= (1 + a * 0.04)[..., None]
     L.R += a * 0.03
-    e, dy = {"ram_d4_32": (6, 2.4), "ram_d5_64": (9, 4.4)}.get(n, (0, 0))
-    E = [
-        (0, 27),
-        (26 + e, 27),
-        (26 + e, 22),
-        (34 + e, 22),
-        (34 + e, 17),
-        (42 + e, 17),
-        (42 + e, 12),
-        (92 - e, 12),
-        (92 - e, 17),
-        (100 - e, 17),
-        (100 - e, 22),
-        (108 - e, 22),
-        (108 - e, 27),
-        (133.4, 27),
-    ]  # escalera andina
+    dy = {"ram_d4_32": 2.4, "ram_d5_64": 4.4}.get(n, 0)
+    marca, linea = {
+        "ram_d4_16": ("CORSAIR", "VENGEANCE LPX"),
+        "ram_d4_32": ("KINGSTON", "FURY BEAST"),
+        "ram_d5_32": ("CORSAIR", "VENGEANCE"),
+        "ram_d5_64": ("KINGSTON", "FURY BEAST"),
+    }[n]
+    E = [(0, 27), (30, 27), (42, 18), (92, 18), (104, 27), (133.4, 27)]  # nervio que endurece la chapa
     L.capa().poli(E + [(133.4, 40), (0, 40)])
     L.pinta(borde, 0.8 if n != "ram_d5_32" else 0, rug + 0.06, -0.35)
     L.capa().linea(E, 0.5)
-    L.pinta(tinta, 0.6, 0.3, 0.06, a=0.8)
-    L.capa().glifo(5, 5 + dy, 11.5, GLIFO["Yachay"]).texto(20.5, 7.6 + dy, "YACHAY", 4.3, 700, "lm", 100, aire=0.12)
-    L.pinta(tinta, 0.5 if n == "ram_d5_64" else 0, 0.4, 0.03)
+    L.pinta(tinta, 0.6, 0.3, 0.06, a=0.6)
+    L.capa().texto(6, 7.4 + dy, linea, 4.6, 700, "lm", 100, aire=0.06).texto(
+        6, 13.4 + dy, marca, 2.2, 500, "lm", aire=0.1
+    )
+    L.pinta(tinta, 0, 0.4, 0.03)
     L.capa().texto(127.5, 7.6 + dy, txt, 3.4, 600, "rm").texto(
         127.5,
         13.2 + dy,
@@ -616,19 +581,23 @@ def _codigo(L, x, y, w, h, sem):
 def m2(n, k):
     """Etiqueta del disco M.2: 76 x 21 mm."""
     dos = n == "m2_2"
-    L = Lienzo(76, 21, k, (0.055, 0.056, 0.06) if not dos else (0.045, 0.045, 0.05), 0.40)
-    t = (0.94, 0.94, 0.95) if not dos else (0.90, 0.72, 0.42)
-    L.capa().poli([(50, 0), (76, 0), (76, 21), (38, 21), (38, 17), (42, 17), (42, 11), (46, 11), (46, 5), (50, 5)])
-    L.pinta(lin("#ffc531") if not dos else (0.62, 0.46, 0.24), 0.0 if not dos else 0.8, 0.36)
-    L.capa().glifo(3, 4, 7.2, GLIFO["Yachay"]).texto(12.6, 7.6, "YACHAY", 3.1, 700, "lm", aire=0.1)
+    L = Lienzo(76, 21, k, (0.055, 0.056, 0.06) if dos else (0.90, 0.91, 0.92), 0.40)
+    t = (0.94, 0.94, 0.95) if dos else (0.07, 0.10, 0.14)
+    L.capa().poli([(56, 0), (76, 0), (76, 21), (46, 21)])
+    L.pinta((0.50, 0.51, 0.53) if dos else (0.10, 0.33, 0.52), 0.0, 0.36)
+    L.capa().texto(3, 7.0, "KC3000" if dos else "P3 PLUS", 4.4, 700, "lm").texto(
+        3, 12.2, "KINGSTON" if dos else "CRUCIAL", 1.9, 500, "lm", aire=0.1
+    )
     L.pinta(t, 0, 0.4)
-    L.capa().texto(3, 14.2, "SSD  NVMe  M.2 2280", 1.45, 500, "lm").texto(
-        3, 17.4, "LECTURA " + ("7 000" if dos else "5 000") + " MB/s", 1.3, 400, "lm"
+    L.capa().texto(3, 15.6, "SSD  NVMe  M.2 2280", 1.4, 500, "lm").texto(
+        3, 18.4, "LECTURA " + ("7 000" if dos else "5 000") + " MB/s", 1.25, 400, "lm"
     )
     L.pinta(t, 0, 0.4, a=0.85)
-    L.capa().texto(63 if not dos else 63, 8.2, "2 TB" if dos else "1 TB", 4.6, 700, "mm")
-    L.pinta((0.07, 0.07, 0.075), 0, 0.4)
-    _codigo(L, 55, 14.2, 17, 3.6, 5 + dos)
+    L.capa().texto(65, 7.4, "2 TB" if dos else "1 TB", 4.4, 700, "mm")
+    L.pinta((0.95, 0.95, 0.96), 0, 0.4)
+    L.capa().caja(56, 13.4, 74, 19)
+    L.pinta((0.95, 0.95, 0.96), 0, 0.5)
+    _codigo(L, 57, 14.2, 16, 3.6, 5 + dos)
     return L
 
 
@@ -637,14 +606,16 @@ def sata_et(k):
     a = espectral(L.H, L.W, 0.8, 52, estirar=(1, 40))
     L.C *= (1 + a * 0.04)[..., None]
     L.R += a * 0.03
-    L.capa().poli([(0, 48), (22, 48), (22, 42), (32, 42), (32, 36), (42, 36), (42, 30), (100, 30), (100, 70), (0, 70)])
-    L.pinta(lin("#ffc531"), 0, 0.42, 0.02)
-    L.capa().glifo(7, 7, 15, GLIFO["Yachay"]).texto(27, 14.6, "YACHAY", 7.4, 700, "lm", aire=0.1)
+    L.capa().poli([(0, 48), (34, 48), (52, 30), (100, 30), (100, 70), (0, 70)])
+    L.pinta((0.10, 0.33, 0.52), 0, 0.42, 0.02)
+    L.capa().texto(7, 13.4, "MX500", 9.6, 700, "lm").texto(7, 23.6, "CRUCIAL", 3.6, 500, "lm", aire=0.1)
     L.pinta((0.93, 0.93, 0.94), 0, 0.4)
     L.capa().texto(93, 42, "1 TB", 11, 700, "rm").texto(93, 56, "SSD SATA 6 Gb/s", 3.2, 500, "rm").texto(
-        93, 62.4, "LECTURA 550 MB/s", 2.6, 400, "rm"
+        93, 62.4, "LECTURA 560 MB/s", 2.6, 400, "rm"
     )
-    L.pinta((0.08, 0.08, 0.085), 0, 0.45)
+    L.pinta((0.95, 0.95, 0.96), 0, 0.45)
+    L.capa().caja(5, 53, 39, 65)
+    L.pinta((0.95, 0.95, 0.96), 0, 0.5)
     _codigo(L, 7, 55, 30, 8, 9)
     return L
 
@@ -652,23 +623,24 @@ def sata_et(k):
 def fuente_et(n, k):
     """Etiqueta lateral de la fuente, con su tabla de potencias."""
     w = {"fuente_450": 450, "fuente_650": 650, "fuente_600s": 600, "fuente_850": 850}[n]
-    oro = w in (850, 600)
     L = Lienzo(140, 80, k, (0.06, 0.061, 0.066), 0.42)
-    t = (0.90, 0.72, 0.42) if oro else (0.93, 0.93, 0.94)
-    L.capa().poli([(0, 0), (140, 0), (140, 30), (100, 30), (100, 36), (92, 36), (92, 42), (84, 42), (84, 48), (0, 48)])
+    t = (0.93, 0.93, 0.94)
+    L.capa().poli([(0, 0), (140, 0), (140, 30), (102, 30), (84, 48), (0, 48)])
     L.pinta((0.085, 0.086, 0.092), 0, 0.36, 0.02)
-    L.capa().glifo(8, 9, 22, GLIFO["Qori"]).texto(37, 15.4, "QORI", 10.5, 700, "lm", aire=0.12).texto(
-        37,
-        30.5,
+    L.capa().texto(8, 9.4, "CORSAIR", 3.6, 500, "lm", aire=0.12).texto(
+        8, 21.4, {450: "CV450", 650: "RM650", 600: "SF600", 850: "RM850x"}[w], 11.5, 700, "lm"
+    ).texto(
+        8,
+        36.5,
         {450: "CABLES FIJOS", 650: "MODULAR", 600: "SFX MODULAR", 850: "MODULAR"}[w],
         3.2,
         500,
         "lm",
         aire=0.18,
     )
-    L.pinta(t, 0.7 if oro else 0, 0.34, 0.02)
+    L.pinta(t, 0, 0.34, 0.02)
     L.capa().texto(132, 17, str(w), 17, 700, "rm", 88).texto(132, 41, "VATIOS", 3.6, 500, "rm", aire=0.2)
-    L.pinta(lin("#ffc531") if not oro else t, 0, 0.4)
+    L.pinta(lin("#ffc531"), 0, 0.4)
     x0, y0, a, h = 8, 54, 124, 20
     L.capa()
     [L.linea([(x0, y0 + i * h / 3), (x0 + a, y0 + i * h / 3)], 0.25) for i in range(4)]
@@ -692,108 +664,66 @@ def fuente_et(n, k):
 def gpu_et(n, k):
     """Letrero lateral de la tarjeta: 150 x 26 mm. Las letras alumbran."""
     m = {"gpu_50": "50", "gpu_60": "60", "gpu_70": "70", "gpu_90": "90"}[n]
+    marca, chip, linea, gb = {
+        "50": ("PALIT", "RTX 3050", "STORMX", "6 GB GDDR6"),
+        "60": ("ASUS", "RTX 5060", "DUAL", "8 GB GDDR7"),
+        "70": ("MSI", "RTX 4070 SUPER", "VENTUS 3X", "12 GB GDDR6X"),
+        "90": ("MSI", "RTX 4080", "GAMING X TRIO", "16 GB GDDR6X"),
+    }[m]
     L = Lienzo(150, 26, k, (0.050, 0.051, 0.055), 0.44)
     plastico(L)
-    c = (0.96, 0.82, 0.52)
-    L.capa().glifo(4, 3.4, 19.2, GLIFO["Inti"]).texto(30, 13.2, "INTI", 11.6, 700, "lm", aire=0.14).texto(
-        88, 13.2, m, 11.6, 300, "lm", aire=0.06
-    )
-    L.pinta(c, 0, 0.4, 0.1)
-    L.capa().texto(145, 9, {"50": "6 GB", "60": "8 GB", "70": "12 GB", "90": "16 GB"}[m], 4.2, 600, "rm").texto(
-        145, 17, "GDDR7", 2.8, 400, "rm"
-    )
+    L.capa().texto(6, 13.2, "GEFORCE " + chip, 6.4 if len(chip) > 9 else 8.4, 700, "lm", aire=0.04)
+    L.pinta((0.93, 0.95, 0.97), 0, 0.4, 0.1)
+    L.capa().texto(145, 8.4, f"{marca} {linea}", 3.4, 600, "rm").texto(145, 17, gb, 2.6, 400, "rm")
     L.pinta((0.62, 0.62, 0.63), 0, 0.5)
     return L
 
 
 def dorso(k):
-    """Placa trasera de aluminio con un sol escalonado."""
+    """Placa trasera de aluminio cepillado, con nervios en diagonal."""
     L = Lienzo(300, 112, k, (0.075, 0.077, 0.083), 0.36, 0.85)
     a, g = espectral(L.H, L.W, 0.8, 60, estirar=(1, 50)), espectral(L.H, L.W, 2.2, 61)
     L.C *= (1 + a * 0.06 + g * 0.02)[..., None]
     L.R += a * 0.04
     L.capa()
-    for i in range(9):
-        p = []
-        q = 16 + i * 11.5
-        for s in range(5):
-            p += [
-                (300 - q - s * 7.5 + 7.5, 112 - s * 14),
-                (300 - q - s * 7.5 + 7.5, 112 - s * 14 - 14),
-                (300 - q - s * 7.5, 112 - s * 14 - 14),
-            ]
-        L.linea(p[1:], 0.9 if i % 3 else 2.2)
-    L.pinta((0.42, 0.32, 0.19), 0.9, 0.30, -0.12)
-    L.capa().glifo(14, 14, 40, GLIFO["Inti"])
-    L.pinta((0.72, 0.55, 0.32), 0.9, 0.28, -0.05)
-    L.capa().texto(14, 92, "INTI", 13, 700, "lm", aire=0.16)
-    L.pinta((0.72, 0.55, 0.32), 0.9, 0.28, -0.05)
+    for i in range(7):
+        x = 96 + i * 26
+        L.linea([(x, 112), (x + 34, 60), (x + 34, 0)], 0.9 if i % 3 else 2.4)
+    L.pinta((0.30, 0.31, 0.33), 0.9, 0.30, -0.12)
+    L.capa().texto(14, 22, "GEFORCE RTX", 9, 700, "lm", aire=0.06)
+    L.pinta((0.62, 0.63, 0.65), 0.9, 0.28, -0.05)
     return L
 
 
-def pacha(n, k):
-    """Tapas de aluminio de la placa grande: escalera de cobre y la chakana de la marca."""
-    io = n != "pacha_chip"
-    cl = n == "pacha_b"
+def tapa(n, k):
+    """Tapas de aluminio de la placa: cortes en diagonal, como los de cualquier disipador."""
+    io = n != "tapa_chip"
+    cl = n == "tapa_b"
     w, h = (40, 160) if io else (70, 82)
     L = Lienzo(w, h, k, (0.80, 0.81, 0.80) if cl else (0.105, 0.108, 0.116), 0.40 if cl else 0.36, 0 if cl else 0.85)
     a = espectral(L.H, L.W, 0.8, 70, estirar=(50, 1))
     L.C *= (1 + a * 0.05)[..., None]
     L.R += a * 0.035
-    cob = (0.42, 0.44, 0.47) if cl else (0.80, 0.49, 0.26)
+    tono = (0.42, 0.44, 0.47) if cl else (0.34, 0.35, 0.37)
     met, tin = (0 if cl else 0.9), ((0.16, 0.17, 0.19) if cl else (0.78, 0.79, 0.81))
     L.capa()
+    for i in range(6):
+        y = (24 if io else 30) + i * 7
+        L.linea([(0, y + w * 0.55), (w * 0.35, y + w * 0.55), (w, y)], 0.6 if i % 3 else 1.7)
+    L.pinta(tono, met, 0.30, -0.08)
     if io:
-        for i in range(6):
-            L.linea(
-                [
-                    (40, 26 + i * 5),
-                    (30, 26 + i * 5),
-                    (30, 36 + i * 5),
-                    (20, 36 + i * 5),
-                    (20, 46 + i * 5),
-                    (10, 46 + i * 5),
-                    (10, 56 + i * 5),
-                    (0, 56 + i * 5),
-                ],
-                0.5 if i % 3 else 1.5,
-            )
-        L.pinta(cob, met, 0.30, -0.08)
-        L.capa().glifo(12, 6, 16, GLIFO["Pacha"]).texto(20, 122, "PACHA", 9.5, 700, "mm", giro=90, aire=0.16)
+        L.capa().texto(20, 118, "B760I" if cl else "X670-P", 8.5, 700, "mm", giro=90, aire=0.08)
         L.pinta(tin, met * 0.66, 0.34, 0.03)
-    else:
-        for i in range(7):
-            L.linea(
-                [
-                    (0, 52 + i * 4),
-                    (12, 52 + i * 4),
-                    (12, 44 + i * 4),
-                    (24, 44 + i * 4),
-                    (24, 36 + i * 4),
-                    (36, 36 + i * 4),
-                    (36, 28 + i * 4),
-                    (48, 28 + i * 4),
-                    (48, 20 + i * 4),
-                    (70, 20 + i * 4),
-                ],
-                0.5 if i % 3 else 1.6,
-            )
-        L.pinta(cob, 0.9, 0.30, -0.08)
-        L.capa().glifo(7, 7, 21, GLIFO["Pacha"])
-        L.pinta((0.78, 0.79, 0.81), 0.6, 0.34, 0.03)
     return L
 
 
 def centro(n, k):
     """Etiqueta redonda del centro de cada ventilador."""
-    inti = n == "aspa_inti"
     L = Lienzo(40, 40, k, (0.055, 0.056, 0.06), 0.42)
     plastico(L)
-    c = (0.90, 0.72, 0.42) if inti else (0.88, 0.89, 0.90)
-    L.capa().aro(20, 20, 18.6, 0.7)
+    c = (0.70, 0.71, 0.73) if n == "aspa_gpu" else (0.88, 0.89, 0.90)
+    L.capa().aro(20, 20, 18.6, 0.7).aro(20, 20, 9.5, 0.5)
     L.pinta(c, 0.8, 0.3, 0.05)
-    L.capa().glifo(10.5, 10.5, 19, GLIFO["Inti" if inti else "Wayra"])
-    L.pinta(c, 0.8 if inti else 0, 0.34, 0.05)
     return L
 
 

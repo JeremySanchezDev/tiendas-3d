@@ -1,7 +1,7 @@
 import { type BufferGeometry, Group, type Material, Matrix4, Mesh, Quaternion, type Texture, Vector3 } from "three";
 import type { Bandeja, Forma, MedidasBandeja, Pose } from "@motor/fisica";
 import type { Malla } from "@motor/paquete";
-import type { Jugador } from "@motor/jugador";
+import type { Guia } from "@motor/llevar";
 import type { Manija } from "@motor/persona";
 import { materialPlanta } from "@motor/materiales";
 import { entraSale, giro, hacia, lim, mezcla, suave } from "@motor/suave";
@@ -180,6 +180,7 @@ export class Carrito {
   private clave = 1;
   private tiembla = 0;
   /** cambió algo que afecta a su sombra */ sucia = true;
+  /** tamaño mientras aparece o se guarda */ escala = 1;
   private ultimo = new Vector3(1e9, 0, 0);
   alCaer: ((fuerza: number) => void) | null = null;
   quieto = false;
@@ -305,6 +306,7 @@ export class Carrito {
     this.carga.push(c);
     this.sucia = true;
     if (desde) {
+      this.grupo.scale.setScalar(1); // la pose de lo que llega se mide con el carro a su tamaño
       this.grupo.updateMatrixWorld(true);
       _m.copy(this.grupo.matrixWorld).invert();
       c.de.p.copy(desde.p).applyMatrix4(_m);
@@ -355,7 +357,7 @@ export class Carrito {
     return this.carga.filter((c) => c.producto === id && c.fase !== "sale" && c.dentro).length;
   }
 
-  paso(dt: number, j: Jugador): boolean {
+  paso(dt: number, j: Guia): boolean {
     const g0 = this.giro,
       dif = lim(giro(j.cuerpo, g0), -0.6, 0.6);
     this.giro = this.quieto ? j.cuerpo : j.cuerpo + dif * (1 - hacia(0.09, dt));
@@ -450,6 +452,7 @@ export class Carrito {
           q.malla.quaternion.copy(_p.q);
         }
     }
+    this.encoger();
     _v.set(j.p.x, this.giro, j.p.z);
     if (vivo || this.sucia || _v.distanceToSquared(this.ultimo) > 1e-7) {
       this.ultimo.copy(_v);
@@ -457,6 +460,22 @@ export class Carrito {
       return true;
     }
     return false;
+  }
+  /** Mientras el carro aparece, lo que vuela hacia él conserva su tamaño y su camino. */
+  private encoger(): void {
+    const e = Math.max(0.001, this.escala);
+    this.grupo.scale.setScalar(e);
+    for (const q of this.carga) {
+      const o = q.malla;
+      if (q.fase !== "vuela") continue;
+      if (q.t <= 0) o.position.copy(q.de.p);
+      if (e === 1) {
+        if (q.dentro) o.scale.setScalar(1);
+        continue;
+      }
+      o.position.divideScalar(e);
+      o.scale.setScalar((q.dentro ? 1 : Math.max(0.001, 1 - suave(0.45, 1, q.t))) / e);
+    }
   }
   /** Dónde van las manos ahora mismo: derecha e izquierda, sobre el manillar. */
   asas(): readonly [Manija, Manija] {

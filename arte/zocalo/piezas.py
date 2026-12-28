@@ -20,7 +20,7 @@ def _marca(k, x, z, lado, y):
 
 def cpu(pid, d=0):
     k = Kit(d, 3)
-    am5 = pid.startswith("kuntur")
+    am5 = pid.startswith("ryzen")
     if am5:
         k.placa(rrect(-20, -20, 20, 20, 0.6, 1), 0, 1.5, "pintura", VERDE, 0.15, deco={"y": ("pads_am5",)})
         a, m, h = 18.6, 13.2, 14.6  # tapa con ocho patas
@@ -189,8 +189,8 @@ def madre(pid, d=0):
     W, H = q["ancho"], q["alto"]
     tapas = []
     cano = q["cano"]
-    blanco = pid == "pacha-b76i"
-    tin_pcb = (0.55, 0.56, 0.55) if blanco else (0.13, 0.14, 0.15) if pid != "pacha-b76m" else (0.05, 0.14, 0.10)
+    blanco = pid == "placa-b760i"
+    tin_pcb = (0.55, 0.56, 0.55) if blanco else (0.13, 0.14, 0.15) if pid != "placa-b760m" else (0.05, 0.14, 0.10)
     k.placa(
         rrect(0, 0, W, H, 1.5, 2),
         -1.6,
@@ -408,7 +408,7 @@ def madre(pid, d=0):
                 w = Kit(d, 8)
                 r = (
                     [(a, c), (b - 10, c), (b - 10, c + 5), (b, c + 5), (b, e), (a + 10, e), (a + 10, e - 5), (a, e - 5)]
-                    if pid == "pacha-x67"
+                    if pid == "placa-x670"
                     else rrect(a, c, b, e, 1.5, 2)
                 )
                 w.placa(r, 5.4, 5.4 + h, "metal", q["disip"], 0.8, veta="u")
@@ -426,11 +426,11 @@ def madre(pid, d=0):
                     w.tornillo((b - 5, 5.4 + h, e - 5), 2.4)
                 tapas.append(w)
         elif t == "disip":
-            _disip(k, p, q["disip"], pid == "pacha-x67")
+            _disip(k, p, q["disip"], pid == "placa-x670")
         elif t == "tapa_io":
             a, b, c, e, h = p["x0"], p["x1"], p["z0"], p["z1"], p["h"]
             if blanco:
-                k.placa(rrect(a, c, b, e, 3, 3), 26, h, "pintura", cano, 1.5, deco={"Y": ("pacha_b",)})
+                k.placa(rrect(a, c, b, e, 3, 3), 26, h, "pintura", cano, 1.5, deco={"Y": ("tapa_b",)})
                 k.caja((b - 1, 13, (c + e) / 2), (2, 26, e - c - 6), "pintura", cano, 0.5)
             else:
                 k.placa(
@@ -449,12 +449,12 @@ def madre(pid, d=0):
                     "metal",
                     q["disip"],
                     1.2,
-                    deco={"Y": ("pacha_io",)},
+                    deco={"Y": ("tapa_io",)},
                 )
                 k.caja((b - 1, 14.5, (c + e - 24) / 2), (2, 28, e - c - 24), "metal", q["disip"], 0.4)
         elif t == "chipset":
             a, b, c, e, h = p["x0"], p["x1"], p["z0"], p["z1"], p["h"]
-            if pid == "pacha-x67":
+            if pid == "placa-x670":
                 k.placa(
                     [
                         (a, c + 16),
@@ -471,7 +471,7 @@ def madre(pid, d=0):
                     "metal",
                     q["disip"],
                     0.8,
-                    deco={"Y": ("pacha_chip",)},
+                    deco={"Y": ("tapa_chip",)},
                 )
                 k.tornillo((b - 5, h, e - 5), 2.4)
                 k.tornillo((a + 5, h, e - 5), 2.4)
@@ -500,7 +500,7 @@ def madre(pid, d=0):
 # ───────── memoria: un módulo. Origen en el centro del borde de contactos; x a lo largo, z el grosor
 def ram(pid, d=0):
     k = Kit(d, 7)
-    id_ = pid.replace("yachay-", "").replace("-", "_")
+    id_ = pid.replace("ram-", "").replace("-", "_")
     d5 = "d5" in pid
     L = 133.35
     m = -2.4 if not d5 else 1.2  # la muesca de DDR4 y la de DDR5 no coinciden
@@ -535,35 +535,9 @@ def ram(pid, d=0):
     a, h0 = L / 2, 5.0
     O = {
         "d4_16": [(-a, h0), (a, h0), (a, 29), (a - 3, 32), (-a + 3, 32), (-a, 29)],
-        "d4_32": [
-            (-a, h0),
-            (a, h0),
-            (a, 29),
-            (a - 10, 29),
-            (a - 10, 32),
-            (a - 40, 32),
-            (a - 40, 30),
-            (-a + 40, 30),
-            (-a + 40, 32),
-            (-a + 10, 32),
-            (-a + 10, 29),
-            (-a, 29),
-        ],
-        "d5_32": [(-a, h0), (a, h0), (a, 28), (a - 14, 28), (a - 14, 31), (-a + 14, 31), (-a + 14, 28), (-a, 28)],
-        "d5_64": [
-            (-a, h0),
-            (a, h0),
-            (a, 27),
-            (a - 12, 27),
-            (a - 12, 29.5),
-            (a - 24, 29.5),
-            (a - 24, 32.5),
-            (-a + 24, 32.5),
-            (-a + 24, 29.5),
-            (-a + 12, 29.5),
-            (-a + 12, 27),
-            (-a, 27),
-        ],
+        "d4_32": [(-a, h0), (a, h0), (a, 27), (a - 12, 32), (-a + 12, 32), (-a, 27)],
+        "d5_32": [(-a, h0), (a, h0), (a, 28), (a - 5, 31), (-a + 5, 31), (-a, 28)],
+        "d5_64": [(-a, h0), (a, h0), (a, 26), (a - 16, 32.5), (-a + 16, 32.5), (-a, 26)],
     }[id_]
     for s in (1, -1):
         with k.en(
@@ -601,7 +575,7 @@ def _aletas(k, borde, y0, y1, paso, tin, mat="metal"):
 def frio(pid, d=0):
     k, r = Kit(d, 11), Kit(d, 12)
     P = []
-    if pid == "wayra-baja":
+    if pid == "frio-baja":
         k.caja((0, 2.5, 0), (38, 5, 38), "cobre", (1, 1, 1), 0.5)
         al = PLATA
         for s in (-1, 1):
@@ -636,7 +610,7 @@ def frio(pid, d=0):
         marco_vent(k, (0, 38.7, 0), 92, 15, NEGRO, "y")
         r.rotor((0, 0, 0), 42.4, 12, 11, GRAF)
         P = [((0, 39.2, 0), "y")]
-    elif pid == "wayra-torre":
+    elif pid == "frio-torre":
         k.placa(rrect(-20, -20, 20, 20, 1.5, 2), 0, 3, "cobre", (1, 1, 1), 0.4)
         k.placa(rrect(-21, -23, 21, 23, 1.5, 2), 3, 16, "metal", PLATA, 0.8)
         [k.viga((x, 9, -46), (x, 9, 46), 10, 2.4, "acero", ACERO, 0.3) for x in (0,)]
@@ -692,7 +666,7 @@ def frio(pid, d=0):
                 "metal",
                 GRAF,
                 0.2,
-                deco={"Y": ("aspa_wayra", (0.0, 0.0, 1, 1))},
+                deco={"Y": ("aspa_frio", (0.0, 0.0, 1, 1))},
             )
         with k.en((38, 95, 0), rot("x", 0)):
             marco_vent(k, (0, 0, 0), 120, 25, (0.045, 0.047, 0.052), "x")
@@ -703,7 +677,7 @@ def frio(pid, d=0):
         k.placa(circ(0, 0, 34, k.seg(40, 12)), 6, 44, "plastico", NEGRO, 1.5)
         anillo(k, 34.6, 30, 44, 50, "metal", GRAF, 40, 1.0)
         k.luz = 0.7
-        k.cil((0, 44, 0), 30.4, 5, "plastico", NEGRO, 40, 0.6, "aspa_wayra", tin_tapa=(1, 1, 1))
+        k.cil((0, 44, 0), 30.4, 5, "plastico", NEGRO, 40, 0.6, "aspa_frio", tin_tapa=(1, 1, 1))
         k.luz = 0
         [k.viga((0, 9, 0), (e * 44, 9, s * 30), 9, 3, "acero", ACERO, 0.4) for e in (-1, 1) for s in (-1, 1)]
         [k.cil((e * 42, 4, s * 28.5), 3.2, 12, "acero", ACERO, 10, 0.5) for e in (-1, 1) for s in (-1, 1)]
@@ -735,10 +709,10 @@ def frio(pid, d=0):
 
 # ───────── tarjetas gráficas: x = 0 en la placa metálica del fondo, y = 0 en los contactos, z hacia los ventiladores
 GPU = {
-    "inti-50": dict(L=170, H=112, T=38, F=[(92, 44)], n="50"),
-    "inti-60": dict(L=245, H=118, T=40, F=[(66, 46), (178, 46)], n="60"),
-    "inti-70": dict(L=305, H=128, T=50, F=[(54, 44), (152, 44), (250, 44)], n="70"),
-    "inti-90": dict(L=340, H=140, T=64, F=[(60, 50), (170, 50), (280, 50)], n="90"),
+    "gpu-50": dict(L=170, H=112, T=38, F=[(92, 44)], n="50"),
+    "gpu-60": dict(L=228, H=118, T=46, F=[(60, 46), (164, 46)], n="60"),
+    "gpu-70": dict(L=308, H=128, T=46, F=[(54, 44), (152, 44), (250, 44)], n="70"),
+    "gpu-90": dict(L=337, H=140, T=64, F=[(60, 50), (170, 50), (280, 50)], n="90"),
 }
 # La placa metálica mide lo mismo en todas: su pestaña cae a la altura de las tapitas del gabinete, y las salidas de video se reparten desde ahí.
 PESTANA = 114.4
@@ -847,18 +821,11 @@ def gpu(pid, d=0):
     with k.en((0, 0, 0), _XY):
         O = [
             (2, y0 + 10),
-            (12, y0 + 10),
             (12, y0),
-            (L - 16, y0),
-            (L - 16, y0 + 9),
-            (L - 7, y0 + 9),
-            (L - 7, y0 + 18),
+            (L - 18, y0),
             (L, y0 + 18),
-            (L, H - 16),
-            (L - 8, H - 16),
-            (L - 8, H - 7),
-            (L - 17, H - 7),
-            (L - 17, H + 1),
+            (L, H - 17),
+            (L - 18, H + 1),
             (2, H + 1),
         ]
         k.placa(V(O), T - 12, T - 3, "plastico", base, 1.2, hs)  # carcasa
@@ -872,21 +839,13 @@ def gpu(pid, d=0):
                 GRAF,
                 0.5,
             )
-        for c in cen if n != "50" else []:  # escalera de metal entre los ventiladores
+        for c in cen if n != "50" else []:  # placa de metal en diagonal entre los ventiladores
             for s in (1, -1):
                 q = [
-                    (-11, 0),
-                    (11, 0),
-                    (11, 8),
-                    (17, 8),
-                    (17, 16),
-                    (23, 16),
-                    (23, 25),
-                    (-23, 25),
-                    (-23, 16),
-                    (-17, 16),
-                    (-17, 8),
-                    (-11, 8),
+                    (-9, 2),
+                    (13, 2),
+                    (25, 25),
+                    (-21, 25),
                 ]
                 w = [(c + a, cy + s * (H / 2 - 32 + b)) for a, b in q]
                 k.placa(V(w), T - 3.2, T - 0.6, "metal", claro, 0.7)
@@ -955,7 +914,7 @@ def gpu(pid, d=0):
             ACERO,
             ("hex", (0, 0, min(1, (an - 26) / 84), 1)),
         )
-    r.rotor((0, 0, 0), F[0][1], 13, 11 if F[0][1] < 50 else 9, (0.07, 0.072, 0.078), "z", "aspa_inti", gr, sentido=1)
+    r.rotor((0, 0, 0), F[0][1], 13, 11 if F[0][1] < 50 else 9, (0.07, 0.072, 0.078), "z", "aspa_gpu", gr, sentido=1)
     return {"cuerpo": k, "rotor": r, "giros": [((x, cy, T - 10), "z") for x, _ in F]}
 
 
@@ -967,7 +926,7 @@ def anillo_z(k, c, re, ri, alto, tin):
 # ───────── discos: x a lo largo, con el conector en x = 0
 def disco(pid, d=0):
     k = Kit(d, 31)
-    if pid == "yachay-sata":
+    if pid == "disco-sata":
         k.caja((50, 3.5, 0), (100, 7, 69.8), "metal", (0.080, 0.082, 0.088), 0.8, "xXyYzZ", {"Y": ("sata_et",)})
         k.caja((-0.2, 3.4, 8), (1, 4.6, 42), "plastico", NEGRO, 0.2)
         k.cuad(
@@ -1014,14 +973,14 @@ def disco(pid, d=0):
 
 # ───────── fuentes: x = 0 en la cara trasera, y hacia arriba (ventilador), z el ancho
 def fuente(pid, d=0):
-    sfx = pid == "qori-600s"
+    sfx = pid == "fuente-600s"
     X, Y, Z, rf = (
-        (100, 63.5, 125, 44) if sfx else ({"qori-450": 140, "qori-650": 140, "qori-850": 160}[pid], 86, 150, 62)
+        (100, 63.5, 125, 44) if sfx else ({"fuente-450": 140, "fuente-650": 140, "fuente-850": 160}[pid], 86, 150, 62)
     )
     k, r = Kit(d, 41), Kit(d, 42)
-    tin = (0.040, 0.041, 0.045) if pid != "qori-450" else (0.075, 0.077, 0.083)
+    tin = (0.040, 0.041, 0.045) if pid != "fuente-450" else (0.075, 0.077, 0.083)
     cx, cz = X * 0.52, Z / 2
-    n = pid[5:]
+    n = pid[7:]
     et = {"Z": (f"fuente_{n}", (0, 0, 1, 1))}
     bo = 0.9 if d < 2 else 0  # la tapa y la cara trasera van aparte: el bisel que las une sale de esta caja
     k.caja((X / 2, Y / 2, Z / 2), (X, Y, Z), "pintura", tin, bo, "XyzZ", et, cantos="xY")
@@ -1107,7 +1066,7 @@ def fuente(pid, d=0):
         "xyYzZ",
         {"x": ("puertos", (7 * 8 / 64 + 0.008, 8 / 32 + 0.05, 1 - 0.008, 14 / 32 - 0.01))},
     )
-    if pid == "qori-450":  # mazo de cables fijo
+    if pid == "fuente-450":  # mazo de cables fijo
         k.cil((X, Y * 0.5, Z * 0.30), 13, 5, "goma", NEGRO, 18, 1, None, "x")
         rr = azar(4)
         for i in range(9 if d == 0 else 4):
@@ -1154,7 +1113,7 @@ def fuente(pid, d=0):
 # ───────── gabinetes acostados: x de atrás hacia el frente, z de arriba hacia abajo, y hacia el vidrio. De pie: girar 90 grados sobre x
 # W ancho, H alto, D fondo (con patas); zp y yp: dónde queda el borde superior de la placa y su cara; piso: alto útil sin patas; sep: tabique de la fuente
 GAB = {
-    "rumi-m": dict(
+    "gabinete-m": dict(
         W=210,
         H=410,
         D=400,
@@ -1171,7 +1130,7 @@ GAB = {
         bah=[(270, 78), (270, 156)],
         yv=112,
     ),
-    "rumi-xl": dict(
+    "gabinete-xl": dict(
         W=230,
         H=500,
         D=480,
@@ -1188,10 +1147,10 @@ GAB = {
         bah=[(272, 82), (272, 158), (272, 234), (272, 310)],
         yv=120,
     ),
-    "rumi-mini": dict(
+    "gabinete-mini": dict(
         W=170,
-        H=230,
-        D=335,
+        H=236,
+        D=350,
         zp=9,
         yp=22,
         xp=8,
@@ -1202,7 +1161,7 @@ GAB = {
         dentro=(0.62, 0.61, 0.585),
         mat="pintura",
         patas=10,
-        bah=[(318, 176)],
+        bah=[(324, 58)],
         yv=0,
     ),
 }
@@ -1211,86 +1170,12 @@ ATRAS, FRENTE = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], float), np.array([[
 TECHO, SUELO = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)
 
 
-def _silleria(ancho, alto, n, sem, junta=2.6):
-    """Bloques poligonales que encajan sin repetirse, como un muro inca: Voronoi relajado, con las filas un poco más grandes abajo."""
-    from scipy.spatial import Voronoi
-
-    r = azar(sem)
-    P = r.uniform([0, 0], [ancho, alto], (n, 2))
-    for _ in range(14):
-        E = np.concatenate([P, P * [-1, 1], P * [1, -1], [2 * ancho, 0] + P * [-1, 1], [0, 2 * alto] + P * [1, -1]])
-        V = Voronoi(E)
-        Q = []
-        for i in range(n):
-            c = V.vertices[V.regions[V.point_region[i]]]
-            Q.append(c)
-        C = np.array([q.mean(0) for q in Q])
-        P = P + (C - P) * 0.7
-    S = []
-    for c in Q:
-        c = c[np.argsort(np.arctan2(*(c - c.mean(0)).T[::-1]))]
-        c = np.clip(c, [0, 0], [ancho, alto])
-        d = np.linalg.norm(np.roll(c, -1, 0) - c, axis=1)
-        c = c[d > 5]
-        e = unit(np.roll(c, -1, 0) - c)
-        no = np.stack([e[:, 1], -e[:, 0]], 1)
-        na = np.roll(no, 1, 0)
-        c = c - (no + na) / np.maximum(1 + (no * na).sum(1, keepdims=True), 0.5) * junta / 2  # deja la junta
-        q = []
-        for i in range(len(c)):
-            a, b, f = c[i - 1], c[i], c[(i + 1) % len(c)]
-            u, v = min(7, np.linalg.norm(a - b) * 0.3), min(7, np.linalg.norm(f - b) * 0.3)
-            p0, p1 = b + unit(a - b) * u, b + unit(f - b) * v
-            q += [p0 * (1 - t) ** 2 + b * 2 * t * (1 - t) + p1 * t * t for t in (0, 0.5, 1)]
-        S.append(np.array(q))
-    return S
-
-
-def _bloque(k, P, h0, alto, mat, tin):
-    """Piedra almohadillada: el canto se redondea en tres pasos y la cara queda apenas abombada."""
-    c = P.mean(0)
-    pasos = (
-        [(0, 0), (0.0, 0.45), (0.045, 0.78), (0.12, 0.95), (0.26, 1.0)]
-        if k.d == 0
-        else [(0, 0), (0, 0.6), (0.12, 1.0)]
-        if k.d == 1
-        else [(0, 0), (0.06, 1)]
-    )
-    n = len(P)
-    A = [
-        np.stack([(c + (P - c) * (1 - m))[:, 0], np.full(n, h0 + alto * y), (c + (P - c) * (1 - m))[:, 1]], 1)
-        for m, y in pasos
-    ] + [np.array([[c[0], h0 + alto * 1.02, c[1]]])]
-    V = np.concatenate(A)
-    I = []
-    m = len(pasos)
-    j = np.arange(n)
-    s = (j + 1) % n
-    for q in range(m - 1):
-        I += [
-            np.stack([j + q * n, j + (q + 1) * n, s + (q + 1) * n], 1),
-            np.stack([j + q * n, s + (q + 1) * n, s + q * n], 1),
-        ]
-    I.append(np.stack([j + (m - 1) * n, np.full(n, m * n), s + (m - 1) * n], 1))
-    I = np.concatenate(I)
-    f = np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]])
-    if f[-1, 1] < 0:
-        I = I[:, ::-1]
-    N = np.zeros_like(V)
-    f = np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]])
-    [np.add.at(N, I[:, q], f) for q in range(3)]
-    w = np.ptp(P, axis=0)
-    o = P.min(0)
-    S = np.clip((V[:, [0, 2]] - o) / w.max(), 0, 1)
-    k._mete(V, k.uv(mat, w.max(), w.max(), S), tin, I, unit(N))
-
-
 def gabinete(pid, d=0):
     g = GAB[pid]
     W, H, D, zp, yp, xp = (g[c] for c in ("W", "H", "D", "zp", "yp", "xp"))
     Hb = H - g["patas"]
     m, fu, de = g["mat"], g["fuera"], g["dentro"]
-    xl, mini = pid == "rumi-xl", pid == "rumi-mini"
+    xl, mini = pid == "gabinete-xl", pid == "gabinete-mini"
     yb = yp - 5.8
     Df = D - 14
     k, v, c, ve, r, pc = (Kit(d, 51 + i) for i in range(6))
@@ -1431,27 +1316,18 @@ def gabinete(pid, d=0):
             )
             k.panel(20, -(Hb - 16), W - 22, -14, 3.0, "malla", (0.05, 0.05, 0.054))
             k.panel(20, -(Hb - 16), W - 22, -14, 2.7, "malla", (0.05, 0.05, 0.054), True)
-        if xl:  # muro de piedra labrada: el aire entra por las juntas
+        if xl:  # malla de borde a borde, con un marco fino
             with k.en((Df, 0, 0), FRENTE):
                 k.placa(
-                    rrect(0.5, -(Hb - 0.5), W - 4.5, -0.5, 3, 2),
+                    rrect(0.5, -(Hb - 0.5), W - 4.5, -0.5, 5, 3),
                     0,
-                    3,
+                    13,
                     m,
                     fu,
-                    0.5,
-                    [rrect(8, -(Hb - 8), W - 12, -8, 3, 2)],
+                    1.2,
+                    [rrect(9, -(Hb - 9), W - 13, -9, 4, 3)],
                 )
-                r0 = azar(5)
-                for B in _silleria(W - 6, Hb - 2, 24, 27, 3.0):
-                    _bloque(
-                        k,
-                        B + [1, -(Hb - 1)],
-                        3.0,
-                        11 + r0.uniform(-0.8, 0.8),
-                        "piedra",
-                        tuple(np.array([0.93, 0.915, 0.88]) * r0.uniform(0.86, 1.06)),
-                    )
+                k.panel(8, -(Hb - 8), W - 12, -8, 9.5, "malla", tuple(np.array(fu) * 0.95))
         else:
             with k.en((Df, 0, 0), FRENTE):
                 k.placa(
@@ -1464,64 +1340,12 @@ def gabinete(pid, d=0):
                     [rrect(13, -(Hb - 46), W - 17, -13, 5, 3)],
                 )
                 k.panel(12, -(Hb - 45), W - 16, -12, 9.5, "malla", tuple(np.array(fu) * 1.1))
-            k.cuad((Df + 12.65, W / 2 + 29, Hb - 32), (0, -62, 0), (0, 0, 18), None, (1, 1, 1), ("rumi",), N=(1, 0, 0))
-    else:  # listones de madera y asa tejida
+            k.cuad((Df + 12.65, W / 2 + 29, Hb - 32), (0, -62, 0), (0, 0, 18), None, (1, 1, 1), ("case",), N=(1, 0, 0))
+    else:  # frente liso con una franja de nogal al pie
         with k.en((Df, 0, 0), FRENTE):
             k.placa(rrect(1, -(Hb - 1), W - 5, -1, 3, 2), 0, 3, m, fu, 0.4, paso=60)
-        n = 9
-        w = (W - 6) / n
-        [
-            k.caja((Df + 8.4, 1 + (i + 0.5) * w, Hb / 2), (11, w - 5.2, Hb - 3), "madera", (0.74, 0.52, 0.34), 1.6)
-            for i in range(n)
-        ]
-        L = D * 0.60
-        A = [
-            (D * 0.5 - L / 2, -2.9),
-            (D * 0.5 - L / 2 + 14, -4.5),
-            (D * 0.5 - L * 0.30, -15),
-            (D * 0.5, -19),
-            (D * 0.5 + L * 0.30, -15),
-            (D * 0.5 + L / 2 - 14, -4.5),
-            (D * 0.5 + L / 2, -2.9),
-        ]
-        an = 30
-        yo = W / 2 - 2
-        Q = np.array(A, float)
-        t = np.linspace(0, len(Q) - 1, k.seg(28, 6))
-        C = np.stack([np.interp(t, range(len(Q)), Q[:, 0]), np.interp(t, range(len(Q)), Q[:, 1])], 1)
-        ker = np.array([1, 2, 3, 2, 1]) / 9
-        C[2:-2] = np.stack([np.convolve(C[:, j], ker, "valid") for j in (0, 1)], 1)
-        lar = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
-        T = lar / lar[-1]
-        for s, o in ((1, -1.1), (-1, 1.1)):
-            G = np.stack([np.stack([C[:, 0], np.full(len(C), yo + e * an / 2), C[:, 1] + o], 1) for e in (-1, 1)], 1)
-            tg = unit(np.gradient(np.stack([C[:, 0], 0 * T, C[:, 1]], 1), axis=0))
-            no = np.cross(tg, [0, 1, 0]) * (1 if s > 0 else -1)
-            no = np.where((no[:, 2:3] * -s) < 0, -no, no)
-            S = np.stack([np.repeat(T, 2), np.tile([0.0, 1], len(T))], 1)
-            j = np.arange(len(C) - 1) * 2
-            I = np.concatenate([np.stack([j, j + 1, j + 2], 1), np.stack([j + 1, j + 3, j + 2], 1)])
-            V = G.reshape(-1, 3)
-            f = np.cross(V[I[0, 1]] - V[I[0, 0]], V[I[0, 2]] - V[I[0, 0]])
-            I = I if f @ no[0] > 0 else I[:, ::-1]
-            k._mete(V, k.deco("faja", S), (1, 1, 1), I, np.repeat(no, 2, 0))
-        for e in (-1, 1):  # cantos de la faja
-            V = np.stack(
-                [np.stack([C[:, 0], np.full(len(C), yo + e * an / 2), C[:, 1] + o], 1) for o in (-1.1, 1.1)], 1
-            )
-            S = np.stack([np.repeat(T, 2), np.tile([0.49 + e * 0.49, 0.50 + e * 0.49], len(T))], 1)
-            j = np.arange(len(C) - 1) * 2
-            I = np.concatenate([np.stack([j, j + 1, j + 2], 1), np.stack([j + 1, j + 3, j + 2], 1)])
-            k._mete(
-                V.reshape(-1, 3),
-                k.deco("faja", S),
-                (1, 1, 1),
-                I if e > 0 else I[:, ::-1],
-                np.tile([0, e, 0], (2 * len(C), 1)),
-            )
-        for x in (D * 0.5 - L / 2, D * 0.5 + L / 2):
-            k.caja((x, yo, -3.1), (13, an + 6, 3.0), "acero", ACERO, 0.8)
-            [k.cil((x, yo + e * 11, -4.6), 2.8, 1.2, "niquel", ACERO, 12, 0.4, "tornillo", "-z") for e in (-1, 1)]
+            k.placa(rrect(1, -(Hb - 47), W - 5, -1, 4, 3), 3, 13, m, fu, 1.2, paso=60)
+        k.caja((Df + 8, W / 2 - 2, Hb - 23), (10, W - 6, 42), "madera", (0.52, 0.33, 0.20), 1.4)
     # botón, luz y puertos del canto superior
     xb_ = D - 34
     k.cil(
@@ -1574,7 +1398,7 @@ def gabinete(pid, d=0):
         c.placa(rrect(3.6, s + 0.2, Df - 1.4, Hb - 1.8, 0), W - 9.2, W - 8, m, de, 0.2, paso=60)
         x0 = Df - 150
         z0 = (s + Hb) / 2 - 16
-        c.placa(rrect(x0, z0, x0 + 110, z0 + 32, 2, 2), W - 8, W - 6.8, "pintura", de, 0.3, deco={"Y": ("rumi",)})
+        c.placa(rrect(x0, z0, x0 + 110, z0 + 32, 2, 2), W - 8, W - 6.8, "pintura", de, 0.3, deco={"Y": ("case",)})
     # ── ventiladores que trae
     if vr:
         P.append(((3.4 + 13, yf, zc), "x", "atras"))
@@ -1614,7 +1438,7 @@ def gabinete(pid, d=0):
         for x in (17, D - 24)
         for z in (18, Hb - 18)
     ]
-    fte = dict(pos=[3.4, 172, Hb - 6], modo="abajo") if not mini else dict(pos=[322, yp, zp + 129], modo="delante")
+    fte = dict(pos=[3.4, 172, Hb - 6], modo="abajo") if not mini else dict(pos=[312, yp, zp + 129], modo="delante")
     sal = {
         "cuerpo": k,
         "vidrio": v,

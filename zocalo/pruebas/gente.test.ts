@@ -4,10 +4,11 @@ import { CUERPO } from "@motor/andante";
 import { Suelo } from "@motor/choques";
 import { Jugador } from "@motor/jugador";
 import { Rejilla } from "@motor/ruta";
+import { Vecinos, type Visitante } from "@motor/vecinos";
 import { COMENTA, type IdPersona, type Lugar, PERSONAS } from "../src/datos/personas";
 import { frenteA, limites, obstaculos, plano, RADIO, unidades } from "../src/datos/plano";
 import { CATEGORIAS } from "../src/datos/productos";
-import { puestos, Vecinos, type Visitante } from "../src/escena/vecinos";
+import { local, puestos } from "../src/escena/local";
 
 const azar = (s: number) => (): number => (s = (s * 16807) % 2147483647) / 2147483647,
   U = unidades(),
@@ -18,7 +19,7 @@ type Modo = "quieto" | "recorre" | "corre";
 /** Unos minutos de tienda, con alguien de visita que se queda quieto, la recorre o corre sin mirar. */
 function tarde(semilla: number, modo: Modo, minutos = 3) {
   const r = azar(semilla),
-    W = new Vecinos(U, r),
+    W = new Vecinos(local(U), r),
     j = new Jugador(suelo, red, {
       x: -5,
       z: 0,
@@ -65,7 +66,7 @@ function tarde(semilla: number, modo: Modo, minutos = 3) {
       if (v.id === "cajero") continue;
       const { p } = v.a,
         c = Math.hypot(p.x - j.p.x, p.z - j.p.z) - RADIO - CUERPO;
-      m.muebles = Math.min(m.muebles, W.suelo.holgura(p.x, p.z));
+      m.muebles = Math.min(m.muebles, W.local.suelo.holgura(p.x, p.z));
       m.cuerpo = Math.min(m.cuerpo, c);
       if (c < -0.05) m.dentro += dt;
       m.cara = Math.min(m.cara, Math.hypot(p.x - ojos.x, p.z - ojos.z));
@@ -99,7 +100,7 @@ describe("la gente se mueve con cuidado", () => {
     if (modo === "quieto") expect(m.cuerpo).toBeGreaterThan(-0.01);
   });
   it("con menos movimiento nadie camina", () => {
-    const W = new Vecinos(U, azar(5));
+    const W = new Vecinos(local(U), azar(5));
     W.quieto = true;
     const u: Visitante = {
       p: { x: -5, z: 0 },
@@ -122,7 +123,7 @@ describe("la gente se mueve con cuidado", () => {
 
 describe("conversar", () => {
   it("se detiene, mira a quien le habla y luego sigue con lo suyo", () => {
-    const W = new Vecinos(U, azar(11)),
+    const W = new Vecinos(local(U), azar(11)),
       u: Visitante = {
         p: { x: -5, z: 0 },
         v: { x: 0, z: 0 },
@@ -153,7 +154,7 @@ describe("conversar", () => {
     [1, 1],
     [-1, 0],
   ])("saluda una sola vez, y solo cuando la tienen a la vista", (de, veces) => {
-    const W = new Vecinos(U, azar(2));
+    const W = new Vecinos(local(U), azar(2));
     let n = 0;
     W.alSaludar = () => n++;
     const u: Visitante = {

@@ -46,9 +46,9 @@ window.sano = () => {
     enOtra = (m.mesa?.k ?? 0) > 0 || (m.huerto && (m.huerto.k ?? 0) > 0) || !!s.huerto || !!s.mesa;
   if (![p.x, p.y, p.z, c.rotation.x, c.rotation.y, j.p.x, j.p.z, j.giro, j.mira, c.fov].every(Number.isFinite))
     M.push("número inválido");
-  if (m.suelo.holgura(j.p.x, j.p.z) < -0.004)
+  if (!m.llevar?.cruza && j.suelo.holgura(j.p.x, j.p.z) < -0.004)
     M.push(
-      `dentro de un mueble por ${(-m.suelo.holgura(j.p.x, j.p.z)).toFixed(3)} en ${j.p.x.toFixed(2)},${j.p.z.toFixed(2)}`,
+      `dentro de un mueble por ${(-j.suelo.holgura(j.p.x, j.p.z)).toFixed(3)} en ${j.p.x.toFixed(2)},${j.p.z.toFixed(2)}`,
     );
   const S = v.sala;
   if (!enOtra && (p.x < S.x0 || p.x > S.x1 || p.y < S.y0 || p.y > S.y1 || p.z < S.z0 || p.z > S.z1))

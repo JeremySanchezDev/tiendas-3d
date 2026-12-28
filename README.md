@@ -1,14 +1,14 @@
-# Dos tiendas en 3D
+# Dos webs en 3D para aprender haciendo
 
-Dos webs que se recorren caminando y funcionan de principio a fin, en computadora y en celular.
+Se recorren caminando y funcionan de principio a fin, en computadora y en celular. Cada una enseña algo, y arriba a la izquierda se ve siempre cuánto falta.
 
-**Retoño** es un vivero. Paseas entre las mesas, tomas una planta, la giras y aprendes de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En el huerto se remueve la tierra, se siembra, se riega y se cosecha. Lo que elijas va en la carretilla hasta la caja y el pedido sale listo para enviar por WhatsApp.
+**Tierra Suelta** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En el huerto se remueve la tierra, se siembra, se riega y se cosecha. La gente del vivero conversa y aconseja.
 
-**Zócalo** vende computadoras por piezas. Tomas las piezas de los estantes y armas la PC en la mesa; te avisa si algo no encaja y suma el total. Una clase de diez pasos enseña a armarla, la asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero, y se puede conversar con la gente de la tienda.
+**Tornillo Suelto** es una tienda de computadoras para aprender a armar una PC. Las piezas son modelos reales, con las cifras de la ficha de su fabricante. Conoces qué hace cada una, tomas una clase de diez pasos y armas la tuya en la mesa: te avisa si algo no encaja y, si todo está bien, enciende. La asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero.
 
-Son tiendas de demostración: marcas, precios y pagos son de práctica, y nada se cobra ni se envía a ningún servidor.
+El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra y tus datos no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
 
-**Pruébalas:** [Retoño](https://jeremysanchezdev.github.io/tiendas-3d/retono/) y [Zócalo](https://jeremysanchezdev.github.io/tiendas-3d/zocalo/). Se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
+**Pruébalas:** [Tierra Suelta](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/) y [Tornillo Suelto](https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/). Se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
 
 ## Ponerlas en marcha
 
@@ -31,25 +31,27 @@ npm run zocalo     # http://127.0.0.1:5182
 
 ## Cómo se usan
 
-|                      | Computadora                                                                 | Celular                                                             |
-| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Caminar              | Clic en el piso, o las teclas W A S D y las flechas (con Shift, más rápido) | Tocar el piso, o arrastrar desde la esquina de abajo a la izquierda |
-| Mirar alrededor      | Arrastrar, o las teclas Q y E                                               | Arrastrar                                                           |
-| Tomar algo           | Clic                                                                        | Tocar                                                               |
-| Girarlo y acercarlo  | Arrastrar y la rueda                                                        | Arrastrar y pellizcar                                               |
-| Verse desde atrás    | Botón «Vista», o la tecla V                                                 | Botón «Vista»                                                       |
-| Salir de donde estés | Escape                                                                      | La equis                                                            |
+|                        | Computadora                                                                 | Celular                                                             |
+| ---------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Caminar                | Clic en el piso, o las teclas W A S D y las flechas (con Shift, más rápido) | Tocar el piso, o arrastrar desde la esquina de abajo a la izquierda |
+| Mirar alrededor        | Arrastrar, o las teclas Q y E                                               | Arrastrar                                                           |
+| Tomar algo             | Clic                                                                        | Tocar                                                               |
+| Girarlo y acercarlo    | Arrastrar y la rueda                                                        | Arrastrar y pellizcar                                               |
+| Verse desde atrás      | Botón «Vista», o la tecla V                                                 | Botón «Vista»                                                       |
+| Tomar o dejar el carro | Botón «Tomar carrito» o «Tomar carretilla», o la tecla C                    | El mismo botón                                                      |
+| Salir de donde estés   | Escape                                                                      | La equis                                                            |
 
 En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde no hay 3D, las dos tiendas muestran su catálogo y se compra igual.
 
 ## Cómo está hecho
 
-| Carpeta              | Qué hay                                                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `motor/`             | Lo común: cámara y paso, choques, rutas, física, materiales, sombras, la vitrina donde se gira un producto, pagos y ventanas.                                            |
-| `vivero/`, `zocalo/` | Cada tienda. En `src/escena` está el 3D, en `src/ui` la interfaz, en `src/datos` los productos y lo que se cuenta de ellos, y en `src/tienda.ts` el estado que une todo. |
-| `arte/`              | Los modelos y las texturas, escritos en Python. Ver [arte/README.md](arte/README.md).                                                                                    |
-| `herramientas/`      | Comprimir modelos y texturas, y manejar un navegador para probar.                                                                                                        |
+| Carpeta              | Qué hay                                                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `motor/`             | Lo común: cámara y paso, choques, rutas, física, materiales, sombras, la vitrina donde se gira un producto, pagos y ventanas.                                                                |
+| `vivero/`, `zocalo/` | Tierra Suelta y Tornillo Suelto. En `src/escena` está el 3D, en `src/ui` la interfaz, en `src/datos` los productos y lo que se cuenta de ellos, y en `src/tienda.ts` el estado que une todo. |
+| `arte/`              | Los modelos y las texturas, escritos en Python. Ver [arte/README.md](arte/README.md).                                                                                                        |
+| `cerebro/`           | Opcional: el servicio que responde con inteligencia artificial.                                                                                                                              |
+| `herramientas/`      | Comprimir modelos y texturas, y manejar un navegador para probar.                                                                                                                            |
 
 - **Modelos y texturas:** Python con Blender como biblioteca. Las hojas, los circuitos y los cuerpos se generan con código, a medida real, y la luz de cada sala se hornea ahí.
 - **3D en el navegador:** three.js sobre WebGL 2, que hoy funciona en Chrome, Edge, Firefox y Safari. El motor de cada tienda no pasa por React: así la interfaz nunca frena un fotograma.
@@ -66,6 +68,20 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 - Con poca batería, los navegadores [dibujan menos veces por segundo para ahorrar](https://developer.chrome.com/blog/memory-and-energy-saver-mode). La tienda lo reconoce y conserva la nitidez; al enchufar la laptop vuelve a 60.
 - Todo lo que se verá después se dibuja una vez detrás de la pantalla de carga, para que nada se detenga a medio paseo.
 
+### Preguntarles a las personas
+
+A cualquiera de la tienda se le puede escribir una pregunta. Responde con lo que la propia tienda sabe: fichas, cuidados, pasos de armado y precios. Eso ocurre dentro del navegador, sin costo ni conexión.
+
+Si se activa el servicio de `cerebro/`, contesta una inteligencia artificial con ese mismo contenido delante. Corre en [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), de Cloudflare, dentro de su cuota gratis diaria, y turna tres modelos. Cuando se cansan, tardan o se acaba la cuota, vuelve a responder la tienda sola. El papel de cada persona se fija en el servicio, que solo atiende a estas dos webs, limita las preguntas por minuto y descarta lo que no es del tema.
+
+```sh
+npm run cerebro
+npx wrangler login
+npx wrangler deploy --config cerebro/wrangler.jsonc
+```
+
+La dirección que devuelve se guarda como variable `VITE_CEREBRO` en los ajustes de Actions del repositorio, y la siguiente publicación ya la usa.
+
 ### Si algo tarda o falla
 
 - Con internet lento, la portada ofrece el catálogo, que ya funciona. Lo que agregues te espera en el carrito cuando la tienda abre.
@@ -75,10 +91,10 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 
 ## De dónde sale lo que se cuenta
 
-Cada dato de una planta lleva su fuente, y en la tienda se puede abrir: están en [vivero/src/datos/conocer.ts](vivero/src/datos/conocer.ts). Las piezas reales a las que se parece cada pieza de Zócalo están en [zocalo/src/asesor/equivale.ts](zocalo/src/asesor/equivale.ts), y las guías de la clase en [zocalo/src/mesa/clase.ts](zocalo/src/mesa/clase.ts).
+Cada dato de una planta lleva su fuente, y en la tienda se puede abrir: están en [vivero/src/datos/conocer.ts](vivero/src/datos/conocer.ts). Las piezas de Tornillo Suelto y sus medidas están en [zocalo/src/datos/productos.ts](zocalo/src/datos/productos.ts), y las guías de la clase en [zocalo/src/mesa/clase.ts](zocalo/src/mesa/clase.ts).
 
 La asesoría lee la PC en el propio navegador: lo que escribes o pegas se guarda solo ahí. Conoce más de 1,400 procesadores, desde los de las PC viejas hasta los de 2026 ([zocalo/src/asesor/modelos.ts](zocalo/src/asesor/modelos.ts)), y más de 500 tarjetas gráficas ([zocalo/src/asesor/graficas.ts](zocalo/src/asesor/graficas.ts)). Si tu procesador no figura, lo reconoce por su familia y avisa que la nota es aproximada.
 
 ## Licencias de lo que se usa
 
-Los modelos y las texturas son originales. Los cuerpos de las personas de Zócalo parten de la malla base de MakeHuman, de dominio público ([CC0](https://static.makehumancommunity.org/about/license.html)). El dibujo de la tela y la tinaja del vivero está inspirado en el kené, arte del pueblo shipibo-konibo. Las letras son [Alegreya Sans](https://fontsource.org/fonts/alegreya-sans) y [Archivo](https://fontsource.org/fonts/archivo), con licencia OFL.
+Los modelos y las texturas son originales. Los cuerpos de las personas parten de la malla base de MakeHuman, de dominio público ([CC0](https://static.makehumancommunity.org/about/license.html)). El dibujo de la tela y la tinaja del vivero está inspirado en el kené, arte del pueblo shipibo-konibo. Las letras son [Alegreya Sans](https://fontsource.org/fonts/alegreya-sans) y [Archivo](https://fontsource.org/fonts/archivo), con licencia OFL.

@@ -70,7 +70,7 @@ export class VistaLejos {
   constructor(
     private readonly sala: Tope,
     private readonly topes: readonly Tope[],
-    private readonly atras = 0,
+    public atras = 0,
   ) {}
   get visible(): boolean {
     return this.t > 0;

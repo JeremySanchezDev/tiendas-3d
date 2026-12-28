@@ -199,6 +199,7 @@ def piel(B, N, U0, r3, cfg, mascara, parpados):
         1,
     )
     por = np.clip(r3(M * 1.0 + 11, 0.00115, 1) - 0.28, 0, 1)
+    por = por * (1 - cfg.get("tersa", 0))
     h = h - 1.5 * por * zona
     col = col * (1 - 0.10 * por * zona)[:, None]
     ru = (
@@ -307,7 +308,7 @@ def piel(B, N, U0, r3, cfg, mascara, parpados):
         * suave(0.10, 0.15, X[:, 0])
         * suave(0.56, 0.50, X[:, 0])
     )
-    pc = C_(*cfg["pelo"][0])
+    pc = C_(*cfg.get("tono_ceja", cfg["pelo"][0]))
     col[m] = mez(col[m], pc * 0.45 + col[m] * 0.55, som * 0.30)
     col[m] = mez(col[m], pc * 1.25 + 0.02, t * cfg.get("cejas", 0.62))
     h[m] += 1.3 * t

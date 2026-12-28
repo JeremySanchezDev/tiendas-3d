@@ -8,10 +8,10 @@ import { Mejorar } from "./MiPc";
 import { LlevarTodo } from "./piezas";
 
 /** Del equipo completo más barato al más caro que se puede armar aquí. */
-const DESDE = 2600,
-  HASTA = 11000;
+const DESDE = 3900,
+  HASTA = 16300;
 function Nueva({ uso, setUso, arriba }: { uso: Uso | null; setUso(u: Uso): void; arriba: ReactNode }) {
-  const [tope, setTope] = useState(5000),
+  const [tope, setTope] = useState(6500),
     quieto = useDeferredValue(tope),
     L = useMemo(() => (uso ? sugerir(uso, quieto) : null), [uso, quieto]);
   return (

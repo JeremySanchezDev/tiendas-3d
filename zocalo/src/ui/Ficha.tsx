@@ -4,7 +4,7 @@ import { desliza } from "@motor/ui/desliza";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { useVuelta } from "@motor/ui/foco";
 import type { Hueco } from "@motor/vitrina";
-import { enTuPc, PARECE } from "../asesor/equivale";
+import { enTuPc } from "../asesor/equivale";
 import { interpreta } from "../asesor/pc";
 import { costo } from "../datos/compat";
 import { equipoDe, type IdEquipo, INTRO, piezasDe } from "../datos/equipos";
@@ -76,7 +76,7 @@ const Texto = ({ p }: { p: Producto }) => (
     <EnTuPc p={p} />
     <p className="intro">{p.intro}</p>
     <dl className="datos">
-      {[...datos(p), ...(PARECE[p.id] ? [["Se parece a", PARECE[p.id]!] as const] : [])].map(([k, v]) => (
+      {datos(p).map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
           <dd>{v}</dd>

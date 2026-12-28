@@ -2,12 +2,14 @@ import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
+import { cumplido } from "@motor/ui/Meta";
+import { LAS_OCHO, type Logros, revivirLogros, SIN_LOGROS, tramos } from "./datos/meta";
 import { type Pc, revive } from "./asesor/pc";
 import { paraArmar } from "./datos/compat";
 import { equipoDe, type IdEquipo } from "./datos/equipos";
 import type { IdNota } from "./datos/notas";
 import type { IdPersona, Lugar } from "./datos/personas";
-import { type Categoria, existe, type Filtro, producto, SIN_FILTRO } from "./datos/productos";
+import { type Categoria, existe, type Filtro, producto, PRODUCTOS, SIN_FILTRO } from "./datos/productos";
 import type { EstadoMesa, OrdenMesa } from "./escena/mesa";
 import type { Mundo } from "./escena/mundo";
 import {
@@ -15,6 +17,7 @@ import {
   EMPIEZA,
   empezada,
   escenaDe,
+  fin,
   PASOS,
   puso,
   responder,
@@ -24,7 +27,7 @@ import {
 } from "./mesa/clase";
 
 export const TOPE = 10;
-export type Panel = "catalogo" | "guia" | "carrito" | "caja" | "clase";
+export type Panel = "meta" | "catalogo" | "guia" | "carrito" | "caja" | "clase";
 /** De qué va la asesoría: mejorar la PC que ya tiene o elegir una nueva. */
 export type Modo = "mejorar" | "nueva";
 /** carga: abriendo la tienda · lista: se puede pasear · plana: catálogo sin 3D · fallo: algo no cargó */
@@ -40,7 +43,7 @@ export interface Aviso {
   n: number;
   texto: string;
   detalle?: string;
-  accion?: "carrito" | "mesa" | "deshacer";
+  accion?: "carrito" | "mesa" | "deshacer" | "meta";
 }
 /** `encajan`: solo lo que sirve con lo que ya se lleva. */
 export interface Busqueda extends Filtro {
@@ -68,6 +71,7 @@ export interface Estado {
   /** lo que alguien dice en voz alta */ dice: { n: number; quien: IdPersona; texto: string } | null;
   /** computadora de la isla que se está mirando */ equipo: IdEquipo | null;
   /** cómo va el armado, mientras se está en la mesa */ mesa: EstadoMesa | null;
+  /** tiene el carrito en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
   carro: Linea[];
@@ -78,6 +82,7 @@ export interface Estado {
   /** su PC de verdad; solo se guarda en este navegador */ pc: Pc | null;
   /** por dónde va en la clase de armado, y si está en ella */ clase: Avance;
   enClase: boolean;
+  /** lo que lleva hecho de su meta */ logros: Logros;
 }
 
 const LLAVE = {
@@ -85,6 +90,7 @@ const LLAVE = {
   ajustes: "zocalo:ajustes",
   pc: "zocalo:mi-pc",
   clase: "zocalo:clase",
+  logros: "zocalo:logros",
 } as const;
 const lee = (k: string): string | null => {
   try {
@@ -128,6 +134,13 @@ function leerClase(): Avance {
     return EMPIEZA;
   }
 }
+function leerLogros(): Logros {
+  try {
+    return revivirLogros(JSON.parse(lee(LLAVE.logros) ?? "null"));
+  } catch {
+    return SIN_LOGROS;
+  }
+}
 export const SIN_BUSQUEDA: Busqueda = { ...SIN_FILTRO, encajan: false };
 
 /** La portada, o el aviso de que no abrió, está encima: lo de atrás no debe recibir el foco. */
@@ -151,6 +164,7 @@ export const useTienda = create<Estado>()(() => ({
   dice: null,
   equipo: null,
   mesa: null,
+  lleva: false,
   lejos: false,
   trayendo: false,
   carro: leerCarro(lee(LLAVE.carro), existe),
@@ -161,17 +175,18 @@ export const useTienda = create<Estado>()(() => ({
   pc: leerPc(),
   clase: leerClase(),
   enClase: false,
+  logros: leerLogros(),
 }));
 const pon = useTienda.setState,
   ve = useTienda.getState;
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
-  const { carro, ajustes, pc, clase } = ve();
-  pon({ ...useTienda.getInitialState(), carro, ajustes, pc, clase, fase: "plana" });
+  const { carro, ajustes, pc, clase, logros } = ve();
+  pon({ ...useTienda.getInitialState(), carro, ajustes, pc, clase, logros, fase: "plana" });
 }
 const DE_MUESTRA: Linea[] = [
-  { id: "puma-3", n: 1 },
-  { id: "pacha-b76m", n: 1 },
+  { id: "intel-3", n: 1 },
+  { id: "placa-b760m", n: 1 },
 ];
 /** Lo que hay en el carrito. Detrás de la portada, algo de muestra: las ventanas se ensayan llenas (ensayarVentanas). */
 export const loQueLleva = (s: Estado): Linea[] => (s.carro.length || s.fase !== "carga" ? s.carro : DE_MUESTRA);
@@ -185,6 +200,7 @@ useTienda.subscribe((s, a) => {
   if (s.ajustes !== a.ajustes) guarda(LLAVE.ajustes, s.ajustes);
   if (s.pc !== a.pc) guarda(LLAVE.pc, s.pc);
   if (s.clase !== a.clase) guarda(LLAVE.clase, s.clase);
+  if (s.logros !== a.logros) guarda(LLAVE.logros, s.logros);
   if (s.enClase !== a.enClase || (s.enClase && s.clase !== a.clase)) mundo?.clase(s.enClase ? escenaDe(s.clase) : null);
   if (s.ajustes.quieto !== a.ajustes.quieto) calmar(s.ajustes.quieto);
   if (a.charla && s.charla?.quien !== a.charla.quien) mundo?.despedir();
@@ -225,6 +241,47 @@ const avisar = (a: Omit<Aviso, "n">): void => pon({ aviso: { ...a, n: ++avisos }
 export const callar = (n: number): void => {
   if (ve().aviso?.n === n) pon({ aviso: null });
 };
+// ───────── la meta
+/** Anota algo recién aprendido. Al completar un tramo se dice una vez. */
+function lograr(n: Partial<Logros>): void {
+  const antes = tramos(ve().logros),
+    logros = { ...ve().logros, ...n };
+  pon({ logros });
+  const ahora = tramos(logros),
+    i = ahora.findIndex((t, k) => cumplido(t) && !cumplido(antes[k]!));
+  if (i < 0) return;
+  const falta = ahora.find((t) => !cumplido(t));
+  logrado = {
+    texto: falta ? `Hecho: ${ahora[i]!.nombre.toLowerCase()}` : "Cumpliste tu meta",
+    detalle: falta ? `Lo que sigue: ${falta.nombre.toLowerCase()}.` : "Ya sabes armar una PC.",
+    accion: "meta",
+  };
+}
+/** Se dice cuando la persona termina con lo que tiene delante. */
+let logrado: Omit<Aviso, "n"> | null = null;
+useTienda.subscribe((s, a) => {
+  if (s.ficha && s.ficha !== a.ficha) {
+    const c = producto(s.ficha).categoria;
+    if (!s.logros.vistas.includes(c)) lograr({ vistas: [...s.logros.vistas, c] });
+  }
+  if (s.clase !== a.clase && fin(s.clase) && !s.logros.clase) lograr({ clase: true });
+  if (s.mesa?.fase === "encendida" && !s.enClase && !s.logros.propia) lograr({ propia: true });
+  if (logrado && !s.ficha && !s.enClase && s.fase !== "carga") {
+    const l = logrado;
+    logrado = null;
+    queueMicrotask(() => avisar(l));
+  }
+});
+/** Lleva a lo que sigue de cada tramo. */
+export const irATramo: Record<string, () => void> = {
+  conocer: () => {
+    const c = LAS_OCHO.find((x) => !ve().logros.vistas.includes(x)) ?? "cpu";
+    verDeCerca(PRODUCTOS.find((p) => p.categoria === c)!.id);
+  },
+  clase: () => irAClase(),
+  propia: () => (paraArmar(ve().carro).length === LAS_OCHO.length ? irAMesa() : abrirAsesoria("nueva")),
+};
+
 /** Todo lo que se abre sobre la escena, cerrado: solo puede haber una cosa a la vez. */
 const LIBRE = {
   panel: null,
@@ -347,6 +404,7 @@ export function reponer(L: Linea[]): void {
 export function vaciar(): void {
   pon({ carro: [] });
   mundo?.vaciar();
+  mundo?.dejarCarro();
 }
 /** Una computadora entera. `en`: la de la isla de la que salen sus cajas. */
 export function llevarTodo(ids: readonly string[], cambia: boolean, en?: IdEquipo): void {
@@ -459,6 +517,14 @@ export const yaPago = (): void => {
 export function irAEquipo(e: IdEquipo): void {
   pon({ ...LIBRE });
   mundo?.verEquipo(e);
+}
+
+/** Toma el carrito, o lo deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
+export function tomarODejar(): void {
+  const s = ve();
+  if (!mundo || s.ficha || s.mesa || s.fase !== "lista") return;
+  if (s.lleva) mundo.dejarCarro();
+  else mundo.tomarCarro();
 }
 
 // ───────── ajustes
@@ -593,6 +659,8 @@ export const avisosDelMundo = {
           : "Buenas. Aquí se paga; mira con calma.",
     );
   },
+  pideCarro: tomarODejar,
+  lleva: (lleva: boolean): void => pon({ lleva }),
   pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
 };

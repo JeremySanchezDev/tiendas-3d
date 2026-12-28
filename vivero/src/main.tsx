@@ -5,7 +5,7 @@ import "@fontsource/alegreya-sans/latin-700.css";
 import "@fontsource/alegreya-sans/latin-800.css";
 import "./estilos.css";
 import { createRoot } from "react-dom/client";
-import { hay3D } from "@motor/calidad";
+import { esTele, hay3D } from "@motor/calidad";
 import { cuidarFotos } from "@motor/red";
 import { Fallo } from "@motor/ui/Fallo";
 import { Resguardo } from "@motor/ui/Resguardo";
@@ -16,6 +16,7 @@ import { Tienda } from "./ui/Tienda";
 // todas las letras desde la portada: la cursiva del nombre científico se pedía al abrir la primera ficha y salía un momento con otra letra
 for (const f of document.fonts) f.load().catch(() => undefined);
 cuidarFotos();
+document.documentElement.toggleAttribute("data-tele", esTele(navigator.userAgent));
 if (!hay3D()) acc.useTienda.setState({ fase: "plana", motivo: "navegador" });
 createRoot(document.getElementById("raiz")!).render(
   <Resguardo

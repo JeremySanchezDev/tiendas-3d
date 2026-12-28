@@ -166,6 +166,13 @@ export const Brote = () => (
   </Trazo>
 );
 /** Alguien con sombrero, visto desde atrás. */
+/** Dos manos en la barra que empuja. */
+export const Manos = () => (
+  <Trazo>
+    <path d="M2.800 8.500h18.400M7 8.500v3.200M17 8.500v3.200" />
+    <path d="M4.800 5.800h4.400v5.400H4.800zM14.800 5.800h4.400v5.400h-4.400zM7 14.500v5M17 14.500v5" />
+  </Trazo>
+);
 export const Persona = () => (
   <Trazo>
     <path d="M4.600 7.900c2 1.300 4.500 1.900 7.400 1.900s5.400-.6 7.400-1.900" />
