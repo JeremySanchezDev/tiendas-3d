@@ -54,6 +54,7 @@ export interface Postura {
   sonrie?: number;
   /** la cámara, si se mira con sus propios ojos: sin cabeza que tape; de frente se ven solo las manos, y al bajar la vista, el cuerpo */ ojos?:
     PerspectiveCamera | undefined;
+  /** true si conversa o lee: baja las manos de delante de los ojos */ atenta?: boolean;
 }
 interface Esqueleto {
   huesos: [string, number, [number, number, number]][];
@@ -227,6 +228,7 @@ export class Persona {
   private mirada = { p: 0, v: 0 };
   private primera = true;
   private manos: Manos | null = null;
+  /** cuánto tiene las manos por delante de los ojos */ private alza = 1;
   private readonly tramos: [number, number, number] | null;
   /** la cabeza no se dibuja: la cámara está dentro */ private sinCabeza = false;
 
@@ -606,8 +608,9 @@ export class Persona {
     });
     // ── brazos: entre colgar a los lados y sujetar el carro
     let falta = -1;
+    this.alza = q.ojos ? lim(this.alza + (q.atenta ? -dt : dt) / 0.45, 0, 1) : 1;
     const e = this.agarra * this.agarra * (3 - 2 * this.agarra),
-      frente = q.ojos ? 1 - suave(0.62, 1.08, -q.ojos.rotation.x) : 0;
+      frente = q.ojos ? (1 - suave(0.62, 1.08, -q.ojos.rotation.x)) * suave(0, 1, this.alza) : 0;
     this.brazos.forEach((m, i) => {
       hijo(m.a, pec);
       const A = P[m.a]!,
@@ -925,13 +928,10 @@ export class Persona {
   /** Dónde va una mano por delante de los ojos: en su esquina de abajo de la vista, derecha y con la palma hacia dentro. Deja la muñeca en _u, los dedos en _w y el pulgar en _z. */
   private alFrente(o: PerspectiveCamera, L: number, i: number, braceo: number, s: number, c: number): void {
     const T = Math.tan((o.fov * Math.PI) / 360),
-      F = 0.37 + braceo * 0.15,
+      b = lim(braceo, -0.32, 0.32),
+      F = 0.37 + b * 0.15,
       aire = Math.sin(this.t * 1.55 + i * 0.6) * 0.0025;
-    _u.set(
-      L * Math.min(0.205, T * o.aspect * F * 0.74),
-      -T * 0.37 * (o.aspect < 1 ? 0.9 : 1.04) + braceo * 0.06 + aire,
-      -F,
-    );
+    _u.set(L * Math.min(0.205, T * o.aspect * F * 0.74), -T * 0.37 * (o.aspect < 1 ? 0.9 : 1.04) + b * 0.06 + aire, -F);
     _w.set(L * 0.14, 0.42, -1);
     _z.set(-L, 0.55, 0);
     for (const v of [_u, _w, _z]) {
