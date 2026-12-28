@@ -69,45 +69,92 @@ declare global {
   /** Lo que el documento pidió antes de que llegara la aplicación (index.html). */
   var adelanto: Record<string, Promise<Response | null>> | undefined;
 }
+/** Cada cuánto se mira si siguen llegando datos, y cuántas veces seguidas sin nada se aguantan. */
+const RONDA = 5000,
+  MUDAS = 4;
+const abiertas = new Set<AbortController>();
+let mudas = 0,
+  ronda: ReturnType<typeof setInterval> | undefined;
+/**
+ * Una conexión puede quedarse muda sin dar error, y se esperaría para siempre. Se vigilan todas juntas: con una red
+ * lenta es normal que un archivo aguarde su turno, pero no que no llegue nada de ninguno.
+ */
+async function vigilar<T>(baja: (corta: AbortSignal) => Promise<T>): Promise<T> {
+  const c = new AbortController(),
+    corte = new Promise<never>((_, no) => c.signal.addEventListener("abort", () => no(c.signal.reason)));
+  if (!abiertas.size) mudas = 0;
+  abiertas.add(c);
+  ronda ??= setInterval(() => {
+    if (++mudas < MUDAS) return;
+    mudas = 0;
+    for (const x of abiertas) x.abort(new TypeError("La descarga se quedó muda"));
+  }, RONDA);
+  try {
+    return await Promise.race([baja(c.signal), corte]);
+  } finally {
+    abiertas.delete(c);
+    if (!abiertas.size) {
+      clearInterval(ronda);
+      ronda = undefined;
+    }
+  }
+}
 /** Una respuesta solo se puede leer una vez: lo adelantado se recoge y se olvida. */
-async function pedir(url: string): Promise<Response> {
+async function pedir(url: string, signal: AbortSignal): Promise<Response> {
   const n = url.slice(url.lastIndexOf("/") + 1),
     ya = globalThis.adelanto?.[n];
   if (ya) delete globalThis.adelanto![n];
   const a = await ya,
-    r = a?.ok ? a : await fetch(url);
+    r = a?.ok ? a : await fetch(url, { signal });
+  mudas = 0;
   if (!r.ok) throw new Rechazo(url, r.status);
   return r;
+}
+/** Lee la respuesta por partes, para saber que siguen llegando. */
+async function leer(r: Response, signal: AbortSignal, llega?: (n: number) => void): Promise<Uint8Array<ArrayBuffer>> {
+  if (!r.body) return new Uint8Array(await r.arrayBuffer());
+  const lector = r.body.getReader(),
+    partes: Uint8Array[] = [];
+  // lo adelantado no lleva señal: se suelta aquí
+  signal.addEventListener("abort", () => void lector.cancel().catch(() => {}));
+  let n = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    mudas = 0;
+    partes.push(value);
+    n += value.length;
+    if (!signal.aborted) llega?.(n);
+  }
+  const t = new Uint8Array(n);
+  let o = 0;
+  for (const p of partes) {
+    t.set(p, o);
+    o += p.length;
+  }
+  return t;
 }
 /** Baja un archivo entero. `avance` recibe los bytes que van llegando; tras un corte, los repetidos no se cuentan otra vez. */
 export function bajar(url: string, avance?: (bytes: number) => void): Promise<ArrayBuffer> {
   let contados = 0;
-  return insistir(async () => {
-    const r = await pedir(url);
-    if (!r.body || !avance) return r.arrayBuffer();
-    const lector = r.body.getReader(),
-      partes: Uint8Array[] = [];
-    let n = 0;
-    for (;;) {
-      const { done, value } = await lector.read();
-      if (done) break;
-      partes.push(value);
-      n += value.length;
-      if (n > contados) {
-        avance(n - contados);
+  return insistir(() =>
+    vigilar(async (s) => {
+      const t = await leer(await pedir(url, s), s, (n) => {
+        if (n <= contados) return;
+        avance?.(n - contados);
         contados = n;
-      }
-    }
-    const t = new Uint8Array(n);
-    let o = 0;
-    for (const p of partes) {
-      t.set(p, o);
-      o += p.length;
-    }
-    return t.buffer;
-  });
+      });
+      return t.buffer;
+    }),
+  );
 }
-export const bajarBlob = (url: string): Promise<Blob> => insistir(async () => (await pedir(url)).blob());
+export const bajarBlob = (url: string): Promise<Blob> =>
+  insistir(() =>
+    vigilar(async (s) => {
+      const r = await pedir(url, s);
+      return new Blob([await leer(r, s)], { type: r.headers.get("content-type") ?? "" });
+    }),
+  );
 
 /** Una foto que no llegó se vuelve a pedir: el navegador no lo hace por su cuenta y deja el hueco. */
 export function cuidarFotos(): void {

@@ -81,6 +81,42 @@ describe("bajar con una conexión que se corta", () => {
     await expect(insistir(pide)).rejects.toBeInstanceOf(RangeError);
     expect(pide).toHaveBeenCalledTimes(1);
   });
+  it("si la conexión se queda muda, la suelta y vuelve a pedir", async () => {
+    const f = servidor(
+      () => new Promise<Response>(() => {}),
+      () => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(2)) })),
+      entera,
+    );
+    let n = 0;
+    const b = bajar("./recursos/a.bin", (m) => (n += m));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([...new Uint8Array(await b)]).toEqual([1, 2, 3, 4, 5]);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(n).toBe(5);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("con una red lenta, lo que aguarda su turno no se corta mientras llegue algo de otro archivo", async () => {
+    const gota = (): Response => {
+      let i = 0;
+      return new Response(
+        new ReadableStream({
+          pull: (c) =>
+            new Promise<void>((si) =>
+              setTimeout(() => {
+                if (++i > 6) c.close();
+                else c.enqueue(new Uint8Array(1));
+                si();
+              }, 12_000),
+            ),
+        }),
+      );
+    };
+    const f = servidor(gota, () => new Promise((si) => setTimeout(() => si(entera()), 80_000))),
+      b = Promise.all([bajar("./recursos/a.bin"), bajar("./recursos/b.bin")]);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect((await b).map((x) => x.byteLength)).toEqual([6, 5]);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
   it("sin red espera a que vuelva, y lo dice", async () => {
     const red = new EventTarget(),
       cambios: boolean[] = [],
