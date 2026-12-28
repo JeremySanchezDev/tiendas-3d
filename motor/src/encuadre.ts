@@ -24,7 +24,7 @@ export interface Parada {
   p: Punto;
   giro: number;
   mira: number;
-  /** pantalla tan angosta que la persona taparía la pieza: se mira desde sus ojos */ cerca: boolean;
+  /** pantalla tan angosta que la persona taparía la pieza, o tan baja que desde atrás todo se vería diminuto: se mira desde sus ojos */ cerca: boolean;
 }
 interface Pantalla {
   ancho: number;
@@ -33,6 +33,7 @@ interface Pantalla {
 }
 const PASO = 0.85,
   ANGOSTA = 600,
+  BAJA = 520,
   _o = new Vector3(),
   _b = new Vector3();
 
@@ -112,7 +113,7 @@ export function pose(
 ): Parada & { cabe: boolean } {
   const T = Math.tan((c.fov * Math.PI) / 360),
     t = T * c.aspect,
-    cerca = W < ANGOSTA && h.ancho >= W,
+    cerca = (W < ANGOSTA && h.ancho >= W) || H <= BAJA,
     d = vista.activa && !cerca ? vista.detras(c.aspect, 0) : null,
     p = j.retirado(lugar, giro),
     q = alcanzable(d ? { x: p.x - Math.cos(giro) * PASO, z: p.z + Math.sin(giro) * PASO } : p);

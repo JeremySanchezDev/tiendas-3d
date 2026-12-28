@@ -358,6 +358,27 @@ h2:focus,
 .barra-botones [aria-busy="true"] svg {
   opacity: 0.35;
 }
+/* mientras llega: una línea que corre bajo el botón */
+.barra-botones [aria-busy="true"] {
+  position: relative;
+  overflow: hidden;
+}
+.barra-botones [aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, var(--senal-2), transparent) no-repeat 0 0 / 45% 100%;
+  animation: llegando 0.9s linear infinite;
+}
+@keyframes llegando {
+  from {
+    background-position: -80% 0;
+  }
+  to {
+    background-position: 180% 0;
+  }
+}
 .mi-carrito {
   position: relative;
   display: flex;

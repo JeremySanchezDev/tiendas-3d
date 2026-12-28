@@ -263,6 +263,7 @@ export class Mundo {
     meta: null,
   };
   private readonly ojosAntes = new Vector3();
+  /** dónde se ve parado a quien visita */ private readonly pies = { x: 0, z: 0 };
   private hablante: IdPersona | null = null;
   private vecino: IdPersona | null = null;
   /** revisiones seguidas en que alguien espera y nadie le habla */ private callados = 0;
@@ -1515,6 +1516,8 @@ export class Mundo {
       c = this.etapa.camara;
     if (!g) return;
     const [x, z] = this.parado();
+    this.pies.x = x;
+    this.pies.z = z;
     if (this.vista.visible || this.mesa.activa) u.ojos.set(x, 1.55, z);
     else u.ojos.copy(c.position);
     const k = dt > 0 && u.ojos.distanceTo(this.ojosAntes) < 0.5 ? 1 / dt : 0;
@@ -1529,7 +1532,7 @@ export class Mundo {
     u.r = j.suelo.radio;
     u.v = j.v;
     u.meta = j.destino;
-    const r = g.paso(dt, u, c, this.vitrina.tapa);
+    const r = g.paso(dt, u, c, this.vitrina.tapa, this.vista.t > 0.5 && !this.mesa.activa ? this.pies : null);
     if ((r.x || r.z) && !j.sujeto && !this.llevar.cambiando) j.suelo.mover(j.p, r, 1);
     const G = this.globo;
     if (!G) return;

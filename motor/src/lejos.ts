@@ -58,6 +58,20 @@ export function despejado(o: Vector3, d: Vector3, sala: Tope, topes: readonly To
   return t;
 }
 
+/** Cuánto tapa alguien parado en `q` a la persona de `p`, mirada desde `c`: 0 nada, 1 la cubre. Solo cuenta quien está entre las dos. */
+export function tapa(c: { x: number; z: number }, p: { x: number; z: number }, q: { x: number; z: number }): number {
+  const dx = p.x - c.x,
+    dz = p.z - c.z,
+    L = Math.hypot(dx, dz);
+  if (L < 0.5) return 0;
+  const a = ((q.x - c.x) * dx + (q.z - c.z) * dz) / L,
+    lado = Math.abs((q.x - c.x) * dz - (q.z - c.z) * dx) / L;
+  if (a <= 0) return 0;
+  // visto de cerca ocupa más: lo que estorba a los lados se estrecha hacia la cámara, pero nunca es menos que medio cuerpo
+  const ancho = 0.28 + 0.3 * Math.min(1, a / L);
+  return (1 - suave(ancho, ancho + 0.22, lado)) * (1 - suave(L - 0.45, L - 0.2, a));
+}
+
 /** La cámara que acompaña a la persona desde atrás. Comparte la mirada con la primera persona: solo cambia desde dónde se mira, y por eso pasar de una a otra es un desplazamiento limpio. */
 export class VistaLejos {
   /** recorrido entre los ojos (0) y detrás de la persona (1) */ t = 0;

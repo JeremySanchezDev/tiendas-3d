@@ -15,6 +15,7 @@ import {
 } from "three";
 import type { Punto } from "./choques";
 import type { Etapa } from "./etapa";
+import { tapa } from "./lejos";
 import { gente } from "./materiales";
 import { abrirPaquete, type Malla } from "./paquete";
 import { type Cierre, type Mano, Persona, type Postura } from "./persona";
@@ -34,6 +35,7 @@ interface Cuerpo {
   casa: Scene;
   i: number;
   /** 0 invisible, 1 entera */ k: number;
+  /** cuánto se aparta de la vista por estar delante de quien visita */ quita: number;
   ve: boolean;
   saltado: boolean;
   manos: [Mano, Mano];
@@ -295,6 +297,7 @@ export class Gente {
           i,
           k: this.seVe(v.a.p.x, v.a.p.z) ? 0 : 1,
           ve: false,
+          quita: 0,
           saltado: true,
           manos,
           h: [0, 1].map(() => ({ g: "nada", k: { p: 0, v: 0 }, t: 0 })),
@@ -413,8 +416,8 @@ export class Gente {
     return s;
   }
 
-  /** Todos deciden, caminan y se colocan. Devuelve cuánto debe retroceder quien visita si alguien no tuvo a dónde apartarse. `oculta`: no se está dibujando la sala. */
-  paso(dt: number, u: Visitante, cam: PerspectiveCamera, oculta: boolean): Punto {
+  /** Todos deciden, caminan y se colocan. Devuelve cuánto debe retroceder quien visita si alguien no tuvo a dónde apartarse. `oculta`: no se está dibujando la sala. `yo`: dónde se ve a quien visita, si se le ve desde atrás. */
+  paso(dt: number, u: Visitante, cam: PerspectiveCamera, oculta: boolean, yo: Punto | null = null): Punto {
     const { L, vecinos } = this;
     if (!L.length) return this.retro;
     vecinos.paso(dt, u);
@@ -430,7 +433,10 @@ export class Gente {
       c.ve = !oculta && _f.intersectsSphere(_s);
       c.casa.visible = c.ve;
       c.k = Math.min(1, c.k + dt / 0.5);
-      const k = c.k * suave(0.3, 0.62, d);
+      const quita = yo && this.con !== v.id ? tapa(cam.position, yo, a.p) : 0;
+      c.quita += (quita - c.quita) * Math.min(1, dt * 9);
+      if (Math.abs(quita - c.quita) < 0.004) c.quita = quita;
+      const k = c.k * suave(0.3, 0.62, d) * (1 - 0.86 * c.quita);
       F.setComponent(i, c.ve ? k : 0);
       if (!c.ve) {
         c.saltado = true;
