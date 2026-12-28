@@ -80,6 +80,36 @@ describe.each(tiendas.flatMap((t) => ids.map((id) => [t, id] as const)))("%s: %s
     expect(contra).toBeGreaterThan(0.6);
     expect(dMax - dMin).toBeGreaterThan(0.22); // se ve que balancea
   });
+  it("dobla la rodilla al pasar, casi la estira al pisar y la cadera no da tirones", async () => {
+    const p = await trae(tienda, id),
+      q: Postura = { x: 0, z: 0, giro: 0, mira: 0, cabeceo: 0 },
+      P = (n: string): Vector3 => p.articulacion(n, new Vector3());
+    let dobla = 0,
+      recta = 9,
+      alto = 0,
+      tiron = 0,
+      y1 = 0,
+      y2 = 0;
+    for (let i = 0; i < 300; i++) {
+      q.z -= 0.95 * dt;
+      p.paso(dt, q);
+      const y = P("cadera").y;
+      if (i > 100) {
+        const a = P("piernaD").sub(P("musloD")).angleTo(P("pieD").sub(P("piernaD"))) * 57.3;
+        dobla = Math.max(dobla, a);
+        recta = Math.min(recta, a);
+        alto = Math.max(alto, P("pieD").y - p.talla.tobillo);
+        tiron = Math.max(tiron, Math.abs(y - 2 * y1 + y2) / dt / dt);
+      }
+      y2 = y1;
+      y1 = y;
+    }
+    expect(dobla).toBeGreaterThan(50);
+    expect(dobla).toBeLessThan(75);
+    expect(recta).toBeLessThan(16);
+    expect(alto).toBeGreaterThan(0.08); // el tobillo se despega del suelo
+    expect(tiron, "aceleración de la cadera, m/s²").toBeLessThan(6);
+  });
   it("ninguna tela une las dos piernas ni la manga con el cuerpo", async () => {
     const p = await trae(tienda, id),
       manos: [Mano, Mano] = [mano(), mano()],

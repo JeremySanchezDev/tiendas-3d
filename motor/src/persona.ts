@@ -12,6 +12,7 @@ import {
   Vector3,
   type Vector4,
 } from "three";
+import CICLOS from "./andar.json";
 import { Contorno } from "./contorno";
 import { materialGente, materialPlanta } from "./materiales";
 import type { Malla } from "./paquete";
@@ -33,7 +34,7 @@ export interface Mano {
 export type Cierre = readonly [number, number, number];
 /** Alrededor de una barra. */
 const AGARRE: Cierre = [0.75, 0.95, 0.5],
-  SUELTA: Cierre = [0, 0, 0];
+  /** colgando, los dedos se recogen solos */ SUELTA: Cierre = [0.2, 0.34, -0.12];
 export interface Postura {
   x: number;
   z: number;
@@ -80,11 +81,30 @@ const V = (x = 0, y = 0, z = 0): Vector3 => new Vector3(x, y, z),
   EY = V(0, 1, 0),
   EX = V(1, 0, 0),
   EZ = V(0, 0, 1);
+/** Un ciclo animado en Blender (arte/comun/andar.py). La fase 0 es cuando el talón toca el suelo. */
+type Ciclo = (typeof CICLOS)["paseo"];
+type Curva = Exclude<keyof Ciclo, "apoyo" | "zancada">;
+const { paseo: PASEO, trote: TROTE } = CICLOS as { paseo: Ciclo; trote: Ciclo };
+/** Valor de una curva en f. Las del cuerpo dan la vuelta; las del pie van de 0 a 1. */
+function lee(L: readonly number[], f: number, vuelta: boolean): number {
+  const n = vuelta ? L.length : L.length - 1,
+    x = (vuelta ? f - Math.floor(f) : lim(f, 0, 1)) * n,
+    i = Math.min(Math.floor(x), n - 1);
+  return mezcla(L[i]!, L[(i + 1) % L.length]!, x - i);
+}
+/** Entre el paseo (k = 0) y el trote (k = 1). */
+const curva = (c: Curva, f: number, k: number, vuelta = true): number =>
+  k <= 0
+    ? lee(PASEO[c], f, vuelta)
+    : k >= 1
+      ? lee(TROTE[c], f, vuelta)
+      : mezcla(lee(PASEO[c], f, vuelta), lee(TROTE[c], f, vuelta), k);
 /** Largo de cada paso según la rapidez (m/s, m), como al caminar o trotar de verdad. */
 const PASO: readonly (readonly [number, number])[] = [
-  [0, 0.28],
+  [0, 0.3],
   [0.5, 0.42],
-  [1.2, 0.62],
+  [0.95, 0.57],
+  [1.3, 0.66],
   [2.25, 0.84],
   [3.7, 1.16],
   [4.6, 1.36],
@@ -97,8 +117,14 @@ export function largoPaso(v: number): number {
   }
   return PASO.at(-1)![1];
 }
+/** Cuánto tiene la marcha de trote. */
+const trote = (v: number): number => suave(2.2, 4.2, v);
+/** Se acerca a cero en curva, no de golpe: la cadera nunca choca con el largo de la pierna. */
+const blando = (d: number): number => (d > 0.024 ? d : d < -0.024 ? 0 : (d + 0.024) ** 2 / 0.096);
+/** La diferencia más corta entre dos puntos del ciclo. */
+const vuelta = (d: number): number => d - Math.round(d);
 /** Lo que un pie recorre bajo el cuerpo mientras pisa. */
-const apoyo = (v: number): number => Math.min(0.8, largoPaso(v) * 1.2);
+const apoyo = (v: number): number => Math.min(0.8, largoPaso(v) * 2 * mezcla(PASEO.apoyo, TROTE.apoyo, trote(v)));
 
 const _d = V(),
   _e = V(),
@@ -144,8 +170,8 @@ interface Miembro {
 }
 
 /**
- * La persona en tercera persona. No lleva animaciones grabadas: los pies se plantan en el suelo y ahí se quedan hasta que les toca dar el paso
- * (por eso nunca resbalan), las piernas y los brazos se doblan para llegar a su sitio y el tronco compensa.
+ * Una persona entera. Camina con el ciclo animado en Blender, pero cada pie se planta en el suelo del mundo y ahí se queda hasta que le toca dar
+ * el paso: por eso nunca resbala, aunque frene, gire o vaya de lado. Las piernas y los brazos se doblan para llegar a su sitio.
  */
 export class Persona {
   readonly grupo = new Group();
@@ -161,10 +187,14 @@ export class Persona {
   private readonly piernas: Miembro[];
   private readonly brazos: Miembro[];
   private readonly manoRep: Quaternion[] = [];
-  /** eje de los nudillos y dirección de los dedos, en reposo */ private readonly filo: [Vector3, Vector3][] = [];
+  /** eje de los nudillos, dirección de los dedos y eje que acerca el pulgar a ellos, en reposo */ private readonly filo: [
+    Vector3,
+    Vector3,
+    Vector3,
+  ][] = [];
   private readonly cierre = [
-    [0, 0, 0],
-    [0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
   ];
   private readonly normal: MeshStandardMaterial;
   private readonly velo: MeshStandardMaterial;
@@ -201,7 +231,10 @@ export class Persona {
   private risa = 0;
   /** el bulto del cuerpo, para no meter los brazos en él */ readonly contorno: Contorno | null;
   /** cuánto mueve la cadera al andar: más quien la tiene ancha para sus hombros */ private readonly contoneo: number;
-  /** el antebrazo llega un poco después que el brazo */ private readonly vuelo = [0, 0];
+  /** en qué punto del ciclo va el cuerpo y cuánto se nota la marcha: 0 parada, 1 a paso normal */ private fase = 0;
+  private marcha = 0;
+  /** hasta qué punto del reloj dura el primer paso */ private sale = 0;
+  /** 1 de frente, 0 de lado, -1 hacia atrás */ private rumbo = 1;
   private readonly cola = { x: 0, vx: 0, z: 0, vz: 0 };
 
   constructor(m: Malla, map: Texture, nra: Texture) {
@@ -273,7 +306,11 @@ export class Persona {
         z = V(this.cara ? -b.lado * 0.35 : 0, 0, -1).normalize();
       z.addScaledVector(x, -x.dot(z)).normalize();
       this.manoRep.push(marco(x, z, new Quaternion()).invert());
-      this.filo.push([z.clone().multiplyScalar(b.lado), x.clone().multiplyScalar(-b.lado)]);
+      this.filo.push([
+        z.clone().multiplyScalar(b.lado),
+        x.clone().multiplyScalar(-b.lado),
+        V(-b.lado, 0.1, -0.1).cross(x).normalize(),
+      ]);
     }
     const pie = (): Pie => ({ x: 0, z: 0, g: 0, t: 1, dx: 0, dz: 0, dg: 0, a: 0, a0: 0, alto: 0 });
     this.pies = [pie(), pie()];
@@ -323,17 +360,22 @@ export class Persona {
       ux = v > 0.01 ? this.vx / v : 0,
       uz = v > 0.01 ? this.vz / v : 0,
       cruza = Math.abs(ux * c - uz * s),
-      corto = 1 - 0.42 * cruza,
-      paso = largoPaso(v) * corto,
+      corto = 1 - 0.42 * cruza, // de lado, pasos más cortos
+      ciclo = largoPaso(v) * corto * 2,
       ap = apoyo(v) * corto,
-      ciclo = paso * 2,
       aire = 1 - ap / ciclo,
-      f = v / ciclo,
-      [A, B] = this.pies; // de lado, pasos más cortos
+      // el primer paso sale antes: el otro pie está debajo del cuerpo, no delante
+      f = (v / ciclo) * (this.reloj < this.sale ? 1.35 : 1),
+      k = trote(v),
+      [A, B] = this.pies;
+    if (anda) this.rumbo = mezcla(this.rumbo, -ux * s - uz * c, this.anda ? hacia(0.12, dt) : 1);
+    const frente = Math.max(0, this.rumbo),
+      amplio = lim(ciclo / PASEO.zancada, 0, 1.2);
     if (anda) {
       if (!this.anda) {
         const atras = (p: Pie): number => (p.x - this.x) * ux + (p.z - this.z) * uz;
         this.reloj = atras(A) <= atras(B) ? -1e-6 : 0.5 - 1e-6;
+        this.sale = this.reloj + 0.5;
       } // sale primero el pie que quedó atrás
       const r = this.reloj;
       this.reloj += Math.max(f * dt, 1e-5);
@@ -341,9 +383,12 @@ export class Persona {
       if (Math.floor(this.reloj + 0.5) !== Math.floor(r + 0.5)) this.despegar(B);
     }
     this.anda = anda;
-    const delante = anda ? ap * 0.44 : 0,
-      ritmo = Math.max(anda ? f / aire : 0, 1 / 0.38),
-      corre = suave(2.4, 4.4, v);
+    // el cuerpo sigue el compás de los pies; si el reloj se corrige, lo alcanza sin saltar
+    this.marcha = mezcla(this.marcha, anda ? suave(0.1, 0.7, v) * Math.min(1.12, amplio) : 0, hacia(0.16, dt));
+    if (this.marcha < 0.03) this.fase = this.reloj - aire;
+    else this.fase += f * dt + vuelta(this.reloj - aire - this.fase - f * dt) * hacia(0.12, dt);
+    const delante = anda ? ap * 0.37 : 0,
+      ritmo = Math.max(anda ? f / aire : 0, 1 / 0.46);
     const lejos: number[] = [];
     this.pies.forEach((p, i) => {
       const [a, b] = this.lugar(i, anda ? this.talla.andando : this.talla.parada);
@@ -356,13 +401,15 @@ export class Persona {
         mz = this.z + this.vz * falta - a * S + b * C + uz * delante,
         mg = g + (i ? 0.07 : -0.07);
       if (p.t < 1) {
-        const e = p.t * p.t * (3 - 2 * p.t);
+        const e = curva("avance", p.t, k, false),
+          // un paso corto levanta menos el pie que una zancada
+          m = lim(Math.hypot(mx - p.dx, mz - p.dz) / PASEO.zancada, 0, 1.15) * frente,
+          suelta = 1 - suave(0, 0.45, p.t);
         p.x = mezcla(p.dx, mx, e);
         p.z = mezcla(p.dz, mz, e);
-        p.g = p.dg + giro(p.dg, mg) * e;
-        p.alto = (0.03 + 0.05 * suave(0.4, 2.2, v) + 0.11 * corre) * Math.sin(Math.PI * p.t ** 0.8);
-        const llega = 0.3 * suave(0.14, 0.36, delante);
-        p.a = mezcla(p.a0, llega, suave(0.2, 0.92, p.t)) - corre * 0.5 * Math.sin(Math.PI * Math.min(1, p.t * 1.5));
+        p.g = p.dg + giro(p.dg, mg) * suave(0.1, 0.9, p.t);
+        p.alto = Math.max(curva("alza", p.t, k, false) * m, 0.034 * (1 - frente * 0.5) * Math.sin(Math.PI * p.t));
+        p.a = curva("aire", p.t, k, false) * m + (p.a0 - curva("aire", 0, k, false) * m) * suelta;
         lejos[i] = 0;
         return;
       }
@@ -376,10 +423,19 @@ export class Persona {
       const dx = p.x - this.x - (a * c + b * s),
         dz = p.z - this.z - (-a * s + b * c);
       lejos[i] = Math.hypot(dx, dz) + Math.abs(giro(p.g, this.g)) * 0.12;
-      const fs = -Math.sin(p.g),
-        fc = -Math.cos(p.g),
-        va = dx * fs + dz * fc;
-      p.a = va > 0 ? 0.3 * suave(0.14, 0.36, va) : -0.8 * suave(0.1, 0.5, -va);
+      // llega de talón, asienta la planta y despega de la bola del pie
+      const va = -dx * Math.sin(p.g) - dz * Math.cos(p.g),
+        r = this.reloj - aire + (i ? 0.5 : 0),
+        // quien pisa un instante antes de tiempo está al principio del apoyo, no al final
+        ph = r - Math.floor(r),
+        q = anda ? curva("pisa", ph > 1 - aire / 2 ? 0 : (ph * ciclo) / ap, k, false) * amplio * frente : 0,
+        // si el cuerpo ya se fue muy adelante, el talón se levanta aunque no le tocara
+        lejano = anda ? -0.6 * suave(0.26, 0.52, -va) * frente : 0;
+      p.a = mezcla(
+        p.a,
+        q > 0 ? q * suave(0.02, 0.12, va) : Math.min(q * suave(0, 0.14, -va), lejano),
+        hacia(0.022, dt),
+      );
     });
     // al arrancar o cambiar de ritmo, el pie que se quedó atrás sale ya, y el reloj se pone en hora con él
     if (anda)
@@ -424,9 +480,7 @@ export class Persona {
     if (this.agarra < 0.002) this.agarra = 0;
     const { R, P, Q, n, pies } = this,
       [D, I] = pies,
-      corre = suave(2.4, 4.4, rap),
-      aD = D.t < 1 ? Math.sin(Math.PI * D.t) : 0,
-      aI = I.t < 1 ? Math.sin(Math.PI * I.t) : 0;
+      k_ = trote(rap);
     // ── pies en el sistema del cuerpo: el tobillo gira sobre el talón o sobre la punta, según cómo pise
     const tob: Vector3[] = [_t0, _t1],
       gp = [0, 0],
@@ -461,48 +515,48 @@ export class Persona {
       }
       muelle(des, des.a, 2.6, dt);
     }
-    const inclina =
-        0.02 * suave(0, 1, rap) +
+    const { fase, marcha: m_ } = this,
+      ru = this.rumbo,
+      cad_ = this.cara ? 1 + 0.7 * this.contoneo : 1,
+      inclina =
+        curva("inclina", fase, k_) * m_ * Math.max(0, ru) +
         0.055 * this.agarra +
-        0.1 * suave(1.8, 3.6, rap) +
         lim(this.ax * 0.012, -0.05, 0.07) +
         Math.sin(this.t * 1.55) * 0.004,
       do_ = this.doblez,
-      vaiven = lim((tob[1]!.z - tob[0]!.z) * 0.2, -0.15, 0.15),
-      cad_ = this.cara ? 1 + 0.7 * this.contoneo : 1,
-      ladeo = (aI - aD) * 0.035 * cad_ * suave(0.2, 1.2, rap) + des.p * (this.cara ? 0.052 : 0.038);
+      vaiven = curva("gira", fase, k_) * m_ * ru,
+      hombros = curva("pecho", fase, k_) * m_ * ru * mezcla(1, 0.3, this.agarra),
+      ladeo = curva("ladea", fase, k_) * m_ * cad_ * 0.85 + des.p * (this.cara ? 0.052 : 0.038);
     const cad = n.cadera!,
       col = n.columna!,
       pec = n.pecho!;
     Q[cad]!.setFromAxisAngle(EY, vaiven)
       .multiply(_q.setFromAxisAngle(EZ, ladeo))
       .multiply(_q.setFromAxisAngle(EX, -inclina * 0.35 - do_ * 0.86));
-    P[cad]!.set((aI - aD) * 0.016 * cad_ * suave(0.2, 1.2, rap) + des.p * 0.032 * talla.k, 0, R[cad]!.z + do_ * 0.05);
-    let y = talla.cadera - 0.01 * suave(0, 0.5, rap) - 0.034 * suave(1, 3.4, rap);
-    if (corre > 0 && this.anda) {
-      const ap = apoyo(rap) / (largoPaso(rap) * 2);
-      y += 0.026 * corre * Math.cos(4 * Math.PI * (this.reloj - (1.5 - ap) / 2));
-    }
+    P[cad]!.set(curva("lado", fase, k_) * m_ * cad_ + des.p * 0.032 * talla.k, 0, R[cad]!.z + do_ * 0.05);
+    // sube y baja dos veces por ciclo: más cuanto más larga es la zancada
+    const y = talla.cadera + curva("sube", fase, k_) * m_ * Math.max(1, m_) * talla.k;
     let techo = 9;
     this.piernas.forEach((m, i) => {
       _a.copy(R[m.a]!).sub(R[cad]!).applyQuaternion(Q[cad]!).add(P[cad]!);
       const p = tob[i]!,
         h2 = (_a.x - p.x) ** 2 + (_a.z - p.z) ** 2,
         L = (m.l1 + m.l2) * 0.996;
-      if (pies[i]!.t >= 1) techo = Math.min(techo, p.y + Math.sqrt(Math.max(0.05, L * L - h2)) - _a.y);
+      // la pierna que está por pisar también cuenta, cada vez más: así la cadera ya llega a su altura
+      techo = Math.min(techo, p.y + Math.sqrt(Math.max(0.05, L * L - h2)) - _a.y + (1 - pies[i]!.t) * 0.3);
     });
-    muelle(this.yCadera, Math.min(y, techo), 30, dt);
+    muelle(this.yCadera, techo - blando(techo - y), 55, dt);
     P[cad]!.y = Math.min(this.yCadera.p, techo + 0.002);
     const hijo = (i: number, p: number): void => {
       P[i]!.copy(R[i]!).sub(R[p]!).applyQuaternion(Q[p]!).add(P[p]!);
     };
     hijo(col, cad);
-    Q[col]!.setFromAxisAngle(EY, vaiven * 0.35)
+    Q[col]!.setFromAxisAngle(EY, mezcla(vaiven, hombros, 0.5))
       .multiply(_q.setFromAxisAngle(EZ, -ladeo * 0.4))
       .multiply(_q.setFromAxisAngle(EX, -inclina * 0.68 - do_ * 0.95));
     hijo(pec, col);
     // los hombros giran al revés que la cadera, y se quedan casi a nivel
-    Q[pec]!.setFromAxisAngle(EY, -vaiven * mezcla(0.75, 0.22, this.agarra) + this.pecho_.p)
+    Q[pec]!.setFromAxisAngle(EY, hombros + this.pecho_.p)
       .multiply(_q.setFromAxisAngle(EZ, -ladeo * mezcla(0.75, 0.5, this.agarra)))
       .multiply(_q.setFromAxisAngle(EX, -inclina - do_ + Math.sin(this.t * 1.55) * 0.006));
     // ── cabeza: sigue la mirada mientras no quede demasiado de lado
@@ -545,22 +599,21 @@ export class Persona {
       hijo(m.a, pec);
       const A = P[m.a]!,
         L = m.lado;
-      // el brazo va más hacia atrás que hacia delante; el codo apenas dobla detrás y se recoge delante, un instante más tarde
-      const va = L * (tob[1]!.z - tob[0]!.z) * suave(0.1, 0.6, rap);
-      this.vuelo[i] = mezcla(this.vuelo[i]!, va, hacia(0.055, dt));
-      const f_ = this.vuelo[i]!,
-        vaiv = 0.05 + va * 0.66 + Math.sin(this.t * 1.55 + i) * 0.006,
-        dobla = 0.2 + Math.max(0, -f_) * 0.62 + 0.9 * corre,
+      // va en contra de su pierna; el codo se recoge delante y casi se estira detrás, un instante más tarde
+      const fb = fase + (i ? 0.5 : 0),
+        f_ = curva("brazo", fb, k_) * m_ * ru,
+        vaiv = 0.05 * (1 - m_) - f_ + Math.sin(this.t * 1.55 + i) * 0.006,
+        dobla = mezcla(0.2, curva("codo", fb, k_), Math.min(1, m_)),
         ante = vaiv - dobla,
         abre = this.cara ? 0 : 0.03;
       _u.set(L * (0.13 + abre), -Math.cos(vaiv), Math.sin(vaiv));
-      _w.set(L * (0.02 + abre - Math.max(0, -f_) * 0.16), -Math.cos(ante), Math.sin(ante));
+      _w.set(L * (0.02 + abre - Math.max(0, f_) * 0.25), -Math.cos(ante), Math.sin(ante));
       _u.applyQuaternion(Q[pec]!).normalize();
       _w.applyQuaternion(Q[pec]!).normalize();
       const M = _g.copy(A).addScaledVector(_u, m.l1).addScaledVector(_w, m.l2);
-      _z.set(-L * 0.1, -0.3, -1)
-        .addScaledVector(_w, -(_w.x * -L * 0.1 + _w.y * -0.3 - _w.z))
-        .normalize();
+      // la palma mira al muslo y el pulgar, adelante
+      _z.set(L * (this.cara ? 0.22 : -0.1), -0.3, -1);
+      _z.addScaledVector(_w, -_w.dot(_z)).normalize();
       marco(_w, _z, _qr);
       _qr.multiply(this.manoRep[i]!);
       if (e > 0 && q.manijas) {
@@ -673,7 +726,7 @@ export class Persona {
   }
   /** Ojos, párpados, boca y el pelo recogido, que se queda atrás y vuelve. */
   private rostro(dt: number, q: Postura, rap: number, hijo: (i: number, p: number) => void): void {
-    const { Q, n, ojos, cola, t } = this,
+    const { Q, n, ojos, cola, t, fase } = this,
       cab = n.cabeza!,
       I = this.malla.morphTargetInfluences!;
     for (const k of [n.ojoD!, n.ojoI!]) {
@@ -695,7 +748,7 @@ export class Persona {
       mx = -this.mirada.p * 0.75 + lim(this.ax * 0.03, -0.2, 0.2),
       mz =
         lim(-this.cuello.v * 0.1 - this.w * 0.12, -0.5, 0.5) +
-        Math.sin(this.reloj * 2 * Math.PI) * 0.07 * suave(0.3, 1.2, rap);
+        Math.sin(fase * 2 * Math.PI) * 0.07 * suave(0.3, 1.2, rap);
     cola.vx += ((mx - cola.x) * 70 - cola.vx * 6) * h;
     cola.x += cola.vx * h;
     cola.vz += ((mz - cola.z) * 70 - cola.vz * 6) * h;
@@ -729,18 +782,19 @@ export class Persona {
       A = this.n[`dedos${l}`]!,
       B = this.n[`puntas${l}`]!,
       C = this.n[`pulgar${l}`]!,
-      [filo, largo] = this.filo[i]!,
+      [filo, largo, junta] = this.filo[i]!,
       c = this.cierre[i]!,
       pide = o && o.k > 0.3 ? (o.c ?? SUELTA) : SUELTA,
       vivo = Math.sin(this.t * 0.9 + i * 2.3) * 0.035;
     for (let k = 0; k < 3; k++)
       c[k] = mezcla(c[k]!, mezcla(pide[k]! + (k < 2 ? vivo : 0), AGARRE[k]!, e), hacia(k === 1 ? 0.13 : 0.09, dt));
+    c[3] = mezcla(c[3]!, pide === SUELTA ? 0.62 * (1 - e) : 0, hacia(0.12, dt));
     const { Q } = this;
     Q[A]!.copy(Q[mano]!).multiply(_q.setFromAxisAngle(filo, c[0]!));
     hijo(A, mano);
     Q[B]!.copy(Q[A]!).multiply(_q.setFromAxisAngle(filo, c[1]!));
     hijo(B, A);
-    Q[C]!.copy(Q[mano]!).multiply(_q.setFromAxisAngle(largo, c[2]!));
+    Q[C]!.copy(Q[mano]!).multiply(_q.setFromAxisAngle(junta, c[3]!)).multiply(_q.setFromAxisAngle(largo, c[2]!));
     hijo(C, mano);
   }
   /** Aparta la muñeca, el codo y el antebrazo del tronco. Trabaja con el cuerpo en reposo, que es donde está medido. */
