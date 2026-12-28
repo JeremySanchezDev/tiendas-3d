@@ -1,4 +1,5 @@
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { type Armada, sueltas } from "../datos/armadas";
 import { PRECIOS_DE } from "../datos/precios";
 import { type Linea, soles } from "@motor/dinero";
 import { copiarTexto } from "@motor/ui/copiar";
@@ -15,6 +16,7 @@ import {
   type Errores,
   mensaje,
   numeroPedido,
+  precioDe,
   SIN_DATOS,
   validar,
 } from "../datos/pedido";
@@ -26,16 +28,19 @@ import { Choques, useEquipo } from "./piezas";
 interface Hecho {
   numero: string;
   lineas: Linea[];
+  armadas: readonly Armada[];
   datos: Datos;
 }
 
 function Boleta({
   lineas,
+  armadas,
   datos,
   numero,
   pagado,
 }: {
   lineas: readonly Linea[];
+  armadas: readonly Armada[];
   datos: Datos;
   numero?: string;
   pagado?: boolean;
@@ -53,7 +58,16 @@ function Boleta({
         )}
       </p>
       <ul>
-        {lineas.map((l) => {
+        {armadas.map((a) => (
+          <li key={`a${a.k}`} className="boleta-pc">
+            <span>
+              Tu PC armada
+              <small>{a.ids.map((id) => producto(id).nombre).join(", ")}</small>
+            </span>
+            <span>{soles(precioDe(a))}</span>
+          </li>
+        ))}
+        {sueltas(lineas, armadas).map((l) => {
           const p = producto(l.id);
           return (
             <li key={l.id}>
@@ -118,6 +132,7 @@ function Formulario({
   const [e, setE] = useState<Errores>({}),
     form = useRef<HTMLFormElement>(null),
     E = useEquipo(),
+    armadas = useTienda((s) => s.armadas),
     malos = revisar(E).filter((c) => c.nivel === "error"),
     completa = !malos.length && !faltan(E).length,
     datos = completa ? d : { ...d, armada: false },
@@ -147,7 +162,7 @@ function Formulario({
       ((c instanceof RadioNodeList ? [...c].find((x) => !(x as HTMLInputElement).disabled) : c) as HTMLElement).focus();
       return;
     }
-    alSeguir({ numero: numeroPedido(new Date()), lineas, datos });
+    alSeguir({ numero: numeroPedido(new Date()), lineas, armadas, datos });
   };
   const campo = (k: (typeof CAMPOS)[number] | "referencia", nombre: string, auto: string, extra?: string) => {
     const m = k === "referencia" ? undefined : e[k];
@@ -256,7 +271,7 @@ function Formulario({
             </button>
           </div>
         )}
-        <Boleta lineas={lineas} datos={datos} />
+        <Boleta lineas={lineas} armadas={armadas} datos={datos} />
         <button type="submit" className="principal">
           {d.pago && d.pago !== "recibir" ? <>Ir a pagar {soles(t)}</> : <>Confirmar pedido por {soles(t)}</>}
         </button>
@@ -272,7 +287,7 @@ function Formulario({
 function Listo({ h }: { h: Hecho }) {
   const [copia, setCopia] = useState<"" | "si" | "no">(""),
     titulo = useRef<HTMLHeadingElement>(null),
-    texto = useMemo(() => mensaje(h.numero, h.lineas, h.datos), [h]);
+    texto = useMemo(() => mensaje(h.numero, h.lineas, h.datos, h.armadas), [h]);
   // el formulario quedó desplazado hasta el botón: el resultado se lee desde arriba
   useEffect(() => {
     const t = titulo.current!;
@@ -318,7 +333,7 @@ function Listo({ h }: { h: Hecho }) {
           />
         )}
         {/* quien se lleva una placa sin armar va a armarla: que practique antes */}
-        {!h.datos.armada && h.lineas.some((l) => producto(l.id).categoria === "placa") && (
+        {!h.datos.armada && sueltas(h.lineas, h.armadas).some((l) => producto(l.id).categoria === "placa") && (
           <div className="listo-armar">
             <p>¿La vas a armar tú? Practica antes en la mesa, paso a paso.</p>
             <button type="button" className="secundario" onClick={() => irAClase()}>
@@ -331,7 +346,7 @@ function Listo({ h }: { h: Hecho }) {
           Seguir en la tienda
         </button>
       </div>
-      <Boleta lineas={h.lineas} datos={h.datos} numero={h.numero} pagado />
+      <Boleta lineas={h.lineas} armadas={h.armadas} datos={h.datos} numero={h.numero} pagado />
     </div>
   );
 }
@@ -388,7 +403,7 @@ export function PanelCaja() {
             alVolver={() => setPaso({ t: "datos" })}
             suena={() => elMundo()?.sonido.cobra()}
           />
-          <Boleta lineas={paso.h.lineas} datos={paso.h.datos} numero={paso.h.numero} />
+          <Boleta lineas={paso.h.lineas} armadas={paso.h.armadas} datos={paso.h.datos} numero={paso.h.numero} />
         </div>
       )}
     </Dialogo>

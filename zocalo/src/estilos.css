@@ -1958,6 +1958,274 @@ h2:focus,
   }
 }
 
+/* ¿cómo quieres armarla?: el total a un lado y las tres formas; en el celular, una debajo de otra */
+.mesa[data-pregunta="true"] .mesa-pie {
+  grid-column: 1 / -1;
+}
+.mesa[data-pregunta="true"] .mesa-pie p {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
+}
+@media (max-width: 699px), (max-height: 520px) and (orientation: landscape) {
+  .mesa[data-pregunta="true"] .mesa-pie {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .mesa[data-pregunta="true"] .mesa-pie p {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    margin: 0;
+  }
+  .mesa[data-pregunta="true"] .mesa-pie .principal {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .mesa[data-pregunta="true"] .mesa-pie .secundario {
+    grid-row: 3;
+  }
+}
+
+/* ───────── elegir las piezas, junto a la mesa */
+.elegir {
+  position: fixed;
+  z-index: 6;
+  inset: auto 0 0 0;
+  height: 62dvh;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding-bottom: var(--seg-b);
+  background: var(--papel);
+  border-radius: 8px 8px 0 0;
+  box-shadow: var(--sombra);
+  animation: sube 0.4s var(--sale) backwards;
+}
+.elegir header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.15rem 0.3rem 0 1.1rem;
+}
+.elegir h2 {
+  flex: 1;
+  font-size: 1.2rem;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.carril {
+  display: flex;
+  gap: 2px;
+  padding: 0.25rem 0.75rem 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.carril button {
+  flex: 1 0 4.75rem;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 3.5rem;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 0.86rem;
+  font-weight: 560;
+  line-height: 1.15;
+  color: var(--tinta-2);
+}
+.carril svg {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.carril button[data-llevas="true"] {
+  background:
+    linear-gradient(135deg, var(--senal) 0 9px, #0000 9.7px) no-repeat,
+    var(--panel);
+  color: var(--tinta);
+}
+.carril button[data-choca="true"] {
+  background: var(--error-2);
+  color: var(--error);
+}
+.carril button[aria-current] {
+  box-shadow: inset 0 0 0 2.5px var(--tinta);
+  color: var(--tinta);
+}
+.elegir-lista {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--linea);
+}
+.elegir-ayuda {
+  padding: 0.7rem 1.1rem 0.6rem;
+  text-wrap: pretty;
+}
+.elegir-ayuda b {
+  font-weight: 680;
+}
+.elegir-mal {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.6rem 1.1rem;
+  background: var(--error-2);
+}
+.elegir-mal > svg {
+  flex: none;
+  color: var(--error);
+}
+.elegir-mal .enlace {
+  display: block;
+}
+.elegir h3 {
+  padding: 1rem 1.1rem 0.4rem;
+  font-weight: 640;
+  color: var(--tinta-2);
+}
+.elegir-lista li {
+  border-top: 1px solid var(--linea);
+}
+.opcion {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.6rem 1.1rem 0.65rem 0.8rem;
+  text-align: left;
+  line-height: 1.25;
+}
+.opcion .retrato {
+  width: 5rem;
+  height: 3.75rem;
+}
+.opcion-texto > * {
+  display: block;
+}
+.opcion-texto b {
+  font-weight: 680;
+}
+.opcion-texto small {
+  font-size: 0.9rem;
+  color: var(--tinta-2);
+}
+.opcion-texto > span {
+  margin-top: 0.2rem;
+  font-size: 0.93rem;
+}
+.opcion em {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+  font-size: 0.93rem;
+  font-style: normal;
+  color: var(--error);
+}
+.opcion em svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.opcion strong {
+  align-self: start;
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.opcion[aria-pressed="true"] {
+  background:
+    linear-gradient(135deg, var(--senal) 0 15px, #0000 15.7px) no-repeat,
+    var(--panel);
+}
+.elegir footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.6rem 0.75rem 0.65rem 1.1rem;
+  border-top: 1px solid var(--linea);
+  line-height: 1.2;
+}
+.elegir footer b {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.elegir footer span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.93rem;
+  color: var(--tinta-2);
+}
+.elegir footer span svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--bien);
+}
+.elegir footer .principal {
+  background: var(--senal);
+  color: var(--tinta);
+}
+@media (hover: hover) {
+  .opcion:not([aria-pressed="true"]):hover,
+  .carril button:not([data-llevas="true"], [data-choca="true"]):hover {
+    background: var(--panel);
+  }
+  .elegir footer .principal:hover {
+    background: var(--senal-2);
+  }
+}
+/* con ancho, al costado: la mesa queda entera a la vista */
+@media (min-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .elegir {
+    inset: calc(var(--margen) + 4rem + var(--seg-t)) calc(var(--margen) + var(--seg-r))
+      calc(var(--margen) + var(--seg-b)) auto;
+    width: min(27rem, 46vw);
+    height: auto;
+    padding-bottom: 0;
+    border-radius: 6px;
+  }
+}
+@media (min-width: 760px) and (min-height: 521px) {
+  .carril {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .elegir {
+    top: calc(0.5rem + var(--seg-t));
+    bottom: calc(0.5rem + var(--seg-b));
+    right: calc(0.5rem + var(--seg-r));
+    width: 50vw;
+  }
+  .carril button {
+    align-content: center;
+    min-height: 2.75rem;
+    flex-basis: auto;
+  }
+  .carril svg {
+    display: none;
+  }
+  .opcion {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+  .opcion .retrato {
+    width: 3.5rem;
+    height: 2.625rem;
+  }
+  .elegir footer {
+    padding-block: 0.35rem;
+  }
+}
+
 /* ───────── ajustes */
 .ajustes {
   position: fixed;
@@ -2743,6 +3011,72 @@ h2:focus,
 .faltan svg {
   width: 1.3125rem;
   height: 1.3125rem;
+}
+/* la que se armó en la mesa va entera, con sus piezas dentro */
+.armada {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  gap: 0.35rem 0.9rem;
+  align-items: center;
+  padding: 0.85rem 1rem 0.6rem 1.25rem;
+  background: linear-gradient(135deg, var(--senal) 0 17px, #0000 17.7px) no-repeat;
+  border-bottom: 1px solid var(--linea);
+}
+.armada .foto {
+  height: 5.25rem;
+  border-radius: 4px;
+}
+.armada h3 {
+  font-weight: 700;
+}
+.armada .menor {
+  display: flex;
+  gap: 0.35rem;
+}
+.armada .menor svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--bien);
+}
+.armada > strong {
+  align-self: start;
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.armada details {
+  grid-column: 1 / -1;
+}
+.armada summary {
+  min-height: 2.75rem;
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.armada details li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.15rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.armada details li :last-child {
+  white-space: nowrap;
+}
+.armada-pie {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.armada-pie .quitar {
+  margin-left: auto;
+}
+.boleta-pc small {
+  display: block;
+  line-height: 1.3;
+  color: var(--tinta-2);
 }
 .lineas > li {
   display: grid;

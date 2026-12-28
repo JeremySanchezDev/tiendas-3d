@@ -5,7 +5,6 @@ import { useVuelta } from "@motor/ui/foco";
 import { masCerca } from "@motor/ui/puntos";
 import { aciertos, dice, fin, FUENTES, hecho, NO_ENCIENDE, pasoDe, PASOS, tareaDe } from "../mesa/clase";
 import {
-  abrirAsesoria,
   abrirPanel,
   armarLaMia,
   cerrarPanel,
@@ -32,7 +31,6 @@ const Avance = ({ paso, lleno }: { paso: number; lleno: boolean }) => (
 /** La clase: qué se está haciendo, qué toca ahora y por qué. Se responde tocando la escena. */
 export function Clase() {
   const a = useTienda((s) => s.clase),
-    lleva = useTienda((s) => s.carro.length > 0),
     ref = useRef<HTMLElement>(null),
     titulo = useRef<HTMLHeadingElement>(null),
     sigue = useRef<HTMLButtonElement>(null),
@@ -171,18 +169,8 @@ export function Clase() {
               <button type="button" className="secundario" onClick={() => abrirPanel("clase")}>
                 Ver la guía
               </button>
-              <button
-                type="button"
-                className="principal"
-                onClick={() => {
-                  if (lleva) armarLaMia();
-                  else {
-                    salirDeClase();
-                    abrirAsesoria("nueva");
-                  }
-                }}
-              >
-                {lleva ? "Armar la mía" : "Elegir mis piezas"}
+              <button type="button" className="principal" onClick={armarLaMia}>
+                Armar la mía
               </button>
             </>
           ) : (

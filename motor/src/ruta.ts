@@ -18,6 +18,44 @@ export class Rejilla {
       for (let i = 0; i < this.nx; i++)
         this.abierta[j * this.nx + i] = suelo.holgura(l.x0 + i * paso, l.z0 + j * paso) >= margen ? 1 : 0;
   }
+  /** Casillas por las que se puede pasar. */
+  get abiertas(): number {
+    let n = 0;
+    for (const a of this.abierta) n += a;
+    return n;
+  }
+  /** Cambió algo a menos de `r` de ahí: se vuelve a medir solo ese trozo. */
+  rehacer(p: Punto, r: number): void {
+    const l = this.suelo.lim,
+      i0 = Math.max(0, Math.floor((p.x - r - l.x0) / this.paso)),
+      i1 = Math.min(this.nx - 1, Math.ceil((p.x + r - l.x0) / this.paso)),
+      j0 = Math.max(0, Math.floor((p.z - r - l.z0) / this.paso)),
+      j1 = Math.min(this.nz - 1, Math.ceil((p.z + r - l.z0) / this.paso));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++)
+        this.abierta[j * this.nx + i] = this.suelo.holgura(this.x(i), this.z(j)) >= this.margen ? 1 : 0;
+  }
+  /** Cuántas casillas se alcanzan caminando desde ahí. */
+  alcanza(p: Punto): number {
+    const { nx, nz, abierta } = this,
+      ini = this.cercana(p.x, p.z);
+    if (ini < 0) return 0;
+    const ya = new Uint8Array(nx * nz),
+      cola = [ini];
+    ya[ini] = 1;
+    let n = 0;
+    while (cola.length) {
+      const k = cola.pop()!,
+        i = k % nx;
+      n++;
+      for (const q of [i ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx])
+        if (q >= 0 && q < ya.length && abierta[q] && !ya[q]) {
+          ya[q] = 1;
+          cola.push(q);
+        }
+    }
+    return n;
+  }
   private x(i: number): number {
     return this.suelo.lim.x0 + i * this.paso;
   }

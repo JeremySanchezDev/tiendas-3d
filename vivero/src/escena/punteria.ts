@@ -1,9 +1,10 @@
 import { type PerspectiveCamera, Ray, Vector3 } from "three";
+import type { Aparcado } from "@motor/aparcado";
 import type { Punto } from "@motor/choques";
 import type { Selector } from "@motor/seleccion";
 import type { IdNota } from "../datos/notas";
 import type { IdPersona } from "../datos/personas";
-import { CABALLITO, PARQUEO, plano, type Mesa, type Unidad } from "../datos/plano";
+import { CABALLITO, plano, type Mesa, type Unidad } from "../datos/plano";
 
 /** Muebles que tapan el piso y las plantas de detrás. */
 interface Bloque {
@@ -109,16 +110,14 @@ const BLOQUES: Bloque[] = [
   { x0: TI.x - 0.36, x1: TI.x + 0.28, y0: 0.08, y1: 0.32, z0: J.z0 - 0.04, z1: J.z0 + 0.02, que: "nota", nota: "kene" },
 ];
 
-/** El carro en su sitio, mientras nadie lo lleva. */
-const CARRO: Bloque = {
-  x0: PARQUEO.x - PARQUEO.mx,
-  x1: PARQUEO.x + PARQUEO.mx,
-  y0: 0,
-  y1: 0.95,
-  z0: PARQUEO.z - PARQUEO.mz,
-  z1: PARQUEO.z + PARQUEO.mz,
-  que: "carro",
-};
+/** El carro donde lo dejaron: la caja recta que lo encierra, esté como esté girado. */
+function bloqueDe({ p, giro, m }: Aparcado): Bloque {
+  const s = Math.abs(Math.sin(giro)),
+    c = Math.abs(Math.cos(giro)),
+    x = m.mx * c + m.mz * s,
+    z = m.mx * s + m.mz * c;
+  return { x0: p.x - x, x1: p.x + x, y0: 0, y1: 0.95, z0: p.z - z, z1: p.z + z, que: "carro" };
+}
 const NDC = new Vector3();
 export function rayoDe(cam: PerspectiveCamera, x: number, y: number, ancho: number, alto: number): Ray {
   const o = new Vector3().setFromMatrixPosition(cam.matrixWorld);
@@ -155,12 +154,12 @@ export function apuntar(
   unidades: readonly Unidad[],
   tactil: boolean,
   gente: { quien: IdPersona; t: number } | null = null,
-  parqueado = false,
+  carro: Aparcado | null = null,
 ): Bajo {
   const a = sel.lanza(r, tactil ? 0.02 : 0, 16);
   let t = Infinity,
     b: Bloque | null = null;
-  for (const q of parqueado ? [...BLOQUES, CARRO] : BLOQUES) {
+  for (const q of carro ? [...BLOQUES, bloqueDe(carro)] : BLOQUES) {
     const d = choca(r, q);
     if (d < t) {
       t = d;

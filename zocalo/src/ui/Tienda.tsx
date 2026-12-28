@@ -127,10 +127,20 @@ function Aviso() {
                   ? abrirPanel(a.accion)
                   : a.accion === "mesa"
                     ? irAMesa()
-                    : deshacer()
+                    : a.accion === "caja"
+                      ? irACaja()
+                      : deshacer()
               }
             >
-              {{ carrito: "Ver carrito", mesa: "Armarla", deshacer: "Deshacer", meta: "Ver mi meta" }[a.accion]}
+              {
+                {
+                  carrito: "Ver carrito",
+                  mesa: "Armarla",
+                  deshacer: "Deshacer",
+                  meta: "Ver mi meta",
+                  caja: "Ir a la caja",
+                }[a.accion]
+              }
             </button>
           )}
           <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
@@ -188,14 +198,11 @@ function Pie() {
     const aprender = empezada(clase) ? "Seguir con la clase" : "Aprender a armar";
     return (
       <div className="pie accion">
-        {n > 0 && (
-          <button type="button" className="principal" onClick={irAMesa}>
-            <Armar />
-            Armar aquí
-          </button>
-        )}
-        <button type="button" className={n ? "secundario" : "principal"} onClick={() => irAClase()}>
-          {n ? null : <Armar />}
+        <button type="button" className="principal" onClick={irAMesa}>
+          <Armar />
+          Armar mi PC
+        </button>
+        <button type="button" className="secundario" onClick={() => irAClase()}>
           {aprender}
         </button>
       </div>
@@ -338,7 +345,7 @@ function Taller() {
             sonido: s.ajustes.sonido,
             lejos: s.ajustes.lejos,
             recursos: "./recursos/",
-            carro: s.carro,
+            carro: [], // se cuadra al conectar, con lo suelto y lo armado
           },
           { ...avisosDelMundo, palanca },
         );
@@ -347,7 +354,7 @@ function Taller() {
       m.globo = globo.current;
       await m.cargar();
       if (!vivo) return;
-      conectar(m, s.carro);
+      conectar(m);
       m.empezar();
       if (useTienda.getState().panel) m.pausar(true);
     })().catch((e: unknown) => {

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { cifra, soles } from "@motor/dinero";
+import { cifra, type Linea, soles } from "@motor/dinero";
+import { sueltas } from "../datos/armadas";
 import { type Choque, encaja, enLista, paraArmar } from "../datos/compat";
 import { CATEGORIAS, type Categoria, type Producto, producto } from "../datos/productos";
 import { llevarTodo, TOPE, useTienda, vaciar } from "../tienda";
@@ -82,9 +83,15 @@ export function Cantidad({
   );
 }
 
+/** Lo que lleva en cajas, sin lo que ya va armado. */
+export function useCajas(): Linea[] {
+  const carro = useTienda((s) => s.carro),
+    armadas = useTienda((s) => s.armadas);
+  return useMemo(() => sueltas(carro, armadas), [carro, armadas]);
+}
 /** Las piezas que irían a la mesa con lo que se lleva ahora. */
 export function useEquipo(): Producto[] {
-  const carro = useTienda((s) => s.carro);
+  const carro = useCajas();
   return useMemo(() => paraArmar(carro), [carro]);
 }
 export function Choques({ L }: { L: readonly Choque[] }) {
@@ -125,10 +132,9 @@ export function Encaje({ p }: { p: Producto }) {
 
 /** Llevarse una computadora entera, sin perder por sorpresa lo que ya había en el carrito. */
 export function LlevarTodo({ ids, en, alLlevar }: { ids: readonly string[]; en?: IdEquipo; alLlevar?(): void }) {
-  const hay = useTienda((s) => s.carro.length > 0),
-    igual = useTienda(
-      (s) => s.carro.length === ids.length && ids.every((id) => s.carro.some((l) => l.id === id && l.n === 1)),
-    ),
+  const cajas = useCajas(),
+    hay = cajas.length > 0,
+    igual = cajas.length === ids.length && ids.every((id) => cajas.some((l) => l.id === id && l.n === 1)),
     lleva = (cambia: boolean): void => {
       alLlevar?.();
       llevarTodo(ids, cambia, en);

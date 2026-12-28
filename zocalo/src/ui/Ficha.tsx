@@ -12,10 +12,10 @@ import { CATEGORIAS, datos, producto, type Producto } from "../datos/productos";
 import { resultado } from "../mesa/armado";
 import { cerrarEquipo, cerrarFicha, echar, elMundo, TOPE, useTienda, verDeCerca } from "../tienda";
 import { Cerrar, Equipo, Girar } from "./iconos";
-import { Cantidad, CORTO, ella, Encaje, LlevarTodo, Precio, Retrato } from "./piezas";
+import { Cantidad, CORTO, ella, Encaje, LlevarTodo, Precio, Retrato, useCajas } from "./piezas";
 
 function Comprar({ p }: { p: Producto }) {
-  const carro = useTienda((s) => s.carro),
+  const carro = useCajas(),
     plana = useTienda((s) => s.fase === "plana"),
     [n, setN] = useState(1),
     llevas = cuantos(carro, p.id),

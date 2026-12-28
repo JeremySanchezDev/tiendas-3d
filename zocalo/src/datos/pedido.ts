@@ -1,5 +1,6 @@
 import { type Linea, soles, total, unidades } from "@motor/dinero";
 import { type ComoPaga, describe, SIN_PAGO, validarPago } from "@motor/pagos";
+import { type Armada, sueltas } from "./armadas";
 import { producto } from "./productos";
 export type Entrega = "recojo" | "envio";
 export interface Datos extends ComoPaga {
@@ -37,6 +38,12 @@ export function cuenta(L: readonly Linea[], e: Entrega, armada = false): Cuenta 
     armado = L.length && armada ? ARMADO : 0;
   return { sub, envio, armado, total: sub + envio + armado };
 }
+/** Lo que suman las piezas de una computadora armada. */
+export const precioDe = (a: Armada): number =>
+  total(
+    a.ids.map((id) => ({ id, n: 1 })),
+    (id) => producto(id).precio,
+  );
 export type Errores = Partial<Record<keyof Datos, string>>;
 const limpio = (t: string): string => t.replace(/\s+/g, " ").trim();
 export function limpiar(d: Datos): Datos {
@@ -66,14 +73,15 @@ export function numeroPedido(f: Date, azar: () => number = Math.random): string 
     d = (n: number): string => String(n).padStart(2, "0");
   return `Z${d(f.getDate())}${d(f.getMonth() + 1)}-${Array.from({ length: 3 }, () => A[Math.min(A.length - 1, Math.floor(azar() * A.length))]).join("")}`;
 }
-export function mensaje(n: string, L: readonly Linea[], crudo: Datos): string {
+export function mensaje(n: string, L: readonly Linea[], crudo: Datos, A: readonly Armada[] = []): string {
   const d = limpiar(crudo),
     c = cuenta(L, d.entrega, d.armada),
     T = [
       `*Pedido ${n}, Tornillo Suelto*`,
       `A nombre de ${d.nombre}`,
       "",
-      ...L.map((l) => {
+      ...A.flatMap((a) => [`PC ya armada: ${soles(precioDe(a))}`, ...a.ids.map((id) => `   ${producto(id).nombre}`)]),
+      ...sueltas(L, A).map((l) => {
         const p = producto(l.id);
         return `${l.n} × ${p.nombre}: ${soles(p.precio * l.n)}`;
       }),

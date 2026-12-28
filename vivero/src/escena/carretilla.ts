@@ -53,7 +53,6 @@ export class Carretilla {
   private clave = 1;
   private tiembla = 0;
   /** cambió algo que afecta a su sombra */ sucia = true;
-  /** tamaño mientras aparece o se guarda */ escala = 1;
   private ultimo = new Vector3(1e9, 0, 0);
   alCaer: ((fuerza: number) => void) | null = null;
   quieto = false;
@@ -169,7 +168,6 @@ export class Carretilla {
     this.carga.push(c);
     this.sucia = true;
     if (desde) {
-      this.grupo.scale.setScalar(1); // la pose de lo que llega se mide con el carro a su tamaño
       this.grupo.updateMatrixWorld(true);
       _m.copy(this.bandeja.matrixWorld).invert();
       c.de.p.copy(desde.p).applyMatrix4(_m);
@@ -286,7 +284,6 @@ export class Carretilla {
           q.malla.quaternion.copy(_p.q);
         }
     }
-    this.encoger();
     _v.set(j.p.x, this.giro, j.p.z);
     if (vivo || this.sucia || _v.distanceToSquared(this.ultimo) > 1e-7 || this.alza > 0.001) {
       this.ultimo.copy(_v);
@@ -299,22 +296,9 @@ export class Carretilla {
   get levantada(): number {
     return this.alza;
   }
-  /** Mientras el carro aparece, lo que vuela hacia él conserva su tamaño y su camino. */
-  private encoger(): void {
-    const e = Math.max(0.001, this.escala);
-    this.grupo.scale.setScalar(e);
-    for (const q of this.carga) {
-      const o = q.malla;
-      if (q.fase !== "vuela") continue;
-      if (q.t <= 0) o.position.copy(q.de.p);
-      if (e === 1) {
-        if (q.dentro) o.scale.setScalar(1);
-        continue;
-      }
-      o.position.add(this.bandeja.position).add(this.cuerpo.position).divideScalar(e);
-      o.position.sub(this.bandeja.position).sub(this.cuerpo.position);
-      o.scale.setScalar((q.dentro ? 1 : Math.max(0.001, 1 - suave(0.45, 1, q.t))) / e);
-    }
+  /** Parado donde lo dejaron, su sombra es una más de la sala; al empujarlo la lleva consigo. */
+  fijar(si: boolean): void {
+    this.grupo.traverse((o) => (o.castShadow = si));
   }
   /** Dónde van las manos ahora mismo: derecha e izquierda. */
   asas(): readonly [Manija, Manija] {

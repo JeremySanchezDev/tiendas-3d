@@ -78,6 +78,14 @@ export type OrdenMesa =
   | { t: "abrir" }
   | { t: "desarmar" }
   | { /** en la clase: poner la pieza que toca */ t: "ponla" };
+/** Una computadora armada, suelta de la mesa. Se apoya acostada, con el vidrio hacia arriba. */
+export interface Torre {
+  grupo: Group;
+  /** mallas hechas solo para ella: se liberan con ella */ propias: BufferGeometry[];
+  /** largo, alto y ancho acostada */ medida: [number, number, number];
+  p: Vector3;
+  q: Quaternion;
+}
 interface Sitio {
   p: Vector3;
   q: Quaternion;
@@ -479,6 +487,55 @@ export class Mesa {
     this.grupo.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = si && o.material !== this.vidrio;
     });
+  }
+  /** La computadora recién armada sale entera de la mesa: queda una copia lista para el carrito y la mesa, libre. */
+  entregar(): Torre | null {
+    const o = this.de("gabinete");
+    if (!o || this.suyo || this.fase !== "encendida") return null;
+    const G = GABINETES[o.id]!,
+      g = o.cuerpos[0]!.g,
+      copia = g.clone(true),
+      grupo = new Group(),
+      propias: BufferGeometry[] = [];
+    g.updateWorldMatrix(true, true);
+    // los cables y las mangueras se deforman con la mesa: la copia se queda con los suyos
+    for (const x of this.objs.values())
+      if (x.mangas) {
+        const m = this.grupo.children.find((c) => c instanceof Mesh && c.geometry === x.mangas!.geo);
+        if (!m) continue;
+        const n = m.clone();
+        n.matrix.copy(g.matrixWorld).invert().multiply(m.matrixWorld).decompose(n.position, n.quaternion, n.scale);
+        copia.add(n);
+      }
+    copia.traverse((m) => {
+      if (!(m instanceof Mesh) || m.frustumCulled) return;
+      m.geometry = (m.geometry as BufferGeometry).clone();
+      propias.push(m.geometry as BufferGeometry);
+    });
+    copia.position.set(-G.fondo / 2, 0, -G.alto / 2);
+    copia.quaternion.identity();
+    grupo.add(copia);
+    const p = new Vector3(G.fondo / 2, 0, G.alto / 2).applyMatrix4(g.matrixWorld),
+      q = g.getWorldQuaternion(new Quaternion());
+    this.quiere = [];
+    // la copia ocupa su lugar en el mismo cuadro: la original se quita sin despedirse
+    const si = this.activa;
+    this.activa = false;
+    this.limpiar();
+    this.activa = si;
+    this.a = VACIO;
+    this.avisar();
+    return { grupo, propias, medida: [G.fondo, G.ancho, G.alto], p, q };
+  }
+  /** Una que ya estaba armada vuelve a la mesa, abierta y con todo en su sitio. */
+  recibir(ids: readonly string[]): void {
+    if (this.suyo) return;
+    this.limpiar();
+    this.quiere = [...ids];
+    let a = traer(VACIO, ids).a;
+    for (let s = siguiente(a); s; s = siguiente(a)) a = poner(a, s.clave);
+    this.a = a;
+    void this.montar(0);
   }
   /** Las piezas que lleva la persona. Las nuevas salen de su caja recién al acercarse a la mesa. */
   traer(ids: readonly string[]): void {

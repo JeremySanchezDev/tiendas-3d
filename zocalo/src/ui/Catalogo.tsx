@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { desliza } from "@motor/ui/desliza";
 import { cuantos, soles } from "@motor/dinero";
 import { Dialogo } from "@motor/ui/Dialogo";
+import { dentroDe } from "../datos/armadas";
 import { BREVE, encaja } from "../datos/compat";
 import {
   CATEGORIAS,
@@ -27,16 +28,21 @@ import { Alerta, Lupa, Mas, Tipo } from "./iconos";
 import { Cantidad, Retrato, useEquipo, VARIAS } from "./piezas";
 
 /** Lo que choca con lo que ya se lleva, si choca. */
-const pega = (p: Producto, E: readonly Producto[]): string | null => {
+export const pega = (p: Producto, E: readonly Producto[]): string | null => {
   const c = encaja(p, E).find((x) => x.nivel === "error");
   return c ? BREVE[c.regla] : null;
 };
 function Articulo({ p, choca }: { p: Producto; choca: string | null }) {
-  const n = useTienda((s) => cuantos(s.carro, p.id)),
+  const n = useTienda((s) => cuantos(s.carro, p.id) - dentroDe(s.armadas, p.id)),
     otra = useTienda((s) =>
       CATEGORIAS[p.categoria].tope > 1
         ? undefined
-        : s.carro.find((l) => l.id !== p.id && producto(l.id).categoria === p.categoria)?.id,
+        : s.carro.find(
+            (l) =>
+              l.id !== p.id &&
+              producto(l.id).categoria === p.categoria &&
+              cuantos(s.carro, l.id) > dentroDe(s.armadas, l.id),
+          )?.id,
     ),
     enMesa = useTienda((s) => !!s.mesa);
   // desde la mesa se viene por una pieza: al elegirla se vuelve a ella

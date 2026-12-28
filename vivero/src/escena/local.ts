@@ -1,9 +1,9 @@
 import { Vector3 } from "three";
 import { CUERPO } from "@motor/andante";
-import { type Punto, Suelo } from "@motor/choques";
+import { type Obstaculo, type Punto, Suelo } from "@motor/choques";
 import type { Local, Puesto } from "@motor/vecinos";
 import type { Lugar } from "../datos/personas";
-import { CABALLITO, limites, medidas, obstaculos, PARQUEO, plano, RADIO, type Unidad } from "../datos/plano";
+import { CABALLITO, limites, medidas, obstaculos, plano, RADIO, type Unidad } from "../datos/plano";
 
 const S = plano.sala,
   C = plano.caja,
@@ -79,8 +79,8 @@ const ESPERA: Puesto[] = [
 ].map(([x, z, g]) => ({ p: { x: x!, z: z! }, giro: Math.PI * g!, lugar: null, mira: [], toca: [] }));
 const PUERTA: Punto = { x: S.x0 + 0.5, z: 0 };
 /** El vivero, como lo ve su gente. Quien cobra arregla las macetas del mostrador y pasa al centro para atender. */
-export function local(U: readonly Unidad[]): Local {
-  const suelo = new Suelo(limites, [...obstaculos(), PARQUEO], CUERPO),
+export function local(U: readonly Unidad[], carro: readonly Obstaculo[] = []): Local {
+  const suelo = new Suelo(limites, [...obstaculos(), ...carro], CUERPO),
     tras = C.z + C.fondo / 2 + 0.06,
     en = plano.decoracion.filter((d) => Math.abs(d.x - C.x) < C.ancho / 2 && Math.abs(d.z - C.z) < C.fondo / 2),
     toca = en

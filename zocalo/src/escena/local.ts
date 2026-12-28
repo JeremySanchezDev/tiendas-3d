@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
 import { CUERPO } from "@motor/andante";
-import { type Punto, Suelo } from "@motor/choques";
+import { type Obstaculo, type Punto, Suelo } from "@motor/choques";
 import { lim } from "@motor/suave";
 import type { Local, Puesto } from "@motor/vecinos";
 import type { Lugar } from "../datos/personas";
-import { cajas, limites, medidas, obstaculos, plano, PARQUEO, poseEquipo, RADIO, type Unidad } from "../datos/plano";
+import { cajas, limites, medidas, obstaculos, plano, poseEquipo, RADIO, type Unidad } from "../datos/plano";
 
 const S = plano.sala,
   I = plano.isla,
@@ -76,8 +76,8 @@ const ESPERA: Puesto[] = [
 /** La puerta de la calle. */
 const PUERTA: Punto = { x: S.x0 + 0.45, z: 0 };
 /** La tienda, como la ve su gente. El cajero va de la registradora al centro del mostrador. */
-export function local(U: readonly Unidad[]): Local {
-  const suelo = new Suelo(limites, [...obstaculos(), PARQUEO], CUERPO);
+export function local(U: readonly Unidad[], carro: readonly Obstaculo[] = []): Local {
+  const suelo = new Suelo(limites, [...obstaculos(), ...carro], CUERPO);
   return {
     suelo,
     sitios: puestos(U, suelo),

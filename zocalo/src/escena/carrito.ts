@@ -1,4 +1,14 @@
-import { type BufferGeometry, Group, type Material, Matrix4, Mesh, Quaternion, type Texture, Vector3 } from "three";
+import {
+  type BufferGeometry,
+  Group,
+  type Material,
+  Matrix4,
+  Mesh,
+  type Object3D,
+  Quaternion,
+  type Texture,
+  Vector3,
+} from "three";
 import type { Bandeja, Forma, MedidasBandeja, Pose } from "@motor/fisica";
 import type { Malla } from "@motor/paquete";
 import type { Guia } from "@motor/llevar";
@@ -7,6 +17,7 @@ import { materialPlanta } from "@motor/materiales";
 import { entraSale, giro, hacia, lim, mezcla, suave } from "@motor/suave";
 import { cajas } from "../datos/plano";
 import { esDe, producto } from "../datos/productos";
+import type { Torre } from "./mesa";
 
 type Fase = "vuela" | "cae" | "quieta" | "sale";
 /** Dónde queda una caja: centro de su base, giro y alto que ocupa. */
@@ -17,7 +28,9 @@ export interface Sitio {
 interface Carga {
   clave: number;
   producto: string;
-  malla: Mesh;
+  malla: Object3D;
+  /** lo que ocupa: ancho, alto y fondo */ medida: readonly [number, number, number];
+  /** una computadora ya armada, y cuál */ torre?: { k: number; propias: BufferGeometry[] };
   fase: Fase;
   t: number;
   de: Pose;
@@ -42,6 +55,8 @@ export const forma = (id: string): Forma => {
   const [ancho, alto, fondo] = cajas[id]!;
   return { t: "caja", ancho, alto, fondo, masa: Math.max(0.2, ancho * alto * fondo * 260) };
 };
+const formaDe = (c: Pick<Carga, "producto" | "medida" | "torre">): Forma =>
+  c.torre ? { t: "caja", ancho: c.medida[0], alto: c.medida[1], fondo: c.medida[2], masa: 9 } : forma(c.producto);
 const esGabinete = (id: string): boolean => esDe(producto(id), "gabinete");
 
 /** Alturas de lo que ya hay en la bandeja, en celdas de un centímetro. */
@@ -180,7 +195,6 @@ export class Carrito {
   private clave = 1;
   private tiembla = 0;
   /** cambió algo que afecta a su sombra */ sucia = true;
-  /** tamaño mientras aparece o se guarda */ escala = 1;
   private ultimo = new Vector3(1e9, 0, 0);
   alCaer: ((fuerza: number) => void) | null = null;
   quieto = false;
@@ -253,7 +267,7 @@ export class Carrito {
     this.fisica = f;
     for (const c of this.carga)
       if (c.fase === "quieta" && !c.abajo) {
-        f.poner(c.clave, forma(c.producto), c.malla.position, c.malla.quaternion);
+        f.poner(c.clave, formaDe(c), c.malla.position, c.malla.quaternion);
         c.fase = "cae";
       }
   }
@@ -274,16 +288,46 @@ export class Carrito {
       }
       return { p, q };
     }
-    const A = new Alturas(m);
-    for (const c of this.carga) {
-      if (c.abajo || !c.dentro || c.fase === "sale") continue;
-      const s = c.fase === "vuela" ? c.a : { p: c.malla.position, q: c.malla.quaternion };
-      A.suma(s.p, s.q, cajas[c.producto]!);
-    }
-    const l = A.lugar(cajas[id]!);
+    const l = this.alturas().lugar(cajas[id]!);
     if (!l) return null;
     const q = new Quaternion().setFromAxisAngle(ARRIBA, l.giro).multiply(ACOSTAR);
     return { q, p: new Vector3(l.x, l.y + fo / 2, l.z).sub(_v.set(0, al / 2, 0).applyQuaternion(q)) };
+  }
+  private alturas(): Alturas {
+    const A = new Alturas(this.m);
+    for (const c of this.carga) {
+      if (c.abajo || !c.dentro || c.fase === "sale") continue;
+      const s = c.fase === "vuela" ? c.a : { p: c.malla.position, q: c.malla.quaternion };
+      A.suma(s.p, s.q, c.medida);
+    }
+    return A;
+  }
+  /** La computadora armada pasa de la mesa a la bandeja, acostada y con el vidrio hacia arriba. Devuelve false si no cabe a la vista. */
+  ponerTorre(k: number, t: Torre): boolean {
+    const [an, al, fo] = t.medida,
+      l = this.alturas().lugar([an, fo, al]);
+    return this.sumar(
+      "",
+      t.grupo,
+      t.medida,
+      l && { p: new Vector3(l.x, l.y, l.z), q: new Quaternion().setFromAxisAngle(ARRIBA, l.giro) },
+      { p: t.p, q: t.q },
+      0,
+      false,
+      { k, propias: t.propias },
+    );
+  }
+  /** Se queda solo con estas computadoras armadas. */
+  dejarTorres(K: readonly number[]): void {
+    for (const c of this.carga)
+      if (c.torre && !K.includes(c.torre.k) && c.fase !== "sale") {
+        this.fisica?.quitar(c.clave);
+        c.fase = "sale";
+        c.t = 0;
+      }
+  }
+  tieneTorre(k: number): boolean {
+    return this.carga.some((c) => c.torre?.k === k && c.dentro && c.fase !== "sale");
   }
   /** Añade una caja. `desde` es su sitio en el mundo; sin él aparece ya colocada. Devuelve false si ya no cabe a la vista. */
   poner(id: string, desde?: { p: Vector3; q: Quaternion }, retraso = 0): boolean {
@@ -291,22 +335,35 @@ export class Carrito {
     if (!a && !desde) return false;
     const malla = new Mesh(this.caja(id), this.carton);
     malla.receiveShadow = true;
+    return this.sumar(id, malla, cajas[id]!, a, desde, retraso, esGabinete(id));
+  }
+  private sumar(
+    id: string,
+    malla: Object3D,
+    medida: readonly [number, number, number],
+    a: Sitio | null,
+    desde: { p: Vector3; q: Quaternion } | undefined,
+    retraso: number,
+    abajo: boolean,
+    torre?: Carga["torre"],
+  ): boolean {
     const c: Carga = {
       clave: this.clave++,
       producto: id,
       malla,
+      medida,
+      ...(torre ? { torre } : {}),
       fase: desde ? "vuela" : "quieta",
       t: desde ? -retraso / VUELO : 0,
       de: { p: new Vector3(), q: new Quaternion() },
       a: a ?? { p: new Vector3(0, this.m.borde + 0.1, this.m.cz), q: ACOSTAR.clone() },
       dentro: !!a,
-      abajo: esGabinete(id),
+      abajo,
     };
     this.grupo.add(malla);
     this.carga.push(c);
     this.sucia = true;
     if (desde) {
-      this.grupo.scale.setScalar(1); // la pose de lo que llega se mide con el carro a su tamaño
       this.grupo.updateMatrixWorld(true);
       _m.copy(this.grupo.matrixWorld).invert();
       c.de.p.copy(desde.p).applyMatrix4(_m);
@@ -317,7 +374,7 @@ export class Carrito {
       malla.position.copy(c.a.p);
       malla.quaternion.copy(c.a.q);
       if (this.fisica && !c.abajo) {
-        this.fisica.poner(c.clave, forma(id), malla.position, malla.quaternion);
+        this.fisica.poner(c.clave, formaDe(c), malla.position, malla.quaternion);
         c.fase = "cae";
       }
     }
@@ -421,7 +478,7 @@ export class Carrito {
           o.quaternion.copy(q.a.q);
           this.alCaer?.(0.8);
         } else if (this.fisica) {
-          this.fisica.poner(q.clave, forma(q.producto), o.position, o.quaternion, new Vector3(0, -0.4, 0));
+          this.fisica.poner(q.clave, formaDe(q), o.position, o.quaternion, new Vector3(0, -0.4, 0));
           q.fase = "cae";
         } else {
           q.fase = "quieta";
@@ -437,7 +494,10 @@ export class Carrito {
         q.t = Math.min(1, q.t + dt / 0.24);
         o.scale.setScalar(Math.max(0.001, 1 - entraSale(q.t)) * (q.dentro ? 1 : 0) + 0.0001);
         vivo = true;
-        if (q.t >= 1) this.grupo.remove(o);
+        if (q.t >= 1) {
+          this.grupo.remove(o);
+          for (const g of q.torre?.propias ?? []) g.dispose();
+        }
       }
     }
     if (this.carga.some((q) => q.fase === "sale" && q.t >= 1))
@@ -452,7 +512,6 @@ export class Carrito {
           q.malla.quaternion.copy(_p.q);
         }
     }
-    this.encoger();
     _v.set(j.p.x, this.giro, j.p.z);
     if (vivo || this.sucia || _v.distanceToSquared(this.ultimo) > 1e-7) {
       this.ultimo.copy(_v);
@@ -461,21 +520,10 @@ export class Carrito {
     }
     return false;
   }
-  /** Mientras el carro aparece, lo que vuela hacia él conserva su tamaño y su camino. */
-  private encoger(): void {
-    const e = Math.max(0.001, this.escala);
-    this.grupo.scale.setScalar(e);
-    for (const q of this.carga) {
-      const o = q.malla;
-      if (q.fase !== "vuela") continue;
-      if (q.t <= 0) o.position.copy(q.de.p);
-      if (e === 1) {
-        if (q.dentro) o.scale.setScalar(1);
-        continue;
-      }
-      o.position.divideScalar(e);
-      o.scale.setScalar((q.dentro ? 1 : Math.max(0.001, 1 - suave(0.45, 1, q.t))) / e);
-    }
+  /** Parado donde lo dejaron, su sombra es una más de la sala; al empujarlo la lleva consigo. */
+  fijar(si: boolean): void {
+    // el vidrio de una computadora armada va en otra capa y deja pasar el sol
+    this.grupo.traverse((o) => (o.castShadow = si && (o.layers.mask & 1) === 1));
   }
   /** Dónde van las manos ahora mismo: derecha e izquierda, sobre el manillar. */
   asas(): readonly [Manija, Manija] {

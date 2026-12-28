@@ -237,10 +237,10 @@ export const limites = {
 export const RADIO = 0.75;
 /** Y el que ocupa sin él. */
 export const CUERPO = 0.32;
-/** Dónde espera el carro: junto a la puerta, con las manijas hacia la sala. */
+/** Dónde está el carro al entrar: junto a la puerta, con las manijas hacia la sala. Después, donde lo dejen. */
 export const NIDO = { x: -10.3, z: 2.0, giro: 0 };
-/** Lo que estorba mientras está ahí. */
-export const PARQUEO = { t: "r", x: NIDO.x, z: NIDO.z + 0, mx: 0.33, mz: 0.65 } as const;
+/** Medio ancho y medio largo del carro. */
+export const PARQUEO = { mx: 0.33, mz: 0.65 } as const;
 /** Dónde se para quien trabaja el bancal: a un lado, para que la carretilla quede a mano. */
 export const JUNTO = { x: plano.andenes.gradas[0]!.x - 0.04 - RADIO - 0.035, z: 1.12 };
 /** Desde dónde se ve entera cada pieza del recorrido por costa, selva y sierra. */

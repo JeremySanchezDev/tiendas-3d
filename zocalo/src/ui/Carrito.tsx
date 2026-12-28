@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { type Linea, soles, total, unidades } from "@motor/dinero";
+import { type Armada, gabineteDe, sueltas } from "../datos/armadas";
+import { precioDe } from "../datos/pedido";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { consumo, faltan, revisar, una } from "../datos/compat";
 import { producto } from "../datos/productos";
 import {
+  abrirArmada,
   abrirAsesoria,
   abrirPanel,
   cambiar,
@@ -11,6 +14,7 @@ import {
   irACaja,
   irAMesa,
   loQueLleva,
+  quitarArmada,
   reponer,
   useTienda,
   verOpciones,
@@ -89,15 +93,17 @@ function Revision() {
 export function PanelCarrito() {
   const abierto = useTienda((s) => s.panel === "carrito"),
     carro = useTienda(loQueLleva),
+    armadas = useTienda((s) => s.armadas),
+    cajas = sueltas(carro, armadas),
     plana = useTienda((s) => s.fase === "plana"),
     mesa = useTienda((s) => !!s.mesa),
-    [quitada, setQuitada] = useState<{ id: string; antes: Linea[] } | null>(null),
+    [quitada, setQuitada] = useState<{ que: string; carro: Linea[]; armadas: Armada[] } | null>(null),
     suma = total(carro, (id) => producto(id).precio);
   useEffect(() => {
     if (!abierto) setQuitada(null);
   }, [abierto]);
   const quitar = (id: string): void => {
-    setQuitada({ id, antes: carro });
+    setQuitada({ que: producto(id).nombre, carro, armadas });
     cambiar(id, 0);
   };
   return (
@@ -119,7 +125,7 @@ export function PanelCarrito() {
             {!plana && (
               <button type="button" className="secundario" onClick={mesa ? cerrarPanel : irAMesa}>
                 <Armar />
-                {mesa ? "Volver a la mesa" : "Armarla en la mesa"}
+                {mesa ? "Volver a la mesa" : cajas.length ? "Armarla en la mesa" : "Armar otra"}
               </button>
             )}
           </div>
@@ -128,12 +134,12 @@ export function PanelCarrito() {
     >
       {quitada && (
         <p className="quitada" role="status">
-          Quitaste {producto(quitada.id).nombre}.{" "}
+          Quitaste {quitada.que}.{" "}
           <button
             type="button"
             className="enlace"
             onClick={() => {
-              reponer(quitada.antes);
+              reponer(quitada.carro, quitada.armadas);
               setQuitada(null);
             }}
           >
@@ -157,9 +163,52 @@ export function PanelCarrito() {
         </div>
       ) : (
         <>
+          {armadas.map((a) => (
+            <article key={a.k} className="armada">
+              <span className="foto">
+                <Retrato id={gabineteDe(a) ?? a.ids[0]!} ancho={200} />
+              </span>
+              <div>
+                <h3>Tu PC armada</h3>
+                <p className="menor">
+                  <Bien /> La armaste tú y encendió
+                </p>
+              </div>
+              <strong>{soles(precioDe(a))}</strong>
+              <details>
+                <summary>Ver sus {a.ids.length} piezas</summary>
+                <ul>
+                  {a.ids.map((id, i) => (
+                    <li key={i}>
+                      <span>{producto(id).nombre}</span>
+                      <span>{soles(producto(id).precio)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <div className="armada-pie">
+                {!plana && (
+                  <button type="button" className="secundario" onClick={() => abrirArmada(a.k)}>
+                    Cambiarle algo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="quitar"
+                  aria-label="Quitar tu PC armada"
+                  onClick={() => {
+                    setQuitada({ que: "tu PC armada", carro, armadas });
+                    quitarArmada(a.k);
+                  }}
+                >
+                  <Papelera />
+                </button>
+              </div>
+            </article>
+          ))}
           <Revision />
           <ul className="lineas">
-            {carro.map(({ id, n }) => {
+            {cajas.map(({ id, n }) => {
               const p = producto(id);
               return (
                 <li key={id}>

@@ -1,4 +1,4 @@
-import type { Group } from "three";
+import type { Aparcado } from "./aparcado";
 import type { Punto, Suelo } from "./choques";
 import type { Jugador } from "./jugador";
 import type { VistaLejos } from "./lejos";
@@ -8,10 +8,7 @@ import { entraSale, mezcla } from "./suave";
 /** Lo que un carro necesita saber de quien lo empuja. */
 export type Guia = Pick<Jugador, "p" | "v" | "cuerpo" | "rapidez" | "w">;
 export interface Carro {
-  readonly grupo: Group;
   giro: number;
-  /** tamaño mientras aparece o se guarda: 0..1. Lo que viene volando hacia él no se encoge */ escala: number;
-  sucia: boolean;
 }
 /** Por dónde cabe quien camina: solo, o con el carro por delante. */
 export interface Paso {
@@ -35,7 +32,7 @@ export class Llevar {
   /** de dónde partió la mezcla: puede cambiar de idea a medio camino */ private e0 = 0;
   private de: Punto = { x: 0, z: 0 };
   private a: Punto = { x: 0, z: 0 };
-  /** desde dónde rueda el carro hasta las manos; null si aparece en ellas */ private viene: Punto | null = null;
+  /** dónde estaba el carro al tomarlo; null al dejarlo */ private viene: Punto | null = null;
   private cruza = false;
   private readonly guia: { p: Punto; v: Punto; cuerpo: number; rapidez: number; w: number };
   constructor(
@@ -43,10 +40,11 @@ export class Llevar {
     private readonly vista: VistaLejos,
     private readonly solo: Paso,
     private readonly con: Paso,
-    private readonly nido: Punto & { giro: number },
+    readonly sitio: Aparcado,
     private readonly m: Medidas,
   ) {
-    this.guia = { p: { x: nido.x, z: nido.z }, v: { x: 0, z: 0 }, cuerpo: nido.giro, rapidez: 0, w: 0 };
+    this.guia = { p: { ...sitio.p }, v: { x: 0, z: 0 }, cuerpo: sitio.giro, rapidez: 0, w: 0 };
+    sitio.siguen(solo.rejilla);
     this.aplica();
   }
   /** ¿Está pasando de un modo al otro? Mientras dura, nadie camina. */
@@ -70,7 +68,7 @@ export class Llevar {
     return { x: j.p.x - Math.sin(j.cuerpo) * j.retraso, z: j.p.z - Math.cos(j.cuerpo) * j.retraso };
   }
   /** De un lugar pensado para llegar con el carro, dónde se para quien va sin él: sus ojos quedan en el mismo punto. */
-  sitio(p: Punto, giro: number): Punto {
+  ante(p: Punto, giro: number): Punto {
     return this.cabe(this.j.retirado(p, giro));
   }
   cabe(p: Punto): Punto {
@@ -94,36 +92,45 @@ export class Llevar {
     }
     return mejor ?? R.punto(R.cercana(x, z));
   }
-  /** Toma el carro. `aqui`: está delante, en su sitio, y rueda hasta las manos; si no, aparece en ellas. */
-  tomar(carro: Carro, aqui = false): boolean {
+  /** Toma el carro, que está delante: se queda quieto y quien visita se acerca a las manijas. */
+  tomar(): boolean {
     if (this.si) return false;
-    const { j, m, nido } = this,
-      s = Math.sin(j.cuerpo),
-      c = Math.cos(j.cuerpo);
-    this.empieza(true, this.lugar(this.con, j.p.x - s * m.persona, j.p.z - c * m.persona));
-    this.viene = aqui ? { x: nido.x, z: nido.z } : null;
-    const g = this.guia;
-    Object.assign(g.p, this.viene ?? this.a);
-    g.cuerpo = carro.giro = j.cuerpo;
-    carro.escala = aqui ? 1 : 0;
-    carro.grupo.position.set(g.p.x, 0, g.p.z);
-    carro.grupo.rotation.y = carro.giro;
-    carro.sucia = true;
-    if (j.quieto) this.acaba(carro);
+    const { j, sitio: q, guia: g } = this;
+    q.quitar();
+    this.empieza(true, this.con.suelo.libre(q.p.x, q.p.z) ? { ...q.p } : this.lugar(this.con, q.p.x, q.p.z));
+    this.viene = { ...q.p };
+    Object.assign(g.p, q.p);
+    g.cuerpo = j.cuerpo;
+    if (j.quieto) this.acaba();
     return true;
   }
-  /** Lo deja: vuelve solo a su sitio, con lo que lleve dentro. */
+  /** Lo deja aquí mismo, con lo que lleve dentro, y da un paso atrás. */
   dejar(carro: Carro): boolean {
     if (!this.si) return false;
-    const { j, m } = this,
-      s = Math.sin(j.cuerpo),
-      c = Math.cos(j.cuerpo);
-    Object.assign(this.guia.p, j.p);
-    this.guia.cuerpo = j.cuerpo;
+    const { j, m, sitio: q, guia: g } = this,
+      aqui = { ...j.p };
+    q.poner(aqui, carro.giro, this.solo.rejilla, {
+      x: aqui.x + Math.sin(j.cuerpo) * m.atras,
+      z: aqui.z + Math.cos(j.cuerpo) * m.atras,
+    });
+    Object.assign(g.p, aqui);
+    g.cuerpo = carro.giro;
     this.viene = null;
-    this.empieza(false, this.lugar(this.solo, j.p.x + s * m.persona, j.p.z + c * m.persona));
-    if (j.quieto) this.acaba(carro);
+    const a = this.apartado(aqui, j.cuerpo);
+    Object.assign(q.asidero, a);
+    this.empieza(false, a);
+    if (j.quieto) this.acaba();
     return true;
+  }
+  /** Detrás del carro, donde los ojos quedan en el mismo punto. Con algo a la espalda, lo más cerca que se pueda. */
+  private apartado(p: Punto, cuerpo: number): Punto {
+    const { suelo, rejilla } = this.solo;
+    for (const giro of [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3])
+      for (let d = this.m.atras; d > 0.5; d -= 0.06) {
+        const q = { x: p.x + Math.sin(cuerpo + giro) * d, z: p.z + Math.cos(cuerpo + giro) * d };
+        if (suelo.holgura(q.x, q.z) >= 0.004) return q;
+      }
+    return rejilla.punto(rejilla.cercana(p.x + Math.sin(cuerpo) * this.m.atras, p.z + Math.cos(cuerpo) * this.m.atras));
   }
   private empieza(si: boolean, a: Punto): void {
     const j = this.j;
@@ -145,23 +152,15 @@ export class Llevar {
     j.retraso = m.atras - j.op.atras;
     this.vista.atras = m.persona * e;
   }
-  private acaba(carro: Carro): void {
-    const { j, guia: g, nido } = this;
+  private acaba(): void {
     this.cruza = false;
     this.k = 1;
     this.e = this.si ? 1 : 0;
-    Object.assign(j.p, this.a);
-    carro.escala = 1;
-    carro.sucia = true;
-    if (!this.si) {
-      g.p.x = nido.x;
-      g.p.z = nido.z;
-      g.cuerpo = carro.giro = nido.giro;
-    }
+    Object.assign(this.j.p, this.a);
     this.aplica();
   }
   /** Devuelve si está cambiando: ese cuadro no se camina. */
-  paso(dt: number, carro: Carro): boolean {
+  paso(dt: number): boolean {
     if (!this.cruza) return false;
     const { j, guia: g, de, a, viene } = this;
     this.k = Math.min(1, this.k + dt / DURA);
@@ -173,10 +172,9 @@ export class Llevar {
     if (viene) {
       g.p.x = mezcla(viene.x, a.x, t);
       g.p.z = mezcla(viene.z, a.z, t);
-    } else carro.escala = this.si ? Math.min(1, this.k * 1.7) : Math.max(0, 1 - this.k * 1.4);
-    carro.sucia = true;
+    }
     this.aplica();
-    if (this.k >= 1) this.acaba(carro);
+    if (this.k >= 1) this.acaba();
     return true;
   }
 }

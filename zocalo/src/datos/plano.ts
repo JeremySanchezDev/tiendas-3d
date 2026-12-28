@@ -152,10 +152,10 @@ export const limites = { x0: S.x0 + 0.12, x1: S.x1 - 0.06, z0: S.z0 + 0.06, z1: 
 export const RADIO = 0.75;
 /** Y el que ocupa sin él. */
 export const CUERPO = 0.32;
-/** Dónde espera el carro: junto a la puerta, con las manijas hacia la sala. */
+/** Dónde está el carro al entrar: junto a la puerta, con las manijas hacia la sala. Después, donde lo dejen. */
 export const NIDO = { x: -6.42, z: 1.62, giro: 0 };
-/** Lo que estorba mientras está ahí. */
-export const PARQUEO = { t: "r", x: NIDO.x, z: NIDO.z + 0, mx: 0.28, mz: 0.45 } as const;
+/** Medio ancho y medio largo del carro. */
+export const PARQUEO = { mx: 0.28, mz: 0.45 } as const;
 const PASO = 0.03 + RADIO + 0.02;
 /** Dónde pararse para ver un punto de un estante. */
 export const frenteA = (m: Modulo, x: number): { p: { x: number; z: number }; giro: number } => {

@@ -90,7 +90,7 @@ export class Vecino {
 /** Lo que hace la gente: recorre, mira, toca, atiende y cede el paso. No dibuja nada, y por eso se puede probar a fondo. */
 export class Vecinos {
   readonly L: Vecino[] = [];
-  private readonly rejilla: Rejilla;
+  readonly rejilla: Rejilla;
   /** en calma nadie camina ni agita las manos */ quieto = false;
   private readonly E: Estorbo[] = [];
   private readonly libres = Array.from({ length: 6 }, (): Estorbo => ({ x: 0, z: 0, vx: 0, vz: 0, r: 0 }));
@@ -101,6 +101,10 @@ export class Vecinos {
     private readonly azar: () => number = Math.random,
   ) {
     this.rejilla = new Rejilla(local.suelo);
+  }
+  /** Algo cambió de sitio: quien va caminando vuelve a elegir por dónde. */
+  repensar(): void {
+    for (const { a } of this.L) if (a.meta) a.ir(a.meta, a.frente);
   }
   de(id: IdPersona): Vecino | undefined {
     return this.L.find((v) => v.id === id);
@@ -179,6 +183,7 @@ export class Vecinos {
 
   /** ¿Se puede ir a ese sitio sin quitárselo a nadie ni meterse en lo que quien visita está mirando? */
   private sirve(q: Punto, v: Vecino, u: Visitante): boolean {
+    if (this.local.suelo.holgura(q.x, q.z) < 0) return false; // ahí dejaron el carro
     if (
       Math.hypot(q.x - u.p.x, q.z - u.p.z) < 1.75 ||
       Math.hypot(q.x - u.ojos.x, q.z - u.ojos.z) < 1.5 ||

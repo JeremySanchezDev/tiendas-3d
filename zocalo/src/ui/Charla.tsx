@@ -15,6 +15,7 @@ import {
   cerrarCharla,
   type Estado,
   elMundo,
+  enCajas,
   irAClase,
   irAEquipo,
   irANota,
@@ -49,7 +50,7 @@ function dicho(q: IdPersona, ante: Lugar | null, carro: Estado["carro"], conPc: 
         texto: "Tu carrito está vacío todavía. Cuando elijas, aceptamos Yape, Plin, tarjeta y transferencia.",
         hacer: [["Ver el catálogo", () => abrirPanel("catalogo")]],
       };
-    const mal = revisar(paraArmar(carro)).find((c) => c.nivel === "error"),
+    const mal = revisar(paraArmar(enCajas())).find((c) => c.nivel === "error"),
       suma = soles(total(carro, (id) => producto(id).precio));
     if (mal)
       return {
