@@ -1,5 +1,12 @@
 # Dos webs en 3D para aprender haciendo
 
+<table align="center">
+<tr>
+<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/"><img src="portada/tierra-suelta.webp" alt="Tierra Suelta: una viverista recibe entre mesas llenas de plantas" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/">Entrar a Tierra Suelta</a></b><br>Vivero para aprender a cuidar plantas.</td>
+<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/"><img src="portada/tornillo-suelto.webp" alt="Tornillo Suelto: una asesora recibe en una tienda de computadoras" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/">Entrar a Tornillo Suelto</a></b><br>Tienda para aprender a armar una computadora.</td>
+</tr>
+</table>
+
 Se recorren caminando y funcionan de principio a fin, en computadora y en celular. Cada una enseña algo, y arriba a la izquierda se ve siempre cuánto falta.
 
 **Tierra Suelta** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En el huerto se remueve la tierra, se siembra, se riega y se cosecha. La gente del vivero conversa y aconseja.
@@ -8,7 +15,7 @@ Se recorren caminando y funcionan de principio a fin, en computadora y en celula
 
 El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra y tus datos no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
 
-**Pruébalas:** [Tierra Suelta](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/) y [Tornillo Suelto](https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/). Se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
+Las dos webs se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
 
 ## Ponerlas en marcha
 
