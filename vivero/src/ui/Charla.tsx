@@ -14,7 +14,7 @@ import {
   cerrarCharla,
   type Estado,
   elMundo,
-  irAlHuerto,
+  irAChacra,
   irANota,
   irATramo,
   useTienda,
@@ -74,7 +74,7 @@ function dicho(q: IdPersona, ante: Lugar | null, s: Pick<Estado, "carro" | "cuad
       ? [["Saber más", () => irANota(nota)]]
       : ante && existe(ante)
         ? [[`Ver ${producto(ante).nombre.toLowerCase()}`, () => verDeCerca(ante)]]
-        : [["Ir al huerto", irAlHuerto]],
+        : [["Ir a la chacra", () => void irAChacra()]],
   };
 }
 

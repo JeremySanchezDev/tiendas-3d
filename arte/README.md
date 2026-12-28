@@ -27,6 +27,8 @@ Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proy
 | Sala con su luz                    | `python arte/vivero/hornear_entorno.py T/entorno T/tex`<br>`python arte/comun/luz_final.py T/entorno/luz.npy T/entorno/luz.png`                                                                                                                                           |
 | Retratos del catálogo              | `python arte/vivero/retratos.py T/plantas T/tex T/retratos [planta…]`                                                                                                                                                                                                     |
 
+La chacra se hace aparte, porque solo se baja al ir a ella: `python arte/vivero/hornear_plantas.py T/chacra [pieza…]`, con las formas de `chacra.py`, da el cobertizo, el cerco, las matas y las piezas de cada tierra, y `python arte/vivero/panorama.py` pinta el paisaje de costa, sierra y selva. `node herramientas/empacar-chacra.mjs T/chacra` lleva las mallas a la web.
+
 De ahí a la web:
 
 ```sh

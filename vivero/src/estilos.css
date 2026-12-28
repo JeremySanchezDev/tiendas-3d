@@ -1203,6 +1203,12 @@ h2:focus {
   padding-inline: 1.5rem;
   font-size: 1.2rem;
 }
+.pie.accion .secundario {
+  min-height: 3.2941rem;
+  background: var(--papel);
+  box-shadow: var(--sombra);
+  white-space: nowrap;
+}
 /* el que trae una frase entera: en el celular, la frase arriba y lo que se toca debajo */
 .pie.largo {
   padding-right: 2.8235rem;
@@ -1738,6 +1744,120 @@ h2:focus {
   .sobres button {
     min-height: 2.5882rem;
   }
+}
+
+/* ───────── chacra */
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: #20180f;
+  color: #f7efe2;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s 0.4s;
+}
+.velo[data-cubre="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.4s ease;
+}
+.velo[data-quieto="true"] {
+  transition-duration: 0.05s;
+}
+.velo p {
+  font-size: clamp(1.6rem, 4.6vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: -0.014em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.velo span {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.tierras {
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--margen) * 2 + 2.8235rem + var(--seg-t));
+  left: calc(var(--margen) + var(--seg-l));
+  display: flex;
+  background: var(--papel);
+  border-radius: 6px;
+  box-shadow: var(--sombra);
+}
+.tierras button {
+  min-height: 2.7059rem;
+  padding: 0.3rem 1rem 0.4rem;
+  font-weight: 700;
+}
+.tierras button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.tierras button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.tierras button + button {
+  border-left: 1px solid var(--linea);
+}
+.tierras [aria-pressed="true"] {
+  background: var(--savia);
+  color: var(--papel);
+}
+/* con sitio al costado, el centro queda libre para ver las manos y la tierra */
+@media (min-width: 1200px) and (min-height: 561px) {
+  .bandeja.chacra {
+    left: calc(var(--margen) + var(--seg-l));
+    translate: none;
+    width: 30rem;
+  }
+  .bandeja.chacra .hacer {
+    position: fixed;
+    inset: auto 0 calc(var(--margen) + 6px + var(--seg-b));
+  }
+}
+.hacer {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.6rem);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.hacer .principal {
+  min-height: 3.0588rem;
+  padding-inline: 1.4rem;
+  box-shadow: var(--sombra);
+  pointer-events: auto;
+}
+.hacer kbd {
+  margin-left: 0.6rem;
+  padding: 0 0.45rem 0.05rem;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.95rem;
+}
+.chacra .andar svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.chacra .utiles .pagar:enabled {
+  background: var(--flor);
+  color: #fff;
+}
+.utiles button:disabled {
+  color: color-mix(in srgb, var(--savia) 42%, var(--papel));
+  cursor: default;
 }
 
 /* ───────── ajustes */

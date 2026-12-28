@@ -1,7 +1,8 @@
 import { SOLES } from "./precios";
 import { medidas } from "./plano";
 export type Luz = "sol" | "media" | "sombra";
-export type Zona = "interior" | "sombra" | "sol" | "suculentas" | "cactus" | "aromaticas" | "taller" | "huerto";
+export type Zona =
+  "interior" | "sombra" | "sol" | "suculentas" | "cactus" | "aromaticas" | "taller" | "huerto" | "chacra";
 export type Mascotas = "segura" | "toxica" | "leve" | "espinas" | "sin-datos";
 export interface Producto {
   id: string;
@@ -30,6 +31,7 @@ export const ZONAS: Record<Zona, string> = {
   aromaticas: "Aromáticas",
   taller: "Macetas y tierra",
   huerto: "Cosecha andina",
+  chacra: "Cosecha de la chacra",
 };
 export const LUCES: Record<Luz, { nombre: string; corto: string }> = {
   sol: { nombre: "Sol directo", corto: "Sol" },
@@ -434,6 +436,44 @@ const FICHAS: Omit<Producto, "precio">[] = [
       "Ácido y dulce a la vez, envuelto en su propio farolito de papel. Cajamarca es una de las regiones que más lo cultivan.",
     consejo: "Guárdalo con su cáscara: aguanta varias semanas en un lugar fresco.",
     busca: "physalis fruta cajamarca celendin capuli canasta uchuva",
+  },
+  {
+    id: "canasta_camote",
+    nombre: "Camote, 2 kg",
+    quechua: "Apichu",
+    zona: "chacra",
+    luz: null,
+    intro: "Dulce y de pulpa anaranjada. Compañero del cebiche y del pan con chicharrón.",
+    consejo: "Al horno y con cáscara queda más dulce que sancochado.",
+    busca: "batata raiz canete lima costa canasta apichu",
+  },
+  {
+    id: "canasta_olluco",
+    nombre: "Olluco, 1 kg",
+    quechua: "Ulluku",
+    zona: "chacra",
+    luz: null,
+    intro: "Amarillo, rosado y con pintas. Se cultiva entre los 3,000 y los 3,900 metros de altura.",
+    consejo: "Córtalo en tiras finas, sin pelar, y tendrás un olluquito con carne.",
+    busca: "papalisa tuberculo apurimac sierra canasta ulluku charqui",
+  },
+  {
+    id: "canasta_yuca",
+    nombre: "Yuca, 2 kg",
+    zona: "chacra",
+    luz: null,
+    intro: "Raíz blanca y harinosa, de las que se cosechan todo el año en la selva.",
+    consejo: "Cómela siempre bien cocida, nunca cruda. Sancochada y luego frita queda crocante.",
+    busca: "mandioca casava raiz loreto amazonas selva canasta",
+  },
+  {
+    id: "canasta_pina",
+    nombre: "Piñas, 2 unidades",
+    zona: "chacra",
+    luz: null,
+    intro: "De pulpa amarilla y dulce, como las de la selva central de Junín.",
+    consejo: "Guarda la cáscara: hervida con maíz morado le da el gusto a la chicha.",
+    busca: "anana fruta chanchamayo satipo junin selva canasta golden",
   },
 ];
 export const PRODUCTOS: Producto[] = FICHAS.map((p) => ({ ...p, precio: SOLES[p.id]! }));

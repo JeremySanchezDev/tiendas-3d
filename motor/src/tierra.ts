@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   DynamicDrawUsage,
   Mesh,
   MeshStandardMaterial,
@@ -29,6 +30,7 @@ export class Campo {
     [number, number, number, number] | null;
   private viva: { i0: number; j0: number; i1: number; j1: number; t: number }[] = [];
   private seco = 0;
+  private turno = 0;
   private readonly otra: Float32Array;
   constructor(
     readonly na: number,
@@ -37,6 +39,7 @@ export class Campo {
     readonly fondo: number,
     perfil: (a: number, b: number) => number,
     readonly ambiente = 0.1,
+    /** en cuántas franjas se reparte el secado: un terreno grande se pone al día por turnos */ private readonly franjas = 1,
   ) {
     const n = na * nb;
     this.alto = new Float32Array(n);
@@ -311,16 +314,21 @@ export class Campo {
       } else v.t = Math.min(v.t, 0.1);
     }
     this.viva = this.viva.filter((v) => v.t > 0);
+    const { franjas } = this;
     this.seco += dt;
-    if (this.seco < 0.2) return;
-    const s = this.seco * secado,
-      corre = Math.min(0.8, this.seco * 1.7);
+    if (this.seco < 0.2 / franjas) return;
+    const pasa = this.seco * franjas,
+      s = pasa * secado,
+      corre = Math.min(0.8, pasa * 1.7),
+      f0 = Math.floor((nb * this.turno) / franjas),
+      f1 = Math.floor((nb * (this.turno + 1)) / franjas);
     this.seco = 0;
+    this.turno = (this.turno + 1) % franjas;
     let hubo = false;
     // el agua se va corriendo hacia la tierra seca de al lado
     const w2 = this.otra;
-    w2.set(agua);
-    for (let j = 0, k = 0; j < nb; j++)
+    w2.set(agua.subarray(Math.max(0, f0 - 1) * na, Math.min(nb, f1 + 1) * na), Math.max(0, f0 - 1) * na);
+    for (let j = f0, k = f0 * na; j < f1; j++)
       for (let i = 0; i < na; i++, k++) {
         const w = w2[k]!;
         agua[k] =
@@ -332,7 +340,7 @@ export class Campo {
             0.25 *
             corre;
       }
-    for (let k = 0; k < agua.length; k++) {
+    for (let k = f0 * na; k < f1 * na; k++) {
       const w = agua[k]!;
       if (w > this.ambiente + 0.002) {
         agua[k] = Math.max(this.ambiente, w - s * (0.026 + 0.022 * w));
@@ -344,7 +352,7 @@ export class Campo {
         hubo = true;
       }
     }
-    if (hubo) this.ensucia([0, 0, na - 1, nb - 1]);
+    if (hubo) this.ensucia([0, f0, na - 1, f1 - 1]);
   }
 }
 
@@ -359,6 +367,70 @@ export interface OpcionesTierra {
   z: number;
   /** luz horneada en las esquinas: a=0 b=0, a=1 b=0, a=0 b=1 */ uvLuz: [number, number][];
   /** metros que la tierra se mete por debajo del muro del fondo */ falda?: number;
+  /** color de la tierra de cada lugar; blanco si no se dice */ tinte?: Color;
+}
+
+/** La tierra como material. `suelta`: para el campo de alrededor, con color y transparencia por vértice y sin nada que cavar. */
+export function materialTierra(
+  op: Pick<OpcionesTierra, "map" | "nra" | "luz" | "intensidad" | "tinte"> & { x: number; z: number },
+  aro: { value: Vector4 },
+  alrededor = false,
+): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({
+    map: op.map,
+    normalMap: op.nra,
+    lightMap: op.luz,
+    lightMapIntensity: op.intensidad,
+    roughness: 1,
+    metalness: 0,
+    vertexColors: alrededor,
+    transparent: alrededor,
+  });
+  if (op.tinte) m.color.copy(op.tinte);
+  const pon = (t: string, de: string, a: string): string => {
+    if (!t.includes(de)) throw new Error(`El sombreador ya no contiene: ${de.slice(0, 60)}`);
+    return t.replace(de, () => a);
+  };
+  m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    s.uniforms.uMicro = { value: op.map };
+    s.uniforms.uAro = aro;
+    s.uniforms.uOrigen = { value: new Vector4(op.z, op.x, 0, 0) };
+    s.vertexShader = pon(
+      pon(
+        s.vertexShader,
+        "#include <common>",
+        "#include <common>\nattribute float alto; attribute vec4 estado; varying vec4 vEstado; varying vec2 vLugar; uniform sampler2D uMicro; uniform vec4 uOrigen;",
+      ),
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvEstado = estado; vLugar = position.zx - uOrigen.xy; transformed.y += alto + ( textureLod( uMicro, uv, 2.5 ).a - .5 ) * mix( .010, .017, estado.y );",
+    );
+    let f = pon(
+      s.fragmentShader,
+      "#include <common>",
+      "#include <common>\nvarying vec4 vEstado; varying vec2 vLugar; uniform vec4 uAro;",
+    );
+    f = pon(
+      f,
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      float micro = diffuseColor.a; diffuseColor.a = 1.; float agua = vEstado.x, mojado = smoothstep( .16, .50, agua + ( .52 - micro ) * .42 * smoothstep( .04, .2, agua ) ), charco = smoothstep( .80, .99, agua ) * smoothstep( .46, .26, micro );
+      diffuseColor.rgb *= mix( vec3( 1.12, 1.08, 1.02 ), vec3( .80, .74, .68 ), vEstado.y * .8 ); diffuseColor.rgb *= mix( vec3( 1. ), vec3( .43, .365, .32 ), mojado );`,
+    );
+    s.fragmentShader = f;
+    edificar(s, {
+      oclusion: " * vEstado.z",
+      rugosidad:
+        "roughnessFactor = mix( roughnessFactor, .60 + .28 * micro, mojado * .85 ); roughnessFactor = mix( roughnessFactor, .26, charco );",
+      normal: "mapN.xy *= 1. - .6 * charco;",
+    });
+    s.fragmentShader = pon(
+      s.fragmentShader,
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n{ float d = length( vLugar - uAro.xy ) - uAro.z, w = fwidth( d ); totalEmissiveRadiance += vec3( 1., .95, .78 ) * uAro.w * ( smoothstep( .0022 + w, .0022, abs( d ) ) * .75 + smoothstep( .0, - uAro.z, d ) * .05 ); }",
+    );
+  };
+  m.customProgramCacheKey = () => (alrededor ? "tierra-alrededor" : "tierra");
+  return m;
 }
 
 /** El campo convertido en malla: cada punto es un vértice y solo se sube a la gráfica la franja que cambió. */
@@ -394,6 +466,7 @@ export class Tierra {
         U[k * 2 + 1] = (op.z + a) / op.tesela;
         for (let e = 0; e < 2; e++) L[k * 2 + e] = q0[e]! + (q1[e]! - q0[e]!) * s + (q2[e]! - q0[e]!) * t;
       }
+    this.debe = new Uint8Array(c.nb);
     this.alto = new BufferAttribute(new Float32Array(n), 1);
     this.estado = new BufferAttribute(new Uint8Array(n * 4), 4, true);
     this.normal = new BufferAttribute(new Int8Array(n * 4), 4, true);
@@ -429,7 +502,7 @@ export class Tierra {
       new Vector3(op.x + c.fondo / 2, op.y, op.z + c.largo / 2),
       Math.hypot(c.largo, c.fondo) / 2 + 0.15,
     );
-    this.malla = new Mesh(g, this.material());
+    this.malla = new Mesh(g, materialTierra(op, this.aro));
     this.malla.receiveShadow = true;
     this.malla.matrixAutoUpdate = false;
     this.malla.name = "tierra viva";
@@ -439,72 +512,65 @@ export class Tierra {
   detalle(si: boolean): void {
     this.malla.geometry.setIndex(si ? this.fino : this.grueso);
   }
-  private material(): MeshStandardMaterial {
-    const op = this.op,
-      m = new MeshStandardMaterial({
-        map: op.map,
-        normalMap: op.nra,
-        lightMap: op.luz,
-        lightMapIntensity: op.intensidad,
-        roughness: 1,
-        metalness: 0,
-      });
-    const pon = (t: string, de: string, a: string): string => {
-      if (!t.includes(de)) throw new Error(`El sombreador ya no contiene: ${de.slice(0, 60)}`);
-      return t.replace(de, () => a);
-    };
-    m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
-      s.uniforms.uMicro = { value: op.map };
-      s.uniforms.uAro = this.aro;
-      s.uniforms.uOrigen = { value: new Vector4(op.z, op.x, 0, 0) };
-      s.vertexShader = pon(
-        pon(
-          s.vertexShader,
-          "#include <common>",
-          "#include <common>\nattribute float alto; attribute vec4 estado; varying vec4 vEstado; varying vec2 vLugar; uniform sampler2D uMicro; uniform vec4 uOrigen;",
-        ),
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nvEstado = estado; vLugar = position.zx - uOrigen.xy; transformed.y += alto + ( textureLod( uMicro, uv, 2.5 ).a - .5 ) * mix( .010, .017, estado.y );",
-      );
-      let f = pon(
-        s.fragmentShader,
-        "#include <common>",
-        "#include <common>\nvarying vec4 vEstado; varying vec2 vLugar; uniform vec4 uAro;",
-      );
-      f = pon(
-        f,
-        "#include <map_fragment>",
-        `#include <map_fragment>
-        float micro = diffuseColor.a; diffuseColor.a = 1.; float agua = vEstado.x, mojado = smoothstep( .16, .50, agua + ( .52 - micro ) * .42 * smoothstep( .04, .2, agua ) ), charco = smoothstep( .80, .99, agua ) * smoothstep( .46, .26, micro );
-        diffuseColor.rgb *= mix( vec3( 1.12, 1.08, 1.02 ), vec3( .80, .74, .68 ), vEstado.y * .8 ); diffuseColor.rgb *= mix( vec3( 1. ), vec3( .43, .365, .32 ), mojado );`,
-      );
-      s.fragmentShader = f;
-      edificar(s, {
-        oclusion: " * vEstado.z",
-        rugosidad:
-          "roughnessFactor = mix( roughnessFactor, .60 + .28 * micro, mojado * .85 ); roughnessFactor = mix( roughnessFactor, .26, charco );",
-        normal: "mapN.xy *= 1. - .6 * charco;",
-      });
-      s.fragmentShader = pon(
-        s.fragmentShader,
-        "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\n{ float d = length( vLugar - uAro.xy ) - uAro.z, w = fwidth( d ); totalEmissiveRadiance += vec3( 1., .95, .78 ) * uAro.w * ( smoothstep( .0022 + w, .0022, abs( d ) ) * .75 + smoothstep( .0, - uAro.z, d ) * .05 ); }",
-      );
-    };
-    m.customProgramCacheKey = () => "tierra";
-    return m;
-  }
   /** Pasa a la malla lo que cambió en el campo. */
   subir(): boolean {
     const c = this.campo,
       z = c.sucio;
     if (!z) return false;
     c.sucio = null;
-    const { na, nb, alto, agua, suelta, techo } = c,
-      i0 = Math.max(0, z[0] - 6),
-      i1 = Math.min(na - 1, z[2] + 6),
-      j0 = Math.max(0, z[1] - 6),
-      j1 = Math.min(nb - 1, z[3] + 6),
+    this.sinRangos();
+    this.pasar(
+      Math.max(0, z[0] - 6),
+      Math.min(c.na - 1, z[2] + 6),
+      Math.max(0, z[1] - 6),
+      Math.min(c.nb - 1, z[3] + 6),
+    );
+    return true;
+  }
+  private readonly debe: Uint8Array;
+  private cursor = 0;
+  /** Lo mismo en un terreno grande: hasta `tope` filas por cuadro, por turnos, para que ninguno pese más que otro. */
+  subirPorTurnos(tope: number): boolean {
+    const c = this.campo,
+      { nb, na } = c,
+      z = c.sucio,
+      D = this.debe;
+    if (z) {
+      D.fill(1, Math.max(0, z[1] - 6), Math.min(nb, z[3] + 7));
+      c.sucio = null;
+    }
+    let quedan = tope,
+      hubo = false,
+      desde = -1;
+    const cierra = (hasta: number): void => {
+      if (desde < 0) return;
+      if (!hubo) this.sinRangos();
+      hubo = true;
+      this.pasar(0, na - 1, desde, hasta);
+      desde = -1;
+    };
+    for (let k = 0; k < nb && quedan > 0; k++) {
+      const j = this.cursor;
+      if (D[j]) {
+        D[j] = 0;
+        quedan--;
+        if (desde < 0) desde = j;
+      } else cierra(j - 1);
+      this.cursor = j + 1;
+      if (this.cursor === nb) {
+        cierra(j);
+        this.cursor = 0;
+      }
+    }
+    cierra(this.cursor - 1);
+    return hubo;
+  }
+  private sinRangos(): void {
+    for (const x of [this.alto, this.estado, this.normal]) x.clearUpdateRanges();
+  }
+  private pasar(i0: number, i1: number, j0: number, j1: number): void {
+    const c = this.campo,
+      { na, nb, alto, agua, suelta, techo } = c,
       A = this.alto.array as Float32Array,
       E = this.estado.array as Uint8Array,
       N = this.normal.array as Int8Array,
@@ -539,11 +605,9 @@ export class Tierra {
         E[k * 4 + 2] = o * techo[k]! * 255;
       }
     for (const x of [this.alto, this.estado, this.normal]) {
-      x.clearUpdateRanges();
       x.addUpdateRange(j0 * na * x.itemSize, (j1 - j0 + 1) * na * x.itemSize);
       x.needsUpdate = true;
     }
-    return true;
   }
   destruir(): void {
     this.malla.geometry.dispose();

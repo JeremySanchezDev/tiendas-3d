@@ -19,7 +19,7 @@ import {
   TODO,
 } from "../src/datos/conocer";
 import { existe, producto, PRODUCTOS } from "../src/datos/productos";
-import { LISTA } from "../src/huerto/parcela";
+import { CULTIVOS, LISTA } from "../src/huerto/parcela";
 
 vi.stubGlobal("document", { documentElement: { dataset: {} }, hidden: false });
 const acc = await import("../src/tienda"),
@@ -32,14 +32,14 @@ const plantas = SABERES.filter((s) => seConoce(s.id));
 const sinTildes = (t: string): string => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 describe("lo que se cuenta de cada planta", () => {
-  it("están las 22 plantas de maceta y los 4 cultivos, una sola vez", () => {
-    expect(new Set(SABERES.map((s) => s.id)).size).toBe(26);
+  it("están las 22 plantas de maceta y los 8 cultivos, una sola vez", () => {
+    expect(new Set(SABERES.map((s) => s.id)).size).toBe(30);
     expect(plantas).toHaveLength(22);
     expect(
       SABERES.filter((s) => !seConoce(s.id))
         .map((s) => s.id)
         .sort(),
-    ).toEqual([...LISTA].sort());
+    ).toEqual(Object.keys(CULTIVOS).sort());
     expect(plantas.map((s) => s.id).sort()).toEqual(Object.keys(PARTES).sort());
   });
   it("cada punto existe en el modelo, y no sobra ninguno", () => {
@@ -145,7 +145,7 @@ describe("el cuaderno", () => {
     expect(cuantasPartes({ monstera: 5 }, "monstera")).toBe(2);
     expect(cuantasPartes({}, "monstera")).toBe(0);
     expect(cuantasConoce({ monstera: 7, papa: 1, potus: 1 })).toBe(2);
-    expect(cuantasConoce(Object.fromEntries(SABERES.map((s) => [s.id, TODO(s.id)])))).toBe(26);
+    expect(cuantasConoce(Object.fromEntries(SABERES.map((s) => [s.id, TODO(s.id)])))).toBe(30);
   });
   it("uno guardado roto no rompe el vivero", () => {
     for (const t of [

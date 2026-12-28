@@ -10,11 +10,11 @@ import {
   cambiarVista,
   cerrarFicha,
   elMundo,
-  irAlHuerto,
-  salirDelHuerto,
+  irAChacra,
   tapada,
   tomarODejar,
   useTienda,
+  volverDeChacra,
 } from "../tienda";
 import { Ajustes, Brote, Carretilla, Cerrar, ConSonido, Cuaderno, Lista, Manos, Persona, SinSonido } from "./iconos";
 
@@ -37,6 +37,7 @@ export function Barra() {
     plana = useTienda((s) => s.fase === "plana"),
     atras = useTienda(tapada),
     huerto = useTienda((s) => s.huerto !== null),
+    chacra = useTienda((s) => s.chacra !== null),
     lejos = useTienda((s) => s.lejos),
     lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
@@ -58,11 +59,12 @@ export function Barra() {
           <button
             type="button"
             className="compacto"
-            aria-pressed={huerto}
-            onClick={huerto ? salirDelHuerto : irAlHuerto}
+            aria-pressed={chacra}
+            title={chacra ? "Volver a la tienda" : "Sembrar y cosechar en costa, sierra y selva"}
+            onClick={() => void (chacra ? volverDeChacra() : irAChacra())}
           >
             <Brote />
-            <span>Huerto</span>
+            <span>Chacra</span>
           </button>
           <button type="button" className="compacto baja" onClick={() => abrir("cuaderno")}>
             <Cuaderno />
@@ -85,7 +87,7 @@ export function Barra() {
             type="button"
             className="compacto manos"
             aria-pressed={lleva}
-            disabled={huerto}
+            disabled={huerto || chacra}
             title={lleva ? "Caminar sin carretilla (C)" : "Tomar la carretilla (C)"}
             onClick={tomarODejar}
           >
@@ -194,10 +196,11 @@ export function PanelAjustes() {
           </dd>
         </div>
         <div>
-          <dt>Trabajar el huerto</dt>
+          <dt>Trabajar la chacra</dt>
           <dd>
-            Toca la tierra para cavar, sembrar, regar y cosechar.
-            <span className="con-raton"> Con el teclado: flechas, Enter y las teclas 1, 2 y 3.</span>
+            Elige una semilla y toca la tierra para sembrarla. Toca una mata para regarla o cosecharla: la canasta va a
+            tu carretilla y se paga en la caja.
+            <span className="con-raton"> Con el teclado: E hace lo que tengas delante y R abre el agua.</span>
           </dd>
         </div>
       </dl>

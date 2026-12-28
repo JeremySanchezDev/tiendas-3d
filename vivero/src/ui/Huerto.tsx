@@ -5,13 +5,22 @@ import { elMundo, salirDelHuerto, sembrarCon, usarHerramienta, useTienda } from 
 import { Canasta, Cerrar, Flecha, Gota, Palita, Regadera, Semillas } from "./iconos";
 
 /** Color de lo que se cosecha: distingue los sobres de semilla de un vistazo. */
-const COLOR: Record<Cultivo, string> = { papa: "#a8527a", maiz: "#4a2150", quinua: "#d1495b", aji: "#f2a20c" };
+export const COLOR: Record<Cultivo, string> = {
+  papa: "#a8527a",
+  maiz: "#4a2150",
+  quinua: "#d1495b",
+  aji: "#f2a20c",
+  camote: "#c4643a",
+  olluco: "#e8b820",
+  yuca: "#8a5a34",
+  pina: "#d99a16",
+};
 const HERRAMIENTAS: [Exclude<Herramienta, "canasta">, string, () => ReactNode][] = [
   ["palita", "Palita", Palita],
   ["semillas", "Semillas", Semillas],
   ["regadera", "Regadera", Regadera],
 ];
-const ACCION: Partial<Record<Etapa, [string, () => ReactNode]>> = {
+export const ACCION: Partial<Record<Etapa, [string, () => ReactNode]>> = {
   hoyo: ["Sembrar aquí", Semillas],
   semilla: ["Regar lo sembrado", Gota],
   sed: ["Regar", Gota],

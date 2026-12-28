@@ -32,7 +32,7 @@ export const REGIONES: { id: Region; nombre: string }[] = [
   { id: "africa", nombre: "De África y Arabia" },
   { id: "asia", nombre: "De Asia y el Pacífico" },
   { id: "europa", nombre: "De Europa y el Mediterráneo" },
-  { id: "huerto", nombre: "Del huerto" },
+  { id: "huerto", nombre: "Del huerto y la chacra" },
 ];
 
 const kew = (n: string): Fuente => ({ nombre: "Jardines de Kew", url: `https://powo.science.kew.org/taxon/${n}` }),
@@ -702,6 +702,74 @@ export const SABERES: Saber[] = [
       },
     ],
   },
+  {
+    id: "camote",
+    region: "huerto",
+    origen: "De la chacra",
+    pista: "Se cosecha en la chacra de la costa.",
+    partes: [
+      {
+        id: null,
+        titulo: "Cañete, tierra de camote",
+        texto:
+          "Se siembra todo el año, sobre todo en Lima, Ica, Áncash y Piura. En el departamento de Lima manda el valle de Cañete.",
+        fuente: f(
+          "Agraria.pe",
+          "https://agraria.pe/noticias/peru-siembra-mas-de-16-000-hectareas-de-camote-que-producen--34724",
+        ),
+      },
+    ],
+  },
+  {
+    id: "olluco",
+    region: "huerto",
+    origen: "De la chacra",
+    pista: "Se cosecha en la chacra de la sierra.",
+    partes: [
+      {
+        id: null,
+        titulo: "Uno de altura",
+        texto:
+          "Cusco, Apurímac, Huánuco, Puno y Junín son las regiones que más lo cultivan. En el Cusco se guardan cientos de muestras distintas.",
+        fuente: f("INIA", "https://repositorio.inia.gob.pe/bitstreams/9da01c75-e75b-4820-8ac9-256b98ac560f/download"),
+      },
+    ],
+  },
+  {
+    id: "yuca",
+    region: "huerto",
+    origen: "De la chacra",
+    pista: "Se cosecha en la chacra de la selva.",
+    partes: [
+      {
+        id: null,
+        titulo: "Nació por aquí",
+        texto:
+          "El Perú es centro de origen de la yuca. Loreto cosecha cerca de un tercio de la que se come en el país.",
+        fuente: f(
+          "Agencia Andina",
+          "https://andina.pe/agencia/noticia-peru-es-centro-origen-de-yuca-y-su-consumo-es-clave-para-combatir-anemia-1038459.aspx",
+        ),
+      },
+    ],
+  },
+  {
+    id: "pina",
+    region: "huerto",
+    origen: "De la chacra",
+    pista: "Se cosecha en la chacra de la selva.",
+    partes: [
+      {
+        id: null,
+        titulo: "Junín, tierra de piñas",
+        texto: "En 2024 salieron de Junín tres de cada cuatro piñas del país. La siguen, de lejos, La Libertad y Puno.",
+        fuente: f(
+          "Cámara de Comercio de Lima",
+          "https://camaralimaplugin.arbitrajeccl.com.pe/wp-content/uploads/2026/03/ESTUDIO-DE-LA-PINA-PRODUCCION-NACIONAL-Y-COMERCIO-EXTERIOR-VF.pdf",
+        ),
+      },
+    ],
+  },
 ];
 const DE = new Map(SABERES.map((s) => [s.id, s]));
 export const saber = (id: string): Saber | null => DE.get(id) ?? null;
@@ -710,7 +778,16 @@ export const seConoce = (id: string): boolean => (DE.get(id)?.region ?? "huerto"
 /** Con qué producto se muestra en el cuaderno. */
 export const retratoDe = (id: string): string => (existe(id) ? id : `canasta_${id}`);
 export const nombreDe = (id: string): string =>
-  ({ papa: "Papa", maiz: "Maíz", quinua: "Quinua", aji: "Ají" })[id] ?? producto(id).nombre;
+  ({
+    papa: "Papa",
+    maiz: "Maíz",
+    quinua: "Quinua",
+    aji: "Ají",
+    camote: "Camote",
+    olluco: "Olluco",
+    yuca: "Yuca",
+    pina: "Piña",
+  })[id] ?? producto(id).nombre;
 /** Todas las partes vistas: con eso queda anotada en el cuaderno. Cada parte es un bit. */
 export const TODO = (id: string): number => (1 << (DE.get(id)?.partes.length ?? 0)) - 1;
 /** Cuántas de sus partes se vieron. */

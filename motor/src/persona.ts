@@ -54,6 +54,7 @@ export interface Postura {
   sonrie?: number;
   /** la cámara, si se mira con sus propios ojos: sin cabeza que tape; de frente solo asoma, al andar, la mano que va hacia delante; al bajar la vista, el cuerpo */ ojos?:
     PerspectiveCamera | undefined;
+  /** cuánto se agacha hacia el suelo, de 0 a 1 */ agacha?: number;
 }
 interface Esqueleto {
   huesos: [string, number, [number, number, number]][];
@@ -185,7 +186,9 @@ export class Persona {
   readonly malla: SkinnedMesh;
   /** 0 invisible, 1 entera */ opacidad = 1;
   /** se movió algo que cambia su sombra */ sucia = true;
-  alPisar: ((fuerza: number) => void) | null = null;
+  alPisar: ((fuerza: number, x: number, z: number, giro: number) => void) | null = null;
+  /** altura del suelo donde no es plano */ piso: ((x: number, z: number) => number) | null = null;
+  /** la del que pisa ahora */ private h = 0;
   private readonly R: Vector3[];
   private readonly P: Vector3[];
   private readonly Q: Quaternion[];
@@ -429,7 +432,7 @@ export class Persona {
         p.z = mz;
         p.g = mg;
         p.alto = 0;
-        this.alPisar?.(lim(0.3 + v / 5, 0.3, 1));
+        this.alPisar?.(lim(0.3 + v / 5, 0.3, 1), p.x, p.z, p.g);
       }
       const dx = p.x - this.x - (a * c + b * s),
         dz = p.z - this.z - (-a * s + b * c);
@@ -499,8 +502,12 @@ export class Persona {
       loc = (x: number, z: number, y: number, sal: Vector3): Vector3 => {
         const dx = x - this.x,
           dz = z - this.z;
-        return sal.set(dx * c - dz * s, y, dx * s + dz * c);
+        return sal.set(dx * c - dz * s, y - this.h, dx * s + dz * c);
       };
+    if (this.piso) {
+      const h = (this.piso(D.x, D.z) + this.piso(I.x, I.z)) / 2;
+      this.h = Math.abs(h - this.h) > 0.3 ? h : mezcla(this.h, h, hacia(0.1, dt));
+    } else this.h = 0;
     pies.forEach((p, i) => {
       loc(p.x, p.z, 0, tob[i]!);
       const g = (gp[i] = giro(this.g, p.g)),
@@ -511,7 +518,7 @@ export class Persona {
         z = p.a < 0 ? -l + (H - U) * S + l * C : e + H * S - e * C;
       tob[i]!.x += z * Math.sin(g);
       tob[i]!.z += z * Math.cos(g);
-      tob[i]!.y = y + p.alto;
+      tob[i]!.y = y + p.alto + (this.piso ? this.piso(p.x, p.z) - this.h : 0);
     });
     // ── tronco: se inclina con la marcha, al acelerar y lo que haga falta para alcanzar las manijas
     // quien espera de pie descansa en una pierna y al rato en la otra
@@ -535,7 +542,8 @@ export class Persona {
         0.055 * this.agarra +
         lim(this.ax * 0.012, -0.05, 0.07) +
         Math.sin(this.t * 1.55) * 0.004,
-      do_ = this.doblez,
+      abajo = q.agacha ?? 0,
+      do_ = this.doblez + abajo * 0.62,
       vaiven = curva("gira", fase, k_) * m_ * ru,
       hombros = curva("pecho", fase, k_) * m_ * ru * mezcla(1, 0.3, this.agarra),
       ladeo = curva("ladea", fase, k_) * m_ * cad_ * 0.85 + des.p * (this.cara ? 0.052 : 0.038);
@@ -545,9 +553,13 @@ export class Persona {
     Q[cad]!.setFromAxisAngle(EY, vaiven)
       .multiply(_q.setFromAxisAngle(EZ, ladeo))
       .multiply(_q.setFromAxisAngle(EX, -inclina * 0.35 - do_ * 0.86));
-    P[cad]!.set(curva("lado", fase, k_) * m_ * cad_ + des.p * 0.032 * talla.k, 0, R[cad]!.z + do_ * 0.05);
+    P[cad]!.set(
+      curva("lado", fase, k_) * m_ * cad_ + des.p * 0.032 * talla.k,
+      0,
+      R[cad]!.z + do_ * 0.05 + abajo * 0.13,
+    );
     // sube y baja dos veces por ciclo: más cuanto más larga es la zancada
-    const y = talla.cadera + curva("sube", fase, k_) * m_ * Math.max(1, m_) * talla.k;
+    const y = talla.cadera + curva("sube", fase, k_) * m_ * Math.max(1, m_) * talla.k - abajo * 0.3 * talla.k;
     let techo = 9;
     this.piernas.forEach((m, i) => {
       _a.copy(R[m.a]!).sub(R[cad]!).applyQuaternion(Q[cad]!).add(P[cad]!);
@@ -727,7 +739,7 @@ export class Persona {
       this.manos.malla.visible = this.opacidad > 0.02;
     }
     this.partes();
-    this.grupo.position.set(this.x, 0, this.z);
+    this.grupo.position.set(this.x, this.h, this.z);
     this.grupo.rotation.y = this.g;
     this.sucia =
       rap > 0.01 ||
@@ -756,7 +768,7 @@ export class Persona {
         x = dx * c - dz * s - h.x,
         z = dx * s + dz * c - h.z;
       g = Math.atan2(-x, -z);
-      a = Math.atan2(q.foco.y - h.y - (this.de("ojoD").y - this.de("cabeza").y), Math.hypot(x, z));
+      a = Math.atan2(q.foco.y - this.h - h.y - (this.de("ojoD").y - this.de("cabeza").y), Math.hypot(x, z));
     }
     g *= 1 - suave(1.9, 2.6, Math.abs(g));
     muelle(this.pecho_, lim(g * 0.28, -0.34, 0.34), 3.2, dt);
@@ -945,7 +957,7 @@ export class Persona {
     _z.set(-L * 0.45, 1, 0);
     for (const v of [_u, _w, _z]) {
       v.applyQuaternion(o.quaternion);
-      if (v === _u) v.add(o.position).sub(_v.set(this.x, 0, this.z));
+      if (v === _u) v.add(o.position).sub(_v.set(this.x, this.h, this.z));
       v.set(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
     }
   }
@@ -970,6 +982,7 @@ export class Persona {
   articulacion(nombre: string, sal: Vector3): Vector3 {
     sal.copy(this.P[this.n[nombre]!]!).applyAxisAngle(EY, this.g);
     sal.x += this.x;
+    sal.y += this.h;
     sal.z += this.z;
     return sal;
   }

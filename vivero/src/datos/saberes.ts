@@ -1,10 +1,12 @@
 import { type Dato, Saberes, type Voz } from "@motor/saberes";
 import { soles } from "@motor/dinero";
+import { PIEZAS, TIERRAS } from "./chacra";
 import { malesDe, nombreDe, remedio, SABERES as FICHAS, TRUCO } from "./conocer";
 import { NOTAS } from "./notas";
 import { ENVIO, GRATIS_DESDE } from "./pedido";
 import type { IdPersona } from "./personas";
 import { PRECIOS_DE } from "./precios";
+import { CULTIVOS } from "../huerto/parcela";
 import { LUCES, MASCOTAS, type Producto, PRODUCTOS, ZONAS } from "./productos";
 
 const d = (de: string, temas: string, texto: string): Dato => ({ de, temas, texto });
@@ -104,6 +106,21 @@ const CONCEPTOS: Dato[] = [
     "huerto sembrar cosechar",
     "papa maiz quinua aji aguaymanto semilla bancal como",
     "En el bancal del fondo aflojas la tierra, siembras, riegas y esperas. Aquí el tiempo corre más rápido que en una chacra de verdad.",
+  ),
+  d(
+    "chacra campo campesino",
+    "sembrar cosechar costa sierra selva provincia lima caminar tierra surcos comprar cosecha",
+    "Con el botón Chacra sales al campo: caminas sobre la tierra, abres el hoyo con la lampa, siembras, riegas por surcos y cosechas. La canasta va a tu carretilla y se paga en la caja.",
+  ),
+  ...TIERRAS.map((t) =>
+    d(
+      `chacra ${t.nombre} ${t.lugar}`,
+      "que se siembra cultivos tierra region",
+      `${t.nombre}, ${t.lugar}: ${t.dice} Se siembra ${t.cultivos.map((c) => CULTIVOS[c].nombre.toLowerCase()).join(", ")}.`,
+    ),
+  ),
+  ...Object.values(PIEZAS).map((p) =>
+    d(`${p.titulo} ${p.lugar}`, `${p.tierra} chacra cultura historia`, p.parrafos.join(" ")),
   ),
   d(
     "podar poda",

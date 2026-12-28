@@ -1,4 +1,4 @@
-/** Precios de referencia en Perú, en soles. Lavanda, geranio, romero y orquídea salen de una tienda peruana; los demás son estimados. Para ponerlos al día basta con cambiar estos números y la fecha. */
+/** Precios de referencia en Perú, en soles. Lavanda, geranio, romero y orquídea salen de una tienda peruana; los demás son estimados. Los de la chacra parten del precio por kilo en los mercados de Lima en 2026. Para ponerlos al día basta con cambiar estos números y la fecha. */
 export const PRECIOS_DE = "diciembre de 2026";
 export const SOLES: Record<string, number> = {
   monstera: 65,
@@ -31,4 +31,8 @@ export const SOLES: Record<string, number> = {
   canasta_quinua: 9.5,
   canasta_aji: 6.9,
   canasta_aguaymanto: 9.5,
+  canasta_camote: 6.9,
+  canasta_olluco: 5.5,
+  canasta_yuca: 7.5,
+  canasta_pina: 9.9,
 };

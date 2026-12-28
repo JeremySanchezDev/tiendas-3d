@@ -25,10 +25,11 @@ export const tramos = (cuaderno: Record<string, number>, curadas: readonly Mal[]
   {
     id: "sembrar",
     nombre: "Siembra y cosecha",
-    detalle: "Abre el hoyo, pon la semilla, tápala y riega. Cuando madure, llévate la canasta.",
+    detalle:
+      "En tu chacra: abre el hoyo, pon la semilla, tápala y riega. Cuando madure, llévate la canasta y págala en la caja.",
     va: SABERES.some((s) => s.region === "huerto" && conocida(cuaderno, s.id)) ? 1 : 0,
     de: 1,
-    boton: "Ir al huerto",
+    boton: "Ir a la chacra",
   },
 ];
 export const LOGRO =

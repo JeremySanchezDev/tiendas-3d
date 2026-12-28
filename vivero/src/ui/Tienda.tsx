@@ -22,6 +22,7 @@ import {
   dejarPista,
   elMundo,
   irACaja,
+  irAChacra,
   irAlHuerto,
   irANota,
   mostrarla,
@@ -40,6 +41,7 @@ import { Barra, Marca, PanelAjustes } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarretilla } from "./Carretilla";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
+import { Chacra, NotaChacra, Velo } from "./Chacra";
 import { Charla, Globo } from "./Charla";
 import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
@@ -107,7 +109,7 @@ const useCamino = (): Tramo[] => {
   return tramos(cuaderno, curadas).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
 };
 function MiMeta() {
-  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto),
+  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto && !s.chacra),
     L = useCamino();
   return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
 }
@@ -123,7 +125,7 @@ function PanelMeta() {
 
 function Aviso() {
   const a = useTienda((s) => s.aviso),
-    enHuerto = useTienda((s) => !!s.huerto),
+    enHuerto = useTienda((s) => !!s.huerto || !!s.chacra),
     [encima, setEncima] = useState(false);
   useEffect(() => {
     if (!a || (encima && !enHuerto)) return;
@@ -174,13 +176,14 @@ function Pie() {
       cercaHuerto,
       cerca,
       huerto,
+      chacra,
       busca,
       invita,
       cuaderno,
     } = useTienda(),
     n = unidades(carro),
     sabe = cuantasConoce(cuaderno);
-  if (fase !== "lista" || ficha || nota || charla || huerto) return null;
+  if (fase !== "lista" || ficha || nota || charla || huerto || chacra) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -211,6 +214,9 @@ function Pie() {
         <button type="button" className="principal" onClick={irAlHuerto}>
           <Brote />
           Trabajar la tierra
+        </button>
+        <button type="button" className="secundario" onClick={() => void irAChacra()}>
+          Ir a la chacra
         </button>
       </div>
     );
@@ -422,6 +428,8 @@ function Vivero() {
       </div>
       <Ficha />
       <Huerto />
+      <Chacra />
+      <NotaChacra />
       <MiMeta />
       <Nota />
       <Charla />
@@ -476,10 +484,10 @@ export function Tienda() {
         </main>
       )}
       <Aviso />
-      {plana ? (
-        <FichaPlana />
-      ) : (
+      <FichaPlana />
+      {!plana && (
         <>
+          <Velo />
           <PanelCatalogo />
           <PanelAjustes />
           {cargando && <Muestras />}

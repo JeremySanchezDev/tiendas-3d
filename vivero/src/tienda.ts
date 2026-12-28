@@ -3,6 +3,8 @@ import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
 import { cumplido } from "@motor/ui/Meta";
+import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
+import type { EstadoChacra } from "./escena/chacra";
 import type { EstadoHuerto } from "./escena/huerto";
 import type { Mundo } from "./escena/mundo";
 import { conocida, type Mal, MALES, malesDe, type Prueba, saber, SABERES, seConoce, TODO } from "./datos/conocer";
@@ -52,6 +54,9 @@ export interface Estado {
   /** alguien del vivero que tiene a un paso */ junto: IdPersona | null;
   /** lo que alguien dice en voz alta */ dice: { n: number; quien: IdPersona; texto: string } | null;
   /** lo sembrado y lo que toca hacer, mientras se trabaja el bancal */ huerto: EstadoHuerto | null;
+  /** la chacra, mientras se está en ella */ chacra: EstadoChacra | null;
+  /** hacia dónde va, detrás del fundido */ viaje: IdTierra | "tienda" | null;
+  /** pieza de la chacra que se está contando */ pieza: IdPieza | null;
   /** tiene la carretilla en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
@@ -148,6 +153,9 @@ export const useTienda = create<Estado>()(() => ({
   junto: null,
   dice: null,
   huerto: null,
+  chacra: null,
+  viaje: null,
+  pieza: null,
   lleva: false,
   lejos: false,
   trayendo: false,
@@ -193,7 +201,7 @@ useTienda.subscribe((s, a) => {
         accion: "meta",
       };
   }
-  if (logrado && !s.ficha && !s.huerto && s.fase === "lista") {
+  if (logrado && !s.ficha && !s.huerto && !s.chacra && s.fase === "lista") {
     const l = logrado;
     logrado = null;
     queueMicrotask(() => avisar(l));
@@ -240,7 +248,7 @@ export const callar = (n: number): void => {
   if (ve().aviso?.n === n) pon({ aviso: null });
 };
 
-const CALLADO = { nota: null, charla: null, dice: null } as const;
+const CALLADO = { nota: null, pieza: null, charla: null, dice: null } as const;
 
 // ───────── paneles
 export function abrirPanel(panel: Panel): void {
@@ -258,9 +266,19 @@ export function cerrarPanel(): void {
 export function verDeCerca(id: string): void {
   if (espera(() => verDeCerca(id))) return;
   pon({ panel: null, ...CALLADO, pista: false, yendoACaja: false, aviso: null });
+  if (deChacra(id)) {
+    pon({ ficha: id }); // no está en las mesas: se muestra su retrato, y se cosecha
+    return;
+  }
+  if (ve().chacra) {
+    void volverDeChacra().then(() => verDeCerca(id));
+    return;
+  }
   abre(id);
   mundo?.abrir(id);
 }
+/** Lo que no se vende en las mesas: hay que ir a cosecharlo, o pedirlo por el catálogo. */
+export const deChacra = (id: string): boolean => producto(id).zona === "chacra";
 export function cerrarFicha(): void {
   if (!ve().ficha) return;
   pon({ ficha: null });
@@ -428,6 +446,11 @@ export function irACaja(): void {
     abrirPanel("caja");
     return;
   }
+  if (ve().chacra) {
+    pon({ panel: null, ...CALLADO, aviso: null });
+    void volverDeChacra().then(irACaja);
+    return;
+  }
   if (ve().enCaja && unidades(ve().carro)) {
     abrirPanel("caja");
     return;
@@ -439,6 +462,10 @@ export function irACaja(): void {
 // ───────── huerto
 export function irAlHuerto(): void {
   if (espera(irAlHuerto)) return;
+  if (ve().chacra) {
+    void volverDeChacra().then(irAlHuerto);
+    return;
+  }
   pon({ panel: null, ficha: null, ...CALLADO, pista: false, invita: false, aviso: null, yendoACaja: false });
   mundo?.irAlHuerto();
 }
@@ -450,6 +477,59 @@ const FALTAS: Record<Falta, Omit<Aviso, "n">> = {
   lleno: { texto: "El bancal está completo", detalle: "Cosecha algo para hacer sitio." },
 };
 
+// ───────── la chacra
+/** lo que tarda el fundido en cubrir la vista: el mismo que en estilos.css */
+const TAPA = 420;
+const tapar = (viaje: IdTierra | "tienda"): Promise<void> => {
+  pon({ viaje });
+  return new Promise((r) => setTimeout(r, ve().ajustes.quieto ? 60 : TAPA));
+};
+let ultima: IdTierra = "costa";
+/** Sale a una de las tres tierras. La carretilla va con quien visita. */
+export async function irAChacra(id: IdTierra = ultima): Promise<void> {
+  if (espera(() => void irAChacra(id))) return;
+  const m = mundo;
+  if (!m || ve().viaje || ve().chacra?.tierra === id) return;
+  ultima = id;
+  pon({
+    panel: null,
+    ficha: null,
+    ...CALLADO,
+    pista: false,
+    invita: false,
+    aviso: null,
+    yendoACaja: false,
+    busca: null,
+  });
+  try {
+    await m.irAChacra(id, tapar(id));
+    const { nombre, lugar, dice } = tierra(id);
+    avisar({ texto: `${nombre}: ${lugar}`, detalle: dice });
+  } catch (x) {
+    console.warn("Sin chacra:", x);
+    avisar({ texto: "No se pudo llegar a la chacra", detalle: "Revisa tu conexión y vuelve a intentarlo." });
+  } finally {
+    pon({ viaje: null });
+  }
+}
+/** Va a la tierra donde se da ese cultivo, con su semilla ya elegida. */
+export async function irASembrar(c: Cultivo): Promise<void> {
+  await irAChacra(tierraDe(c));
+  mundo?.sembrarEnChacra(c);
+}
+export async function volverDeChacra(): Promise<void> {
+  if (!mundo || !ve().chacra || ve().viaje) return;
+  pon({ ...CALLADO, aviso: null });
+  await mundo.salirDeChacra(tapar("tienda"));
+  pon({ viaje: null, chacra: null });
+}
+export const irAPieza = (p: IdPieza): void => {
+  pon({ panel: null, ...CALLADO, aviso: null });
+  mundo?.verPieza(p);
+};
+export const otraPieza = (p: IdPieza): IdPieza | null =>
+  (Object.keys(PIEZAS) as IdPieza[]).find((x) => x !== p && PIEZAS[x].tierra === PIEZAS[p].tierra) ?? null;
+
 // ───────── Cajamarca
 /** Camina hasta la pieza; al llegar se abre lo que se cuenta de ella. */
 export function irANota(n: IdNota): void {
@@ -457,7 +537,7 @@ export function irANota(n: IdNota): void {
   mundo?.verNota(n);
 }
 export const cerrarNota = (): void => {
-  if (ve().nota) pon({ nota: null });
+  if (ve().nota || ve().pieza) pon({ nota: null, pieza: null });
 };
 
 // ───────── la gente
@@ -488,12 +568,16 @@ export function practicar(): void {
   verDeCerca(id);
 }
 /** Lleva a lo que sigue de cada tramo. */
-export const irATramo: Record<string, () => void> = { conocer: darPista, curar: practicar, sembrar: irAlHuerto };
+export const irATramo: Record<string, () => void> = {
+  conocer: darPista,
+  curar: practicar,
+  sembrar: () => void irAChacra(),
+};
 
 /** Toma la carretilla, o la deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
 export function tomarODejar(): void {
   const s = ve();
-  if (!mundo || s.ficha || s.huerto || s.fase !== "lista") return;
+  if (!mundo || s.ficha || s.huerto || s.chacra || s.fase !== "lista") return;
   if (s.lleva) mundo.dejarCarro();
   else mundo.tomarCarro();
 }
@@ -546,8 +630,14 @@ export const avisosDelMundo = {
   tocoCaja: irACaja,
   seMovio: (): void => {
     const s = ve();
-    if (s.pista || s.yendoACaja || s.nota || s.charla)
-      pon({ pista: false, yendoACaja: false, nota: null, ...(s.charla ? { charla: null, dice: null } : {}) });
+    if (s.pista || s.yendoACaja || s.nota || s.pieza || s.charla)
+      pon({
+        pista: false,
+        yendoACaja: false,
+        nota: null,
+        pieza: null,
+        ...(s.charla ? { charla: null, dice: null } : {}),
+      });
   },
   senala: (senalada: string | null): void => pon({ senalada }),
   enMano: (enMano: string | null): void => {
@@ -565,6 +655,7 @@ export const avisosDelMundo = {
   perdido: (): void => {
     conectar(null);
     pon({ fase: "carga", avance: 0, panel: null, ficha: null, enMano: null, ...CALLADO, junto: null, huerto: null });
+    pon({ chacra: null, viaje: null });
     let queda = 8;
     const cuenta = setInterval(() => {
       if (document.hidden || --queda > 0) return;
@@ -598,7 +689,14 @@ export const avisosDelMundo = {
   pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
   huerto: (huerto: EstadoHuerto | null): void => pon({ huerto }),
-  falta: (f: Falta): void => avisar(FALTAS[f]),
+  chacra: (chacra: EstadoChacra | null): void => pon({ chacra }),
+  pieza: (pieza: IdPieza): void => pon({ pieza }),
+  falta: (f: Falta): void =>
+    avisar(
+      f === "lleno" && ve().chacra
+        ? { texto: "La chacra está completa", detalle: "Cosecha algo para hacer sitio." }
+        : FALTAS[f],
+    ),
   /** La canasta recién llenada cuenta como una comprada en el puesto. */
   cosecho: (c: Cultivo): boolean => {
     const { producto: id, dato } = CULTIVOS[c],

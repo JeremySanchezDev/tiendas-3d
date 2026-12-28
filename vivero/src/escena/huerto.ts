@@ -20,7 +20,9 @@ import { Gotas, terron, type Terreno, Terrones } from "@motor/particulas";
 import { entraSale, hacia, lim, mezcla, salida, suave } from "@motor/suave";
 import { Campo, Tierra } from "@motor/tierra";
 import { type Cultivo, type Falta, type Herramienta, LISTA, type Mata, Parcela } from "../huerto/parcela";
+import { contar, FORMA, SEMILLA } from "../huerto/formas";
 import { medidas, plano } from "../datos/plano";
+import { asiento } from "./cesta";
 import type { SonidoVivero } from "./sonido";
 
 const A = plano.andenes,
@@ -29,32 +31,6 @@ const A = plano.andenes,
   FONDO = B.x1 - B.x0,
   MURO = A.gradas[0]!,
   /** x de la canasta de la cosecha */ CESTA = MURO.x + A.muro / 2 + 0.012;
-/** Qué tan grande crece cada mata aquí, desde qué momento se considera fruto y qué se le recoge. cara: giro con el que muestra su lado ancho. */
-const FORMA: Record<
-  Cultivo,
-  {
-    escala: number;
-    corte: number;
-    copa: number;
-    fruto: string;
-    variantes: number;
-    cuantos: number;
-    talla: number;
-    cara?: number;
-  }
-> = {
-  papa: { escala: 0.74, corte: 2, copa: 0.2, fruto: "papa_cosecha", variantes: 5, cuantos: 7, talla: 1.12 },
-  maiz: { escala: 0.6, corte: 0.73, copa: 0.16, fruto: "mazorca", variantes: 2, cuantos: 4, talla: 1, cara: 1.107 },
-  quinua: { escala: 0.66, corte: 0.595, copa: 0.09, fruto: "panoja", variantes: 3, cuantos: 4, talla: 0.62 },
-  aji: { escala: 0.92, corte: 0.695, copa: 0.2, fruto: "aji_cosecha", variantes: 3, cuantos: 7, talla: 1, cara: 1.571 },
-};
-/** Semillas: cuántas caen, de qué tamaño y color. */
-const SEMILLA: Record<Cultivo, { n: number; r: number; color: number }> = {
-  papa: { n: 2, r: 0.015, color: 0xd9a08f },
-  maiz: { n: 5, r: 0.0058, color: 0x3a1a3c },
-  quinua: { n: 22, r: 0.0024, color: 0xf0dcae },
-  aji: { n: 7, r: 0.0036, color: 0xf2dfa8 },
-};
 export interface EstadoHuerto {
   herramienta: Herramienta;
   fija: boolean;
@@ -129,7 +105,7 @@ export class Huerto {
   quieto = false;
   /** cambió algo que afecta a la sombra */ sucia = true;
   /** z y alto de las piedras de encima del muro */ private readonly cimas: [number, number][] = [];
-  private readonly matas: Record<Cultivo, Matas>;
+  /** solo las que se siembran en el bancal */ private readonly matas = {} as Record<Cultivo, Matas>;
   private readonly terrones: Terrones;
   private readonly granos: Terrones;
   private readonly gotas: Gotas;
@@ -233,7 +209,7 @@ export class Huerto {
       moviles.add(x.sombra);
       return x;
     };
-    this.matas = { papa: una("papa"), maiz: una("maiz"), quinua: una("quinua"), aji: una("aji") };
+    for (const c of LISTA) this.matas[c] = una(c);
     const mt = materialPlanta({ map, nra, opaco: true }),
       mg = materialPlanta({ map, nra, opaco: true });
     mt.color.setScalar(1.05);
@@ -634,7 +610,7 @@ export class Huerto {
               t: -0.1 * i,
               clave: this.clave++,
               de: { p: new Vector3(), q: new Quaternion() },
-              a: this.asiento(c, i),
+              a: asiento(c, i),
             };
             malla.quaternion.setFromAxisAngle(_v.set(Math.sin(g), 0.4, Math.cos(g)).normalize(), g);
             if (c === "papa") {
@@ -681,21 +657,6 @@ export class Huerto {
   private dondeCesta(z: number): number {
     const p = z + (z > 0.2 ? -0.26 : 0.26);
     return lim(p, -1.28, 1.28);
-  }
-  /** Dónde queda cada fruto dentro de la canasta. */
-  private asiento(c: Cultivo, i: number): Pose {
-    const g = i * 2.4;
-    if (c === "maiz" || c === "quinua") {
-      const q = new Quaternion()
-        .setFromAxisAngle(new Vector3(0, 0, 1), 1.38 - 0.1 * (i % 2))
-        .premultiply(new Quaternion().setFromAxisAngle(ARRIBA, g));
-      return { p: new Vector3(Math.cos(g) * 0.035, c === "maiz" ? 0.075 : 0.1, -Math.sin(g) * 0.035), q };
-    }
-    const r = i < 4 ? 0.058 : 0.026;
-    return {
-      p: new Vector3(Math.cos(g) * r, 0.056 + (i < 4 ? 0 : 0.038), Math.sin(g) * r),
-      q: new Quaternion().setFromAxisAngle(new Vector3(0.3, 1, 0.2).normalize(), g * 1.7),
-    };
   }
   /** Pone la palita con la punta en (a, b), a `alto` del suelo. abre: 0 clavada, 1 levantando la tierra. */
   private posar(a: number, b: number, alto: number, abre: number, corre = 0): void {
@@ -865,7 +826,7 @@ export class Huerto {
   }
   /** Coloca cada mata con su edad, su sed y, si se arrancó, cayéndose. */
   private dibujarMatas(): void {
-    const n: Record<Cultivo, number> = { papa: 0, maiz: 0, quinua: 0, aji: 0 };
+    const n = contar();
     for (const m of this.parcela.matas) {
       const c = m.cultivo;
       if (!c || m.etapa === "hoyo" || (m.etapa === "semilla" && m.vida === 0)) continue;

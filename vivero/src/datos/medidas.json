@@ -539,6 +539,62 @@
    "alto": 1.753,
    "bajo": -0.001,
    "copa": 1.032
+  },
+  "camote": {
+   "radio": 0.44,
+   "maceta": 0,
+   "alto": 0.22,
+   "bajo": -0.006,
+   "copa": 0.44
+  },
+  "olluco": {
+   "radio": 0.161,
+   "maceta": 0,
+   "alto": 0.247,
+   "bajo": -0.005,
+   "copa": 0.161
+  },
+  "yuca": {
+   "radio": 0.419,
+   "maceta": 0,
+   "alto": 1.523,
+   "bajo": -0.001,
+   "copa": 0.419
+  },
+  "pina": {
+   "radio": 0.35,
+   "maceta": 0,
+   "alto": 0.433,
+   "bajo": -0.017,
+   "copa": 0.35
+  },
+  "canasta_camote": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.18,
+   "bajo": 0.002,
+   "copa": 0.136
+  },
+  "canasta_olluco": {
+   "radio": 0.137,
+   "maceta": 0.105,
+   "alto": 0.169,
+   "bajo": 0.002,
+   "copa": 0.135
+  },
+  "canasta_yuca": {
+   "radio": 0.117,
+   "maceta": 0.125,
+   "alto": 0.25,
+   "bajo": 0.002,
+   "copa": 0.119
+  },
+  "canasta_pina": {
+   "radio": 0.127,
+   "maceta": 0.125,
+   "alto": 0.275,
+   "bajo": 0.002,
+   "copa": 0.128
   }
  }
 }

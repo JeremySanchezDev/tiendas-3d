@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cuantos, soles } from "@motor/dinero";
 import { altoCm, LUCES, MASCOTAS, producto, type Producto } from "../datos/productos";
-import { cerrarFicha, echar, elMundo, irAlHuerto, TOPE, useTienda, verParte } from "../tienda";
+import { type Cultivo, CULTIVOS } from "../huerto/parcela";
+import { cerrarFicha, echar, deChacra, elMundo, irASembrar, TOPE, useTienda, verParte } from "../tienda";
 import { saber, seConoce } from "../datos/conocer";
 import { Cerrar, Girar, Gota, Huella, Regla, SignoLuz } from "./iconos";
 import { desliza } from "@motor/ui/desliza";
@@ -73,7 +74,7 @@ function Comprar({ p }: { p: Producto }) {
       </div>
       {!plana && (
         <button type="button" className="secundario" onClick={cerrarFicha}>
-          Dejar en la mesa
+          {deChacra(p.id) ? "Ahora no" : "Dejar en la mesa"}
         </button>
       )}
     </div>
@@ -142,8 +143,17 @@ function Puntos({ id, abierta, lista }: { id: string; abierta: boolean; lista: b
 }
 
 /** La etiqueta de la planta, en grande. No tapa la tienda: la planta se sigue girando a su lado. */
+/** Las canastas también se pueden traer con las propias manos. */
+function Cosecharla({ id }: { id: string }) {
+  const c = (Object.keys(CULTIVOS) as Cultivo[]).find((x) => CULTIVOS[x].producto === id);
+  return c ? (
+    <button type="button" className="enlace" onClick={() => void irASembrar(c)}>
+      Cosecharla yo en la chacra
+    </button>
+  ) : null;
+}
 export function Ficha() {
-  const id = useTienda((s) => s.ficha),
+  const id = useTienda((s) => (s.ficha && !deChacra(s.ficha) ? s.ficha : null)),
     enMano = useTienda((s) => !!s.enMano && s.enMano === s.ficha),
     lista = useTienda((s) => s.fase === "lista"),
     [visto, setVisto] = useState(id),
@@ -213,11 +223,7 @@ export function Ficha() {
         <div ref={desliza} className="ficha-cuerpo desliza vertical">
           <p className="precio">{soles(p.precio)}</p>
           <Texto p={p} />
-          {p.zona === "huerto" && (
-            <button type="button" className="enlace" onClick={irAlHuerto}>
-              Cosecharla yo en el huerto
-            </button>
-          )}
+          {p.zona === "huerto" && <Cosecharla id={p.id} />}
         </div>
         <Comprar key={`${visto}${abierta}`} p={p} />
       </>
@@ -282,7 +288,8 @@ export function Ficha() {
 
 /** La misma ficha cuando no hay escena 3D: con el retrato de la planta y todo por escrito. */
 export function FichaPlana() {
-  const id = useTienda((s) => s.ficha),
+  const plana = useTienda((s) => s.fase === "plana"),
+    id = useTienda((s) => (s.ficha && (s.fase === "plana" || deChacra(s.ficha)) ? s.ficha : null)),
     [visto, setVisto] = useState(id);
   if (id && id !== visto) setVisto(id);
   const p = visto ? producto(visto) : null,
@@ -290,6 +297,7 @@ export function FichaPlana() {
       <>
         <p className="precio">{soles(p.precio)}</p>
         <Texto p={p} />
+        {!plana && <Cosecharla id={p.id} />}
       </>
     );
   return (

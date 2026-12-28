@@ -12,6 +12,7 @@ from bl import *
 from malla import escribir_glb
 from plantas import PLANTAS
 import cultivos as Cu
+import chacra as Ch
 from adornos import PIEZAS
 from regiones import PLANTAS_R, PIEZAS_R
 
@@ -37,6 +38,15 @@ TODO = {
     **PIEZAS,
     **{k: _mide(f) for k, (f, _) in Cu.SUELTAS.items()},
 }
+# la chacra va aparte: `hornear_plantas.py salida chacra` hornea solo lo suyo
+CHACRA = {
+    **{k: _mide(f) for k, f in Ch.MATAS.items()},
+    **Ch.CANASTAS,
+    **Ch.PIEZAS,
+    **{k: _mide(f) for k, (f, _) in Ch.SUELTAS.items()},
+    **{k: _mide(f) for k, (f, _) in Ch.CAMPO.items()},
+}
+VIVO = {**Cu.VIVO, **Ch.VIVO}
 VARIANTES = {
     **{k: n for k, (_, n) in Cu.SUELTAS.items()},
     **{k: 1 for k in PIEZAS_R},
@@ -44,18 +54,21 @@ VARIANTES = {
     "chaquitaclla": 1,
     "palita": 1,
     "canasta_vacia": 1,
+    **{k: n for k, (_, n) in {**Ch.SUELTAS, **Ch.CAMPO}.items()},
+    **{k: 1 for k in {**Ch.MATAS, **Ch.CANASTAS, **Ch.PIEZAS}},
 }
 
 if __name__ == "__main__":
     sal, *nom = sys.argv[1:]
-    nom = nom or list(TODO)
+    nom = list(CHACRA) if nom == ["chacra"] else nom or list(TODO)
+    TODO.update(CHACRA)
     os.makedirs(sal, exist_ok=True)
     s = limpiar()
     obs = []
     k = 0
     for n in nom:
         for v in range(1, VARIANTES.get(n, 2) + 1):
-            for d in (0, 1, 2) + ((Cu.VIVO[n],) if n in Cu.VIVO and v == 1 else ()):
+            for d in (0, 1, 2) + ((VIVO[n],) if n in VIVO and v == 1 else ()):
                 m, inf = TODO[n](d, v)
                 D = m.datos()
                 C = np.ones((len(D[0]), 4))

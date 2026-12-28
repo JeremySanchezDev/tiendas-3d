@@ -6,7 +6,9 @@ import { Mas, Menos } from "./iconos";
 
 /** Color de la franja de la etiqueta: dice de un vistazo cuánta luz pide la planta. */
 export const franja = (p: Producto): CSSProperties =>
-  ({ "--franja": p.luz ? FRANJA[p.luz] : p.zona === "huerto" ? FRANJA.huerto : FRANJA.taller }) as CSSProperties;
+  ({
+    "--franja": p.luz ? FRANJA[p.luz] : p.zona === "huerto" || p.zona === "chacra" ? FRANJA.huerto : FRANJA.taller,
+  }) as CSSProperties;
 
 export function Retrato({ id, ancho = 336 }: { id: string; ancho?: number }) {
   return (

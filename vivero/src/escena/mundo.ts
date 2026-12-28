@@ -42,6 +42,7 @@ import { giro, hacia, lim, mezcla, suave } from "@motor/suave";
 import { type Aro, contorno, type Hueco, Vitrina } from "@motor/vitrina";
 import type { Visitante } from "@motor/vecinos";
 import { SombraViva } from "@motor/viva";
+import type { IdPieza, IdTierra } from "../datos/chacra";
 import type { Mal, Prueba } from "../datos/conocer";
 import type { IdNota } from "../datos/notas";
 import type { IdPersona } from "../datos/personas";
@@ -61,6 +62,7 @@ import {
 } from "../datos/plano";
 import { type Cultivo, CULTIVOS, type Falta, type Herramienta } from "../huerto/parcela";
 import { Carretilla, forma } from "./carretilla";
+import type { Chacra, Cosas, EstadoChacra } from "./chacra";
 import { type EstadoHuerto, Huerto } from "./huerto";
 import { Invernadero } from "./invernadero";
 import { local } from "./local";
@@ -96,6 +98,8 @@ export interface Avisos {
   /** ya está frente a esa persona */ charla(q: IdPersona): void;
   /** tiene a alguien a un paso */ junto(q: IdPersona | null): void;
   /** la viverista lo vio llegar */ saluda(q: IdPersona): void;
+  /** lo que pasa en la chacra; null al volver */ chacra(e: EstadoChacra | null): void;
+  /** en la chacra: ya está frente a una pieza */ pieza(p: IdPieza): void;
   /** pulsó V */ pideVista(): void;
   /** desde dónde se está mirando; `espera` mientras se trae a la persona */ vista(
     lejos: boolean,
@@ -195,6 +199,9 @@ export class Mundo {
   private archivos: Promise<[Map<string, Malla>, Texture, Texture, Map<string, Malla>, Texture, Texture]> | null = null;
   private sombraLejos: SombraViva | null = null;
   private vivo = true;
+  private chacra: Chacra | null = null;
+  private cosas: Promise<Cosas> | null = null;
+  private pano: { id: IdTierra; t: Texture } | null = null;
   private ficha: Ficha | null = null;
   private despues: (() => void) | null = null;
   private readonly vacias = new Set<number>();
@@ -530,7 +537,8 @@ export class Mundo {
       if (!this.vivo) return;
     }
     const v = si && !!this.persona;
-    if (v && !this.vista.visible) this.persona!.colocar(...this.parado(), this.jugador.cuerpo);
+    this.chacra?.verLejos(v);
+    if (v && !this.vista.visible && !this.enChacra) this.persona!.colocar(...this.parado(), this.jugador.cuerpo);
     this.vista.activa = this.jugador.lejos = v;
     if (deGolpe && v) this.vista.t = 1;
     this.firma = "";
@@ -539,6 +547,7 @@ export class Mundo {
   /** Con menos movimiento se llega de un salto y nada se mece. */
   calmar(si: boolean): void {
     this.op.quieto = this.jugador.quieto = si;
+    if (this.chacra) this.chacra.quieto = this.chacra.jugador.quieto = si;
     if (this.vitrina) this.vitrina.quieto = si;
     this.cuidado.quieto = si;
     if (this.carro) this.carro.quieto = si;
@@ -609,7 +618,11 @@ export class Mundo {
     }
   }
   private geo(producto: string, variante: number, lod: 1 | 2): BufferGeometry {
-    return this.inv.rec.plantas.get(`${producto}_${variante}_${lod}`)!.geo;
+    const P = this.inv.rec.plantas;
+    return (P.get(`${producto}_${variante}_${lod}`) ?? P.get(`${producto}_1_${lod}`))!.geo;
+  }
+  private tiene(producto: string): boolean {
+    return this.inv.rec.plantas.has(`${producto}_1_1`);
   }
   private paraVitrina(g: BufferGeometry, material: Material = this.inv.materialPlanta): Mesh {
     const m = new Mesh(g, material);
@@ -701,7 +714,8 @@ export class Mundo {
       rayo = (x: number, y: number): Ray => rayoDe(e.camara, x, y, e.ancho, e.alto);
     this.entrada = new Entrada(this.lienzo, {
       tocar: (x, y, tactil) => {
-        if (h.activo) h.soltar(rayo(x, y));
+        if (this.enChacra) this.chacra!.tocar(rayo(x, y));
+        else if (h.activo) h.soltar(rayo(x, y));
         else this.tocar(x, y, tactil);
       },
       agarrar: (x, y) => {
@@ -718,7 +732,8 @@ export class Mundo {
         }
         this.lienzo.style.cursor = "";
         this.firma = "";
-        if (this.vitrina.activa) this.vitrina.lanzar(vx, vy);
+        if (this.enChacra) this.chacra!.jugador.lanzar(vx, vy, e.alto, e.camara.fov);
+        else if (this.vitrina.activa) this.vitrina.lanzar(vx, vy);
         else j.lanzar(vx, vy, e.alto, e.camara.fov);
       },
       arrastrar: (dx, dy, x, y) => {
@@ -728,7 +743,8 @@ export class Mundo {
             h.cancelar();
             h.correr(-dx * this.metros());
           }
-        } else if (this.vitrina.activa) this.vitrina.girar(dx, dy);
+        } else if (this.enChacra) this.chacra!.jugador.mirar(dx, dy, e.alto, e.camara.fov);
+        else if (this.vitrina.activa) this.vitrina.girar(dx, dy);
         else {
           j.mirar(dx, dy, e.alto, e.camara.fov);
           this.asomaT = 9;
@@ -742,14 +758,23 @@ export class Mundo {
       },
       pasar: (x, y) => {
         this.puntero = { x, y };
+        if (this.enChacra) this.lienzo.style.cursor = this.chacra!.pasar(rayo(x, y));
       },
       salir: () => {
         this.puntero = null;
         this.firma = "";
+        if (this.enChacra) this.chacra!.pasar(null);
         if (h.activo) h.pasar(null);
       },
       rueda: (d) => {
-        if (h.activo) h.correr(d * 0.0018);
+        if (this.enChacra) {
+          const q = this.chacra!;
+          if (q.vista.activa) q.vista.alejar(Math.exp(d * 0.0011));
+          else {
+            this.seFue();
+            q.jugador.empujar(d);
+          }
+        } else if (h.activo) h.correr(d * 0.0018);
         else if (this.vitrina.activa) this.vitrina.acercar(Math.exp(-d * 0.0011));
         else if (this.vista.activa) this.vista.alejar(Math.exp(d * 0.0011));
         else {
@@ -767,6 +792,7 @@ export class Mundo {
         else this.av.pideCerrar();
       },
       tecla: (c, repite) => {
+        if (this.enChacra && c !== "KeyV") return c === "KeyC" || this.chacra!.tecla(c, repite);
         if (c === "KeyC") {
           if (!repite) this.av.pideCarro();
           return true;
@@ -787,6 +813,10 @@ export class Mundo {
   /** Se mueve por su cuenta: si iba hacia una planta, cambió de idea. */
   private seFue(): void {
     this.av.seMovio();
+    if (this.enChacra) {
+      this.chacra!.seMovio();
+      return;
+    }
     this.asomaT = 9;
     this.yendoHuerto = false;
     if (this.ficha?.fase === "yendo") {
@@ -933,6 +963,123 @@ export class Mundo {
   etiquetaMata(id: number, e: HTMLElement | null): void {
     if (e) this.huerto?.etiquetas.set(id, e);
     else this.huerto?.etiquetas.delete(id);
+  }
+
+  // ───────── la chacra
+  get enChacra(): boolean {
+    return this.chacra?.activa ?? false;
+  }
+  /** Lo que solo hace falta en la chacra: se baja al ir por primera vez. */
+  private traerCosas(): Promise<Cosas> {
+    return (this.cosas ??= Promise.all([
+      abrirPaquete(`${this.op.recursos}chacra.bin`),
+      abrirPaquete(`${this.op.recursos}siembra.bin`),
+    ]).then(
+      ([chacra, siembra]) => {
+        for (const [n, m] of chacra) if (n.startsWith("canasta_")) this.inv.rec.plantas.set(n, m);
+        return { chacra, siembra };
+      },
+      (x: unknown) => {
+        this.cosas = null;
+        throw x;
+      },
+    ));
+  }
+  /** Lleva a una de las tres tierras. `tapado`: cuándo el fundido ya cubre la vista. */
+  async irAChacra(id: IdTierra, tapado: Promise<unknown>): Promise<void> {
+    const e = this.etapa;
+    this.salirDelHuerto();
+    if (!this.enChacra) await new Promise<void>((r) => this.alCerrar(r));
+    const [{ Chacra }, cosas, pano] = await Promise.all([
+      import("./chacra"),
+      this.traerCosas(),
+      this.pano?.id === id ? this.pano.t : e.textura(`pano_${id}`, { mip: false, repite: true }),
+      this.traerPersona(),
+      tapado,
+    ]);
+    if (!this.vivo) return;
+    this.bucle.parar();
+    try {
+      this.chacra ??= new Chacra({ etapa: e, sonido: this.sonido, carro: this.carro, rec: this.inv.rec }, cosas, {
+        cambio: (q) => this.av.chacra(q),
+        cosecho: (c, desde) => this.cosechado(c, desde),
+        falta: (f) => this.av.falta(f),
+        pieza: (p) => this.av.pieza(p),
+      });
+      const q = this.chacra;
+      q.quieto = this.op.quieto;
+      this.dejarDeSenalar();
+      this.lienzo.style.cursor = "";
+      this.entrada.suelta();
+      if (this.globo) this.globo.dataset.abierto = "false";
+      const antes = this.pano;
+      this.pano = { id, t: pano };
+      await q.montar(id, pano);
+      if (antes && antes.t !== pano) antes.t.dispose();
+      if (!q.activa) q.entrar(this.persona, this.vista.activa);
+      await q.calentar();
+      this.jugador.parar();
+      e.regulador.pausa(1.2);
+      for (let i = 0; i < 2 && this.vivo; i++) {
+        this.cuadro(0, reloj.uT.value);
+        await siguiente();
+      }
+      e.aligerar();
+    } finally {
+      if (this.vivo && !this.enPausa) this.bucle.empezar();
+    }
+  }
+  /** Vuelve a la tienda con la carretilla en las manos, si trae cosecha. */
+  async salirDeChacra(tapado: Promise<unknown>): Promise<void> {
+    const q = this.chacra;
+    if (!q?.activa) return;
+    await tapado;
+    if (!this.vivo) return;
+    q.salir();
+    this.av.chacra(null);
+    this.lienzo.style.cursor = "";
+    this.entrada.suelta();
+    this.moviles.add(this.carro.grupo);
+    this.fijo = false;
+    const p = this.persona,
+      j = this.jugador;
+    if (!this.llevar.si && this.carro.cuantas) {
+      Object.assign(j.p, this.aparcado.asidero);
+      j.giro = j.cuerpo = this.aparcado.giro;
+      j.mira = j.op.inclina;
+      if (this.llevar.tomar()) this.ocupa();
+    }
+    if (p) {
+      this.moviles.add(p.grupo);
+      p.alPisar = (f) => this.sonido.paso(f);
+      p.colocar(...this.parado(), j.cuerpo);
+    }
+    this.firma = "";
+    this.inv.sombrear();
+    this.etapa.regulador.pausa(0.8);
+    this.cuadro(0, reloj.uT.value);
+  }
+  sembrarEnChacra(c: Cultivo | null): void {
+    this.chacra?.sembrarCon(c);
+  }
+  abrirAgua(): void {
+    this.chacra?.abrirAgua();
+  }
+  actuarEnChacra(): void {
+    this.chacra?.actuar();
+  }
+  verPieza(p: IdPieza): void {
+    this.chacra?.verPieza(p);
+  }
+  atenderEnChacra(id: number): void {
+    this.chacra?.atenderA(id);
+  }
+  taparChacra(x: number, y: number): void {
+    if (this.chacra) this.chacra.tapa = { x, y };
+  }
+  etiquetaChacra(id: number, e: HTMLElement | null): void {
+    if (e) this.chacra?.etiquetas.set(id, e);
+    else this.chacra?.etiquetas.delete(id);
   }
   private cosechado(c: Cultivo, desde: Pose): boolean {
     const id = CULTIVOS[c].producto;
@@ -1082,6 +1229,13 @@ export class Mundo {
   }
   /** Pasa a la carretilla la planta que se está viendo y, si se piden más, otras iguales. */
   echar(producto: string, cuantas = 1): void {
+    if (!this.tiene(producto)) {
+      void this.traerCosas().then(
+        () => this.vivo && this.echar(producto, cuantas),
+        () => undefined,
+      );
+      return;
+    }
     const f = this.ficha,
       u = f?.unidad.producto === producto && f.fase !== "saliendo" ? f.unidad : null;
     let desde: Pose;
@@ -1113,6 +1267,15 @@ export class Mundo {
   }
   /** Ajusta lo que se ve en la bandeja a la cantidad pedida. */
   cuadrar(producto: string, cuantas: number): void {
+    if (!this.tiene(producto)) {
+      // las canastas de la chacra vienen con ella: si las trae de otra visita, se bajan ahora
+      if (cuantas)
+        void this.traerCosas().then(
+          () => this.vivo && this.cuadrar(producto, cuantas),
+          () => undefined,
+        );
+      return;
+    }
     let v = this.carro.visibles(producto);
     while (v > cuantas && this.carro.quitar(producto)) v--;
     for (; v < cuantas; v++) if (!this.carro.poner(producto, 1 + (v % 2))) break;
@@ -1442,6 +1605,10 @@ export class Mundo {
       c = e.camara;
     this.n++;
     reloj.uT.value = this.op.quieto ? 0 : t;
+    if (this.enChacra) {
+      this.chacra!.cuadro(dt, this.entrada.ejes());
+      return;
+    }
     if (!this.llevar.paso(dt)) j.paso(dt, this.entrada.ejes());
     this.cuidar(dt);
     this.vitrina.paso(dt);
@@ -1699,6 +1866,7 @@ export class Mundo {
     this.persona?.destruir();
     this.gente?.destruir();
     this.huerto?.destruir();
+    this.chacra?.destruir();
     this.inv?.lote.destruir();
     this.etapa.destruir();
   }

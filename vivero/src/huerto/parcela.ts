@@ -1,5 +1,5 @@
 /** Las reglas del huerto, sin nada de 3D: qué se puede hacer en cada sitio y cómo pasa el tiempo para cada mata. */
-export type Cultivo = "papa" | "maiz" | "quinua" | "aji";
+export type Cultivo = "papa" | "maiz" | "quinua" | "aji" | "camote" | "olluco" | "yuca" | "pina";
 /** hoyo: abierto · semilla: tapada, espera agua · crece · sed: se detuvo por falta de agua · madura: se puede cosechar · sale: ya cosechada, deja su sitio */
 export type Etapa = "hoyo" | "semilla" | "crece" | "sed" | "madura" | "sale";
 export type Herramienta = "palita" | "semillas" | "regadera" | "canasta";
@@ -19,7 +19,7 @@ export interface Mata {
 export interface DatosCultivo {
   nombre: string;
   /** con artículo, para las frases */ el: string;
-  quechua: string;
+  quechua?: string;
   producto: string;
   dato: string;
 }
@@ -52,8 +52,35 @@ export const CULTIVOS: Record<Cultivo, DatosCultivo> = {
     producto: "canasta_aji",
     dato: "Es la base de la causa y del ají de gallina. La misma mata vuelve a dar.",
   },
+  camote: {
+    nombre: "Camote",
+    el: "El camote",
+    quechua: "apichu",
+    producto: "canasta_camote",
+    dato: "El valle de Cañete es la principal zona camotera de Lima.",
+  },
+  olluco: {
+    nombre: "Olluco",
+    el: "El olluco",
+    quechua: "ulluku",
+    producto: "canasta_olluco",
+    dato: "Cusco, Apurímac, Huánuco, Puno y Junín están entre las regiones que más lo cultivan.",
+  },
+  yuca: {
+    nombre: "Yuca",
+    el: "La yuca",
+    producto: "canasta_yuca",
+    dato: "Cerca de un tercio de la que se come en el Perú viene de Loreto.",
+  },
+  pina: {
+    nombre: "Piña",
+    el: "La piña",
+    producto: "canasta_pina",
+    dato: "Tres de cada cuatro piñas peruanas se cosechan en Junín.",
+  },
 };
-export const LISTA = Object.keys(CULTIVOS) as Cultivo[];
+/** Los que se siembran en el bancal del vivero. */
+export const LISTA: readonly Cultivo[] = ["papa", "maiz", "quinua", "aji"];
 export type Falta = "cerca" | "lleno";
 /** Algo que cambió solo, con el paso del tiempo. */
 export interface Suceso {
@@ -71,7 +98,8 @@ export const REGLAS = {
   rebrota: 7,
   marchita: 9,
   alcance: 0.17,
-} as const;
+};
+export type Reglas = typeof REGLAS;
 
 export class Parcela {
   matas: Mata[] = [];
@@ -82,6 +110,7 @@ export class Parcela {
     readonly largo: number,
     readonly fondo: number,
     private readonly azar: () => number = Math.random,
+    readonly reglas: Reglas = REGLAS,
   ) {}
 
   /** La mata más cercana a un punto, si está a menos de `r`. */
@@ -99,16 +128,16 @@ export class Parcela {
     return m;
   }
   private libre(a: number, b: number): boolean {
-    return !this.cerca(a, b, REGLAS.separa - 1e-6);
+    return !this.cerca(a, b, this.reglas.separa - 1e-6);
   }
   /** El punto más cercano donde un hoyo no toca el muro ni las piedras. */
   dentro(a: number, b: number): { a: number; b: number } {
     const l = (x: number, m: number, hi: number): number => Math.max(m, Math.min(hi - m, x));
-    return { a: l(a, REGLAS.piedras, this.largo), b: l(b, REGLAS.margen, this.fondo) };
+    return { a: l(a, this.reglas.piedras, this.largo), b: l(b, this.reglas.margen, this.fondo) };
   }
   /** Dónde se puede abrir un hoyo para quien tocó en (a, b): ahí mismo o un poco corrido si hay una mata al lado. */
   sitio(a: number, b: number): { a: number; b: number } | Falta {
-    const { tope, separa } = REGLAS;
+    const { tope, separa } = this.reglas;
     if (this.matas.filter((x) => x.etapa !== "sale").length >= tope) return "lleno";
     const p = this.dentro(a, b);
     if (this.libre(p.a, p.b)) return p;
@@ -166,8 +195,8 @@ export class Parcela {
     for (const m of this.matas) {
       if (m.etapa !== "semilla" && m.etapa !== "sed") continue;
       const d = Math.hypot(m.a - a, m.b - b);
-      if (d > REGLAS.alcance) continue;
-      m.agua += dt * (1.15 - 0.5 * (d / REGLAS.alcance));
+      if (d > this.reglas.alcance) continue;
+      m.agua += dt * (1.15 - 0.5 * (d / this.reglas.alcance));
       if (m.agua >= 1) {
         m.agua = 1;
         m.etapa = "crece";
@@ -194,7 +223,7 @@ export class Parcela {
   }
   paso(dt: number): Suceso[] {
     const S: Suceso[] = [],
-      { mitad, dura, rebrota, marchita } = REGLAS;
+      { mitad, dura, rebrota, marchita } = this.reglas;
     for (const m of this.matas) {
       m.t += dt;
       if (m.etapa === "sed") m.sed = Math.min(1, m.sed + dt / marchita);
@@ -235,14 +264,14 @@ export class Parcela {
     if (m)
       return {
         herramienta: "canasta",
-        texto: `${nombre(m)} ya está a punto. Tócal${m.cultivo === "maiz" || m.cultivo === "aji" ? "o" : "a"} para cosechar.`,
+        texto: `${nombre(m)} ya está a punto. Tócal${nombre(m).startsWith("El ") ? "o" : "a"} para cosechar.`,
       };
     m = de("semilla");
     if (m) return { herramienta: "regadera", texto: "Mantén pulsado sobre lo sembrado para regarlo." };
     m = de("sed");
     if (m) return { herramienta: "regadera", texto: `${nombre(m)} tiene sed. Mantén pulsado para regar.` };
     if (de("hoyo")) return { herramienta: "semillas", texto: "Elige qué sembrar y toca el hoyo." };
-    if (this.matas.filter((x) => x.etapa !== "sale").length >= REGLAS.tope)
+    if (this.matas.filter((x) => x.etapa !== "sale").length >= this.reglas.tope)
       return { herramienta: "palita", texto: "El bancal está completo. Espera la próxima cosecha." };
     return {
       herramienta: "palita",

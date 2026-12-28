@@ -9,7 +9,7 @@
 
 Se recorren caminando y funcionan de principio a fin, en computadora y en celular. Cada una enseña algo, y arriba a la izquierda se ve siempre cuánto falta.
 
-**Tierra Suelta** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En el huerto se remueve la tierra, se siembra, se riega y se cosecha. La gente del vivero conversa y aconseja.
+**Tierra Suelta** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En la chacra se camina sobre la tierra de tres regiones, Cañete en la costa, Andahuaylas en la sierra y Chanchamayo en la selva: se abre el hoyo con la lampa, se siembra, se riega por surcos, se cosecha y la canasta se paga en la caja. La gente del vivero conversa y aconseja.
 
 **Tornillo Suelto** es una tienda de computadoras para aprender a armar una PC. Las piezas son modelos reales, con las cifras de la ficha de su fabricante. Conoces qué hace cada una, tomas una clase de diez pasos y armas la tuya en la mesa: te avisa si algo no encaja y, si todo está bien, enciende. La asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero.
 

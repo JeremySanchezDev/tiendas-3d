@@ -8,7 +8,8 @@ import {
   SABERES,
   seConoce,
 } from "../datos/conocer";
-import { cerrarPanel, conocer, darPista, irAlHuerto, useTienda } from "../tienda";
+import type { Cultivo } from "../huerto/parcela";
+import { cerrarPanel, conocer, darPista, irASembrar, useTienda } from "../tienda";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { Retrato } from "./piezas";
 
@@ -58,10 +59,10 @@ function Cosecha({ s, plana }: { s: Saber; plana: boolean }) {
             <button
               type="button"
               className="enlace"
-              onClick={irAlHuerto}
-              aria-label={`Ir al huerto a cosechar ${nombreDe(s.id).toLowerCase()}`}
+              onClick={() => void irASembrar(s.id as Cultivo)}
+              aria-label={`Ir a la chacra a cosechar ${nombreDe(s.id).toLowerCase()}`}
             >
-              Ir al huerto
+              Ir a la chacra
             </button>
           </>
         )}

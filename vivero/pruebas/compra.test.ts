@@ -57,12 +57,13 @@ describe("dinero", () => {
   });
 });
 describe("catálogo", () => {
-  it("cada producto está puesto en una mesa, tiene medidas y rótulo", () => {
+  it("cada producto está puesto en una mesa, o se cosecha en la chacra, y tiene medidas", () => {
     const en = new Set(plano.puestos.map((p) => p.producto));
     for (const p of PRODUCTOS) {
-      expect(en.has(p.id), p.id).toBe(true);
+      const deMesa = p.zona !== "chacra";
+      expect(en.has(p.id), p.id).toBe(deMesa);
       expect(medidas.plantas[p.id], p.id).toBeDefined();
-      expect(medidas.rotulos.productos).toContain(p.id);
+      expect(medidas.rotulos.productos.includes(p.id), p.id).toBe(deMesa);
       expect(p.precio).toBeGreaterThan(0);
       if (p.luz) expect(p.riego && p.riegoTexto && p.mascotas && p.atencion && p.cientifico, p.id).toBeTruthy();
     }
