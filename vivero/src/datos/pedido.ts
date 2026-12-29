@@ -55,12 +55,6 @@ export function validar(crudo: Datos, total = 0): Errores {
   }
   return { ...e, ...validarPago(d, total) };
 }
-/** Número corto y legible: día, mes y tres letras sin ambiguas. */
-export function numeroPedido(f: Date, azar: () => number = Math.random): string {
-  const A = "ACDEFHJKLMNPRTUVWXY",
-    d = (n: number): string => String(n).padStart(2, "0");
-  return `R${d(f.getDate())}${d(f.getMonth() + 1)}-${Array.from({ length: 3 }, () => A[Math.min(A.length - 1, Math.floor(azar() * A.length))]).join("")}`;
-}
 export function mensaje(n: string, L: readonly Linea[], crudo: Datos): string {
   const d = limpiar(crudo),
     c = cuenta(L, d.entrega),

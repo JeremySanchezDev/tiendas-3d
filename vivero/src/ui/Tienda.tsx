@@ -10,6 +10,7 @@ import { PERSONAS } from "../datos/personas";
 import { producto } from "../datos/productos";
 import {
   abrirPanel,
+  atender,
   avisosDelMundo,
   callar,
   cerrarNota,
@@ -37,7 +38,7 @@ import { Fotogramas } from "@motor/ui/Fotogramas";
 import { Aprenderas, Camino, Meta, type Tramo } from "@motor/ui/Meta";
 import { Mientras } from "@motor/ui/Mientras";
 import { Muestras } from "@motor/ui/Muestras";
-import { Barra, Marca, PanelAjustes } from "./Barra";
+import { Barra, PanelAjustes } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarretilla } from "./Carretilla";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
@@ -47,6 +48,8 @@ import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
 import { Huerto } from "./Huerto";
+import { Marca } from "./Marca";
+import { Mostrador } from "./Mostrador";
 import { Brote, Cerrar } from "./iconos";
 
 /** Mientras abre el vivero, un brote que crece con lo que ya cargó. */
@@ -109,7 +112,7 @@ const useCamino = (): Tramo[] => {
   return tramos(cuaderno, curadas).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
 };
 function MiMeta() {
-  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto && !s.chacra),
+  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto && !s.chacra && !s.mostrador),
     L = useCamino();
   return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
 }
@@ -177,13 +180,14 @@ function Pie() {
       cerca,
       huerto,
       chacra,
+      mostrador,
       busca,
       invita,
       cuaderno,
     } = useTienda(),
     n = unidades(carro),
     sabe = cuantasConoce(cuaderno);
-  if (fase !== "lista" || ficha || nota || charla || huerto || chacra) return null;
+  if (fase !== "lista" || ficha || nota || charla || huerto || chacra || mostrador) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -203,8 +207,8 @@ function Pie() {
     ) : (
       <div className="pie">
         <p>Aquí se paga. Tu carretilla está vacía.</p>
-        <button type="button" className="enlace" onClick={() => irANota("clarin")}>
-          Conocer el clarín
+        <button type="button" className="enlace" onClick={() => void atender()}>
+          Atender yo la caja
         </button>
       </div>
     );
@@ -430,6 +434,7 @@ function Vivero() {
       <Huerto />
       <Chacra />
       <NotaChacra />
+      <Mostrador />
       <MiMeta />
       <Nota />
       <Charla />

@@ -12,13 +12,14 @@ import {
   ZONAS,
   type Zona,
 } from "../datos/productos";
-import { abrirPanel, cambiar, cerrarPanel, useTienda, verDeCerca } from "../tienda";
+import { abrirPanel, cambiar, cerrarPanel, TOPE, useTienda, verDeCerca } from "../tienda";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { Lupa, Mas, SignoLuz } from "./iconos";
-import { Cantidad, franja, Retrato } from "./piezas";
+import { Cantidad, franja, Quedan, Retrato, useHay } from "./piezas";
 
 function Articulo({ p }: { p: Producto }) {
-  const n = useTienda((s) => cuantos(s.carro, p.id));
+  const n = useTienda((s) => cuantos(s.carro, p.id)),
+    quedan = useHay(p.id);
   return (
     <li className="articulo" style={franja(p)}>
       <button type="button" className="articulo-ver" onClick={() => verDeCerca(p.id)}>
@@ -38,16 +39,18 @@ function Articulo({ p }: { p: Producto }) {
               {LUCES[p.luz].corto}
             </small>
           )}
+          <Quedan id={p.id} />
         </span>
       </button>
       <div className="articulo-pie">
         <strong>{soles(p.precio)}</strong>
         {n ? (
-          <Cantidad n={n} minimo={0} cambia={(k) => cambiar(p.id, k)} de={p.nombre} />
+          <Cantidad n={n} minimo={0} maximo={Math.min(TOPE, quedan)} cambia={(k) => cambiar(p.id, k)} de={p.nombre} />
         ) : (
           <button
             type="button"
             className="agregar"
+            disabled={!quedan}
             onClick={() => cambiar(p.id, 1)}
             aria-label={`Agregar ${p.nombre} a la carretilla`}
           >

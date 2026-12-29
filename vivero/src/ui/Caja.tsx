@@ -1,19 +1,21 @@
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import { PRECIOS_DE } from "../datos/precios";
 import { type Linea, soles } from "@motor/dinero";
+import { hay, numeroLibre } from "@motor/ventas/libro";
 import {
   costoEnvio,
   cuenta,
   type Datos,
   enlaceWhatsApp,
   type Errores,
+  limpiar,
   mensaje,
-  numeroPedido,
   SIN_DATOS,
   validar,
 } from "../datos/pedido";
 import { producto } from "../datos/productos";
-import { abrirPanel, cerrarPanel, elMundo, loQueLleva, useTienda, vaciar, yaPago } from "../tienda";
+import { abrirPanel, atender, cerrarPanel, elMundo, loQueLleva, useTienda, vaciar, yaPago } from "../tienda";
+import { libro } from "../ventas";
 import { copiarTexto } from "@motor/ui/copiar";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { describe } from "@motor/pagos";
@@ -99,9 +101,11 @@ function Formulario({
   lineas,
   d,
   setD,
+  falta,
   alSeguir,
 }: {
   lineas: Linea[];
+  /** por qué la tienda no pudo aceptar el pedido */ falta: string;
   d: Datos;
   setD: Dispatch<SetStateAction<Datos>>;
   alSeguir(h: Hecho): void;
@@ -134,7 +138,7 @@ function Formulario({
       ((c instanceof RadioNodeList ? [...c].find((x) => !(x as HTMLInputElement).disabled) : c) as HTMLElement).focus();
       return;
     }
-    alSeguir({ numero: numeroPedido(new Date()), lineas, datos: d });
+    alSeguir({ numero: numeroLibre(libro.ver(), "web", Date.now()), lineas, datos: d });
   };
   const campo = (k: (typeof CAMPOS)[number] | "referencia", nombre: string, auto: string, extra?: string) => {
     const m = k === "referencia" ? undefined : e[k];
@@ -218,6 +222,14 @@ function Formulario({
       </div>
       <div className="caja-lado">
         <Boleta lineas={lineas} datos={d} />
+        {falta && (
+          <p className="error" role="alert">
+            {falta}{" "}
+            <button type="button" className="enlace" onClick={() => abrirPanel("carretilla")}>
+              Cambiar mi pedido
+            </button>
+          </p>
+        )}
         <button type="submit" className="principal">
           {d.pago && d.pago !== "recibir" ? <>Ir a pagar {soles(t)}</> : <>Confirmar pedido por {soles(t)}</>}
         </button>
@@ -250,9 +262,15 @@ function Listo({ h }: { h: Hecho }) {
         <h2 ref={titulo} tabIndex={-1}>
           Listo, {h.datos.nombre.trim().split(/\s+/)[0]}
         </h2>
-        <p>Tu pedido ya tiene número. Envíalo por WhatsApp a quien quieras: el mensaje ya va escrito.</p>
+        <p>
+          Tu pedido <b>{h.numero}</b> ya llegó al sistema de la tienda. ¿Quieres ver qué pasa del otro lado del
+          mostrador?
+        </p>
         <div className="listo-botones">
-          <a className="principal" href={enlaceWhatsApp(texto)} target="_blank" rel="noopener noreferrer">
+          <button type="button" className="principal" onClick={() => atender("pedidos")}>
+            Atender mi pedido
+          </button>
+          <a className="secundario" href={enlaceWhatsApp(texto)} target="_blank" rel="noopener noreferrer">
             <WhatsApp />
             Enviar por WhatsApp
           </a>
@@ -292,7 +310,8 @@ export function PanelCaja() {
   const abierto = useTienda((s) => s.panel === "caja"),
     carro = useTienda(loQueLleva),
     [d, setD] = useState<Datos>(SIN_DATOS),
-    [paso, setPaso] = useState<Paso>({ t: "datos" });
+    [paso, setPaso] = useState<Paso>({ t: "datos" }),
+    [falta, setFalta] = useState("");
   // al volver a abrirla: después de un pedido se empieza de cero; a medio pagar, se vuelve a los datos ya escritos
   const antes = useRef(abierto);
   useEffect(() => {
@@ -300,9 +319,42 @@ export function PanelCaja() {
       if (paso.t === "listo") setD(SIN_DATOS);
       setPaso({ t: "datos" });
     }
+    if (!abierto) setFalta("");
     antes.current = abierto;
   }, [abierto, paso]);
-  const terminar = (h: Hecho): void => {
+  /** Lo que ya no alcanza se dice antes de pagar, no después. */
+  const revisar = (h: Hecho): boolean => {
+    const l = h.lineas.find((x) => hay(libro.ver(), x.id) < x.n);
+    if (!l) return true;
+    const n = hay(libro.ver(), l.id);
+    setFalta(n ? `De ${producto(l.id).nombre} solo quedan ${n}.` : `${producto(l.id).nombre} se agotó.`);
+    setPaso({ t: "datos" });
+    return false;
+  };
+  const terminar = async (h: Hecho): Promise<void> => {
+    const { envio, total } = cuenta(h.lineas, h.datos.entrega),
+      x = limpiar(h.datos),
+      r = await libro.hacer({
+        t: "vender",
+        pedido: {
+          numero: h.numero,
+          canal: "web",
+          cliente: x.nombre,
+          renglones: h.lineas,
+          envio,
+          pago: x.pago || "recibir",
+          detalle: describe(x, total),
+          ...(x.entrega === "envio"
+            ? { destino: { distrito: x.distrito, direccion: x.direccion, referencia: x.referencia } }
+            : {}),
+          ...(x.nota ? { nota: x.nota } : {}),
+        },
+      });
+    if (!r.bien) {
+      setFalta(r.falta);
+      setPaso({ t: "datos" });
+      return;
+    }
     setPaso({ t: "listo", h });
     vaciar();
     yaPago();
@@ -324,7 +376,12 @@ export function PanelCaja() {
           lineas={carro}
           d={d}
           setD={setD}
-          alSeguir={(h) => (h.datos.pago === "recibir" ? terminar(h) : setPaso({ t: "pagar", h }))}
+          falta={falta}
+          alSeguir={(h) => {
+            setFalta("");
+            if (h.datos.pago === "recibir") void terminar(h);
+            else if (revisar(h)) setPaso({ t: "pagar", h });
+          }}
         />
       ) : (
         <div className="listo">
@@ -335,7 +392,7 @@ export function PanelCaja() {
             tienda="Tierra Suelta"
             numero={paso.h.numero}
             alCambiar={(c) => setPaso({ t: "pagar", h: { ...paso.h, datos: { ...paso.h.datos, ...c } } })}
-            alPagar={() => terminar(paso.h)}
+            alPagar={() => void terminar(paso.h)}
             alVolver={() => setPaso({ t: "datos" })}
             suena={() => elMundo()?.sonido.cobra()}
           />

@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cifra, cuantos, leerCarro, poner, soles, total, unidades } from "@motor/dinero";
-import {
-  cuenta,
-  enlaceWhatsApp,
-  ENVIO,
-  GRATIS_DESDE,
-  limpiar,
-  mensaje,
-  numeroPedido,
-  SIN_DATOS,
-  validar,
-} from "../src/datos/pedido";
+import { cuenta, enlaceWhatsApp, ENVIO, GRATIS_DESDE, limpiar, mensaje, SIN_DATOS, validar } from "../src/datos/pedido";
 import { existe, filtrar, llano, PRODUCTOS, producto, SIN_FILTRO, sugerir, type Luz } from "../src/datos/productos";
 import { medidas, plano, unidades as puestas } from "../src/datos/plano";
 /** El precio lleva un espacio que no se parte. */
@@ -161,10 +151,6 @@ describe("pedido", () => {
     expect(u.origin).toBe("https://wa.me");
     expect(u.pathname).toBe("/");
     expect(u.searchParams.get("text")).toBe(t);
-  });
-  it("número de pedido legible", () => {
-    expect(numeroPedido(new Date(2026, 11, 5), () => 0)).toBe("R0512-AAA");
-    expect(numeroPedido(new Date(2026, 0, 31), () => 0.9999)).toMatch(/^R3101-[A-Z]{3}$/);
   });
   it("los nombres caben en el mensaje aunque haya de todo", () => {
     const t = mensaje(

@@ -109,6 +109,7 @@ export function local(U: readonly Unidad[], carro: readonly Obstaculo[] = []): L
       suelo: new Suelo({ x0: C.x - 0.95, x1: C.x + 0.95, z0: tras, z1: S.z1 - 0.02 }, [], CUERPO),
       trabajo: { x: C.x - 0.42, z: tras + CUERPO + 0.03 },
       atencion: { x: C.x + 0.36, z: tras + CUERPO + 0.05 },
+      cliente: { x: C.x, z: C.z - C.fondo / 2 - 0.06 - CUERPO - 0.09 },
       mira: new Vector3(C.x - 0.4, C.alto + 0.15, C.z),
       teclas: null,
       toca,

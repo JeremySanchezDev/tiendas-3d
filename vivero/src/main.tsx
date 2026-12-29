@@ -10,8 +10,9 @@ import { cuidarFotos } from "@motor/red";
 import { Fallo } from "@motor/ui/Fallo";
 import { Resguardo } from "@motor/ui/Resguardo";
 import * as acc from "./tienda";
-import { Marca } from "./ui/Barra";
+import { Marca } from "./ui/Marca";
 import { Tienda } from "./ui/Tienda";
+import { turno } from "./turno";
 
 // todas las letras desde la portada: la cursiva del nombre científico se pedía al abrir la primera ficha y salía un momento con otra letra
 for (const f of document.fonts) f.load().catch(() => undefined);
@@ -38,4 +39,4 @@ createRoot(document.getElementById("raiz")!).render(
 
 // solo al programar y en las pruebas: acceso desde la consola
 if (import.meta.env.DEV || import.meta.env.MODE === "prueba")
-  Object.assign(window, { tienda: acc.useTienda, mundo: acc.elMundo, acc });
+  Object.assign(window, { tienda: acc.useTienda, mundo: acc.elMundo, acc, turno });

@@ -3111,3 +3111,46 @@ h2:focus {
     border: 1px solid;
   }
 }
+
+/* ───────── detrás del mostrador */
+.barra[data-vende="true"] {
+  display: none;
+}
+.mostrador {
+  position: fixed;
+  z-index: 6;
+  inset: 0 0 0 auto;
+  width: clamp(24rem, 34vw, 31rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--papel);
+  box-shadow: var(--sombra);
+}
+.quedan {
+  font-size: 0.93rem;
+  font-weight: 700;
+  color: var(--error);
+  white-space: nowrap;
+}
+.agregar:disabled {
+  background: var(--vidrio);
+  color: var(--savia-2);
+  cursor: not-allowed;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .mostrador {
+    inset: auto 0 0;
+    width: auto;
+    height: 56dvh;
+    border-radius: 12px 12px 0 0;
+    overflow: clip;
+  }
+  .mostrador .v-cliente {
+    min-height: 4.4rem;
+    padding-block: 0.55rem;
+  }
+  /* lo que dice ya se lee en la caja, justo debajo de su cara */
+  :root:has(.mostrador) .globo {
+    display: none;
+  }
+}

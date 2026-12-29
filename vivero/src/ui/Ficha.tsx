@@ -9,7 +9,7 @@ import { desliza } from "@motor/ui/desliza";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { useVuelta } from "@motor/ui/foco";
 import { masCerca } from "@motor/ui/puntos";
-import { Cantidad, franja, Retrato } from "./piezas";
+import { Cantidad, franja, Quedan, Retrato, useHay } from "./piezas";
 import { Conocer, ConocerPlano, Cuidar, CuidarPlano, Hoja, idPestana, Pestanas } from "./Saber";
 
 function Cuidados({ p }: { p: Producto }) {
@@ -62,14 +62,16 @@ function Comprar({ p }: { p: Producto }) {
   const [n, setN] = useState(1),
     llevas = useTienda((s) => cuantos(s.carro, p.id)),
     plana = useTienda((s) => s.fase === "plana"),
-    quedan = TOPE - llevas;
+    hay = useHay(p.id),
+    quedan = Math.min(TOPE, hay) - llevas;
   return (
     <div className="ficha-pie comprar">
       {llevas > 0 && <p className="menor">Ya llevas {llevas} en la carretilla.</p>}
       <div className="comprar-fila">
-        <Cantidad n={n} cambia={(k) => setN(Math.min(k, Math.max(1, quedan)))} de={p.nombre} />
-        <button type="button" className="principal" onClick={() => echar(p.id, n)}>
-          Poner en la carretilla{n > 1 && <span className="importe">{soles(p.precio * n)}</span>}
+        <Cantidad n={n} cambia={(k) => setN(Math.min(k, Math.max(1, quedan)))} maximo={quedan} de={p.nombre} />
+        <button type="button" className="principal" disabled={quedan < 1} onClick={() => echar(p.id, n)}>
+          {hay ? "Poner en la carretilla" : "Agotado"}
+          {n > 1 && <span className="importe">{soles(p.precio * n)}</span>}
         </button>
       </div>
       {!plana && (
@@ -221,7 +223,9 @@ export function Ficha() {
     compra = (
       <>
         <div ref={desliza} className="ficha-cuerpo desliza vertical">
-          <p className="precio">{soles(p.precio)}</p>
+          <p className="precio">
+            {soles(p.precio)} <Quedan id={p.id} />
+          </p>
           <Texto p={p} />
           {p.zona === "huerto" && <Cosecharla id={p.id} />}
         </div>
@@ -295,7 +299,9 @@ export function FichaPlana() {
   const p = visto ? producto(visto) : null,
     compra = p && (
       <>
-        <p className="precio">{soles(p.precio)}</p>
+        <p className="precio">
+          {soles(p.precio)} <Quedan id={p.id} />
+        </p>
         <Texto p={p} />
         {!plana && <Cosecharla id={p.id} />}
       </>

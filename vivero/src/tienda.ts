@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
-import { cuantos, leerCarro, type Linea, poner, unidades } from "@motor/dinero";
+import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
+import type { Seccion } from "@motor/ventas/caja";
+import { hay } from "@motor/ventas/libro";
 import { cumplido } from "@motor/ui/Meta";
 import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
 import type { EstadoChacra } from "./escena/chacra";
@@ -13,6 +15,8 @@ import type { IdNota } from "./datos/notas";
 import type { IdPersona, Lugar } from "./datos/personas";
 import { existe, producto, PRODUCTOS } from "./datos/productos";
 import { type Cultivo, CULTIVOS, type Falta, type Herramienta } from "./huerto/parcela";
+import { turno } from "./turno";
+import { caja, libro } from "./ventas";
 
 export const TOPE = 20;
 export type Panel = "meta" | "catalogo" | "guia" | "cuaderno" | "carretilla" | "caja";
@@ -55,7 +59,8 @@ export interface Estado {
   /** lo que alguien dice en voz alta */ dice: { n: number; quien: IdPersona; texto: string } | null;
   /** lo sembrado y lo que toca hacer, mientras se trabaja el bancal */ huerto: EstadoHuerto | null;
   /** la chacra, mientras se está en ella */ chacra: EstadoChacra | null;
-  /** hacia dónde va, detrás del fundido */ viaje: IdTierra | "tienda" | null;
+  /** hacia dónde va, detrás del fundido */ viaje: IdTierra | "tienda" | "caja" | "salon" | null;
+  /** está detrás del mostrador, vendiendo */ mostrador: boolean;
   /** pieza de la chacra que se está contando */ pieza: IdPieza | null;
   /** tiene la carretilla en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
@@ -155,6 +160,7 @@ export const useTienda = create<Estado>()(() => ({
   huerto: null,
   chacra: null,
   viaje: null,
+  mostrador: false,
   pieza: null,
   lleva: false,
   lejos: false,
@@ -177,6 +183,7 @@ const pon = useTienda.setState,
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
   const { carro, ajustes, cuaderno, curadas } = ve();
+  turno.parar();
   pon({ ...useTienda.getInitialState(), carro, ajustes, cuaderno, curadas, fase: "plana" });
 }
 /** Un tramo recién cumplido: se dice cuando termina con lo que tiene delante. */
@@ -201,7 +208,7 @@ useTienda.subscribe((s, a) => {
         accion: "meta",
       };
   }
-  if (logrado && !s.ficha && !s.huerto && !s.chacra && s.fase === "lista") {
+  if (logrado && !s.ficha && !s.huerto && !s.chacra && !s.mostrador && s.fase === "lista") {
     const l = logrado;
     logrado = null;
     queueMicrotask(() => avisar(l));
@@ -409,14 +416,24 @@ export function conocer(id: string): void {
 }
 
 // ───────── carretilla
+/** Cuántos se pueden llevar de un producto: el máximo por pedido, o los que quedan en la tienda. */
+export const cabe = (id: string): number => Math.min(TOPE, hay(libro.ver(), id));
+const noCabe = (id: string): Omit<Aviso, "n"> => ({
+  texto: !cabe(id)
+    ? `${producto(id).nombre}: agotado`
+    : cabe(id) < TOPE
+      ? `Ya llevas los ${cabe(id)} que quedan`
+      : `Ya llevas ${TOPE}, el máximo por pedido`,
+  producto: id,
+});
 /** Desde la ficha: la planta vuela a la carretilla. */
 export function echar(id: string, n = 1): void {
   const antes = cuantos(ve().carro, id),
-    carro = poner(ve().carro, id, antes + n, TOPE),
+    carro = poner(ve().carro, id, Math.max(antes, Math.min(antes + n, cabe(id))), TOPE),
     van = cuantos(carro, id) - antes;
   pon({ carro, ficha: null });
   if (van < 1) {
-    avisar({ texto: `Ya llevas ${TOPE}, el máximo por pedido`, producto: id });
+    avisar(noCabe(id));
     mundo?.cerrar();
     return;
   }
@@ -426,7 +443,7 @@ export function echar(id: string, n = 1): void {
 }
 /** Desde el catálogo o la carretilla: cambia la cantidad sin moverse del sitio. */
 export function cambiar(id: string, n: number): void {
-  const carro = poner(ve().carro, id, n, TOPE);
+  const carro = poner(ve().carro, id, n, cabe(id));
   pon({ carro });
   mundo?.cuadrar(id, cuantos(carro, id));
 }
@@ -480,7 +497,7 @@ const FALTAS: Record<Falta, Omit<Aviso, "n">> = {
 // ───────── la chacra
 /** lo que tarda el fundido en cubrir la vista: el mismo que en estilos.css */
 const TAPA = 420;
-const tapar = (viaje: IdTierra | "tienda"): Promise<void> => {
+const tapar = (viaje: NonNullable<Estado["viaje"]>): Promise<void> => {
   pon({ viaje });
   return new Promise((r) => setTimeout(r, ve().ajustes.quieto ? 60 : TAPA));
 };
@@ -559,6 +576,57 @@ export const yaPago = (): void => {
   pagado = !!mundo;
 };
 
+// ───────── atender la caja
+/** Pasa detrás del mostrador: vienen clientes y quien visita les vende con el sistema de la tienda. */
+export async function atender(seccion: Seccion = "cobrar"): Promise<void> {
+  if (espera(() => void atender(seccion))) return;
+  const m = mundo;
+  if (!m) {
+    location.assign("./ventas/"); // sin 3D queda el sistema, que se usa igual
+    return;
+  }
+  if (ve().viaje || ve().mostrador) return;
+  pagado = false;
+  pon({
+    panel: null,
+    ficha: null,
+    ...CALLADO,
+    pista: false,
+    invita: false,
+    aviso: null,
+    yendoACaja: false,
+    busca: null,
+  });
+  if (ve().chacra) await volverDeChacra();
+  await m.atender(tapar("caja"));
+  if (mundo !== m) return;
+  pon({ mostrador: true, junto: null });
+  turno.empezar({
+    clientes: () => m.clientes(),
+    llamar: (q, llego) => m.llamar(q, llego),
+    despedir: (q) => m.despacha(q),
+    mostrar: (L) => m.enMostrador(L),
+    pasados: (L) => m.pasados(L),
+    decir,
+    suena: (que) => (que === "pasa" ? m.sonido.lector() : que === "no" ? m.sonido.no() : m.sonido.cobra()),
+  });
+  caja.ir(seccion);
+  pon({ viaje: null });
+}
+export async function dejarDeAtender(): Promise<void> {
+  const m = mundo;
+  if (!m || !ve().mostrador || ve().viaje) return;
+  const { atendidos: n, vendido } = turno.use.getState();
+  await m.dejarDeAtender(tapar("salon"));
+  turno.parar();
+  pon({ mostrador: false, viaje: null, dice: null });
+  if (n)
+    avisar({
+      texto: `Atendiste a ${n === 1 ? "1 cliente" : `${n} clientes`}`,
+      detalle: `Por la caja pasaron ${soles(vendido)}.`,
+    });
+}
+
 // ───────── la meta
 /** Abre una planta directo en los cuidados, para ver qué le pasa y curarla. */
 export function practicar(): void {
@@ -577,7 +645,7 @@ export const irATramo: Record<string, () => void> = {
 /** Toma la carretilla, o la deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
 export function tomarODejar(): void {
   const s = ve();
-  if (!mundo || s.ficha || s.huerto || s.chacra || s.fase !== "lista") return;
+  if (!mundo || s.ficha || s.huerto || s.chacra || s.mostrador || s.fase !== "lista") return;
   if (s.lleva) mundo.dejarCarro();
   else mundo.tomarCarro();
 }
@@ -586,7 +654,7 @@ export function tomarODejar(): void {
 /** Pasa de mirar con los propios ojos a seguir a la persona desde atrás, y al revés. */
 export function cambiarVista(): void {
   const s = ve();
-  if (s.trayendo || s.huerto || s.fase !== "lista") return;
+  if (s.trayendo || s.huerto || s.mostrador || s.fase !== "lista") return;
   ajustar({ lejos: !s.lejos });
   void mundo?.verLejos(!s.lejos).then(() => {
     const { nota, charla } = ve();
@@ -655,7 +723,8 @@ export const avisosDelMundo = {
   perdido: (): void => {
     conectar(null);
     pon({ fase: "carga", avance: 0, panel: null, ficha: null, enMano: null, ...CALLADO, junto: null, huerto: null });
-    pon({ chacra: null, viaje: null });
+    turno.parar();
+    pon({ chacra: null, viaje: null, mostrador: false });
     let queda = 8;
     const cuenta = setInterval(() => {
       if (document.hidden || --queda > 0) return;
@@ -674,7 +743,7 @@ export const avisosDelMundo = {
   junto: (junto: IdPersona | null): void => pon({ junto }),
   saluda: (quien: IdPersona): void => {
     const s = ve();
-    if (s.panel || s.ficha || s.huerto || s.charla) return;
+    if (s.panel || s.ficha || s.huerto || s.charla || s.mostrador || s.viaje) return;
     decir(
       quien,
       quien === "asesora"
@@ -685,6 +754,8 @@ export const avisosDelMundo = {
     );
   },
   pideCarro: tomarODejar,
+  pasa: (id: string): void => void caja.pasar(id),
+  repite: (): void => turno.repetir(),
   lleva: (lleva: boolean): void => pon({ lleva }),
   pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
@@ -707,6 +778,7 @@ export const avisosDelMundo = {
       return false;
     }
     pon({ carro, cuaderno: anotar(c, 0) });
+    void libro.hacer({ t: "mover", id, n: 1, motivo: "cosecha" }); // entra a la tienda, y sale al pagarla
     avisar({ texto: `${producto(id).nombre}, en tu carretilla`, detalle: dato, producto: id, accion: "carretilla" });
     return true;
   },

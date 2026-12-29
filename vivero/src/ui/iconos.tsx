@@ -173,6 +173,21 @@ export const Manos = () => (
     <path d="M4.800 5.800h4.400v5.400H4.800zM14.800 5.800h4.400v5.400h-4.400zM7 14.500v5M17 14.500v5" />
   </Trazo>
 );
+export const Registradora = () => (
+  <svg
+    viewBox="0 0 24 24"
+    width="24"
+    height="24"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M4 14h16v6H4zM6 14l1.4-6h9.2L18 14M10 8V4h7v4M10 17h4" />
+  </svg>
+);
 export const Persona = () => (
   <Trazo>
     <path d="M4.600 7.900c2 1.300 4.500 1.900 7.400 1.900s5.400-.6 7.400-1.900" />

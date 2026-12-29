@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { type Linea, soles, total } from "@motor/dinero";
 import { GRATIS_DESDE, ENVIO } from "../datos/pedido";
 import { producto } from "../datos/productos";
-import { abrirPanel, cambiar, cerrarPanel, irACaja, loQueLleva, reponer, useTienda } from "../tienda";
+import { abrirPanel, cambiar, cerrarPanel, irACaja, loQueLleva, reponer, TOPE, useTienda } from "../tienda";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { Papelera } from "./iconos";
-import { Cantidad, franja, Retrato } from "./piezas";
+import { Cantidad, franja, Quedan, Retrato, useHay } from "./piezas";
 
+function Cuantas({ id, ...x }: { id: string; n: number; cambia(n: number): void; de: string }) {
+  return <Cantidad {...x} maximo={Math.min(TOPE, useHay(id))} />;
+}
 export function PanelCarretilla() {
   const abierto = useTienda((s) => s.panel === "carretilla"),
     carro = useTienda(loQueLleva),
@@ -85,9 +88,11 @@ export function PanelCarretilla() {
                   <small>
                     {soles(p.precio)} cada {p.luz ? "una" : "unidad"}
                   </small>
+                  <Quedan id={id} />
                 </div>
                 <strong className="linea-importe">{soles(p.precio * n)}</strong>
-                <Cantidad
+                <Cuantas
+                  id={id}
                   n={n}
                   cambia={(k) => {
                     setQuitada(null);

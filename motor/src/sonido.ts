@@ -145,6 +145,13 @@ export class Sonido {
       [2900, 0.012, 0.02],
     ]);
   }
+  /** El lector, al pasar un producto. */
+  lector(): void {
+    this.tonos([[2400, 0.045, 0.1]]);
+  }
+  no(): void {
+    this.tonos([[330, 0.05, 0.16]]);
+  }
   bien(): void {
     this.tonos([
       [1046, 0.05, 0.5],

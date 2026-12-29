@@ -13,13 +13,21 @@ import { Cerrar, Flecha, Gotas, Persona } from "./iconos";
 export function Velo() {
   const v = useTienda((s) => s.viaje),
     quieto = useTienda((s) => s.ajustes.quieto),
-    t = v && v !== "tienda" ? tierra(v) : null;
+    en: Record<"tienda" | "caja" | "salon", [string, string]> = {
+      tienda: ["De vuelta en la tienda", "Con tu cosecha en la carretilla"],
+      caja: ["Pasas detrás del mostrador", "Ahora atiendes tú"],
+      salon: ["De vuelta como cliente", "La caja queda con Saúl"],
+    },
+    [lugar, dice] =
+      !v || v === "tienda" || v === "caja" || v === "salon"
+        ? en[v || "tienda"]
+        : [`Camino a ${tierra(v).lugar}`, tierra(v).nombre];
   return (
     <div className="velo" data-cubre={!!v} data-quieto={quieto} role="status">
       {v && (
         <p>
-          {t ? `Camino a ${t.lugar}` : "De vuelta en la tienda"}
-          <span>{t ? t.nombre : "Con tu cosecha en la carretilla"}</span>
+          {lugar}
+          <span>{dice}</span>
         </p>
       )}
     </div>

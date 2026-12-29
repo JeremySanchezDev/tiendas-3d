@@ -122,6 +122,16 @@ export class Llevar {
     if (j.quieto) this.acaba();
     return true;
   }
+  /** Lo guarda en otro sitio sin que nadie lo empuje. Se usa detrás de un fundido. */
+  guardar(p: Punto & { giro: number }): void {
+    if (!this.guardado) return;
+    const { sitio: q, guia: g, m } = this;
+    q.quitar();
+    q.poner(p, p.giro);
+    Object.assign(q.asidero, { x: p.x + Math.sin(p.giro) * m.atras, z: p.z + Math.cos(p.giro) * m.atras });
+    Object.assign(g.p, { x: p.x, z: p.z });
+    g.cuerpo = p.giro;
+  }
   /** Detrás del carro, donde los ojos quedan en el mismo punto. Con algo a la espalda, lo más cerca que se pueda. */
   private apartado(p: Punto, cuerpo: number): Punto {
     const { suelo, rejilla } = this.solo;

@@ -7,6 +7,7 @@ import { producto } from "../datos/productos";
 import {
   abrirPanel,
   ajustar,
+  atender,
   cambiarVista,
   cerrarFicha,
   elMundo,
@@ -16,26 +17,27 @@ import {
   useTienda,
   volverDeChacra,
 } from "../tienda";
-import { Ajustes, Brote, Carretilla, Cerrar, ConSonido, Cuaderno, Lista, Manos, Persona, SinSonido } from "./iconos";
-
-export function Marca() {
-  return (
-    <span className="marca">
-      <svg viewBox="0 0 26 30" width="22" height="26" aria-hidden="true">
-        <path d="M13 29V13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M13 15C12.500 7 8 3.500 1.500 3.500 1.500 10.500 5.500 15 13 15z" fill="#7CB518" />
-        <path d="M13 12.500C13 6 17 1.500 24.500 1.500c.2 7-3.800 11.400-11.500 11z" fill="#4d8b12" />
-      </svg>
-      Tierra Suelta
-    </span>
-  );
-}
+import { Marca } from "./Marca";
+import {
+  Ajustes,
+  Brote,
+  Carretilla,
+  Cerrar,
+  ConSonido,
+  Cuaderno,
+  Lista,
+  Manos,
+  Persona,
+  Registradora,
+  SinSonido,
+} from "./iconos";
 
 export function Barra() {
   const carro = useTienda((s) => s.carro),
     sonido = useTienda((s) => s.ajustes.sonido),
     plana = useTienda((s) => s.fase === "plana"),
-    atras = useTienda(tapada),
+    atras = useTienda((s) => tapada(s) || s.mostrador),
+    vende = useTienda((s) => s.mostrador),
     huerto = useTienda((s) => s.huerto !== null),
     chacra = useTienda((s) => s.chacra !== null),
     lejos = useTienda((s) => s.lejos),
@@ -43,12 +45,12 @@ export function Barra() {
     trayendo = useTienda((s) => s.trayendo),
     n = unidades(carro),
     suma = total(carro, (id) => producto(id).precio);
-  const abrir = (p: "catalogo" | "guia" | "cuaderno" | "carretilla"): void => {
+  const abrir = (p: "catalogo" | "cuaderno" | "carretilla"): void => {
     cerrarFicha();
     abrirPanel(p);
   };
   return (
-    <header className="barra" inert={atras}>
+    <header className="barra" inert={atras} data-vende={vende}>
       <Marca />
       {!plana && (
         <nav className="barra-botones" aria-label="Tienda">
@@ -65,6 +67,15 @@ export function Barra() {
           >
             <Brote />
             <span>Chacra</span>
+          </button>
+          <button
+            type="button"
+            className="compacto"
+            title="Atender la caja: vienen clientes y tú les vendes"
+            onClick={() => void atender()}
+          >
+            <Registradora />
+            <span>Vender</span>
           </button>
           <button type="button" className="compacto baja" onClick={() => abrir("cuaderno")}>
             <Cuaderno />
@@ -93,9 +104,6 @@ export function Barra() {
           >
             <Manos />
             <span>{lleva ? "Dejar carretilla" : "Tomar carretilla"}</span>
-          </button>
-          <button type="button" className="solo-ancho" onClick={() => abrir("guia")}>
-            <span>Ayúdame a elegir</span>
           </button>
           <button
             type="button"

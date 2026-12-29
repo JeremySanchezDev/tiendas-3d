@@ -25,7 +25,7 @@ export interface Visitante {
   mira: Punto;
   meta: Punto | null;
 }
-type Fase = "va" | "esta" | "charla" | "atiende" | "escucha";
+type Fase = "va" | "esta" | "charla" | "atiende" | "escucha" | "compra";
 
 /** El sitio donde vive la gente: por dónde anda, qué mira y cómo es la caja. */
 export interface Local {
@@ -44,6 +44,7 @@ export interface Local {
     /** detrás, donde se mueve quien cobra */ suelo: Suelo;
     /** su puesto de trabajo y el de atender; siempre mira hacia -z */ trabajo: Punto;
     atencion: Punto;
+    /** delante, donde espera quien compra; mira hacia +z */ cliente?: Punto;
     /** lo que mira mientras trabaja */ mira: Vector3;
     /** el teclado, si lo hay */ teclas: Vector3 | null;
     /** lo que arregla con las manos, si no hay teclado */ toca: Vector3[];
@@ -65,6 +66,7 @@ export class Vecino {
   /** segundos que faltan para volver a fijarse en quien visita */ ignora = 0;
   /** segundos que lleva mirándolo */ ve = 0;
   con: Vecino | null = null;
+  /** qué pasa cuando llega al mostrador */ llego: (() => void) | null = null;
   private saluda = 0;
   /** punto que miran los demás al hablarle */ readonly cara = new Vector3();
   constructor(
@@ -164,6 +166,31 @@ export class Vecinos {
     v.sonrie = 0.3;
     v.gesto = "nada";
     v.ignora = 14;
+  }
+  /** Quien visita atiende la caja: esa persona viene al mostrador y espera ahí. */
+  compra(v: Vecino, llego: () => void): void {
+    this.suelta(v);
+    v.fase = "compra";
+    v.puesto = null;
+    v.gesto = "nada";
+    v.foco = null;
+    v.t = 25;
+    v.llego = llego;
+    const q = this.local.caja.cliente!;
+    if (this.quieto) v.a.poner(q.x, q.z, Math.PI);
+    else v.a.ir(q, Math.PI);
+  }
+  /** Ya pagó: se despide y sigue paseando. */
+  seVa(v: Vecino): void {
+    if (v.fase !== "compra") return;
+    v.fase = "esta";
+    v.llego = null;
+    v.t = this.quieto ? 3 : 1.7;
+    v.quedan = 0;
+    v.habla = 0;
+    v.ignora = 20;
+    v.gesto = "nada";
+    if (!this.quieto) v.saludo(1.6);
   }
   private suelta(v: Vecino): void {
     const o = v.con;
@@ -381,6 +408,22 @@ export class Vecinos {
         if (v.id !== "cajero") a.frente = hacia;
         v.foco = u.ojos;
         v.sonrie = 0.6;
+      } else if (v.fase === "compra") {
+        if (v.llego && v.t <= 0) a.poner(this.local.caja.cliente!.x, this.local.caja.cliente!.z, Math.PI); // no encontró por dónde
+        if (
+          v.llego &&
+          !a.andando &&
+          Math.hypot(a.p.x - this.local.caja.cliente!.x, a.p.z - this.local.caja.cliente!.z) < 0.3
+        ) {
+          const f = v.llego;
+          v.llego = null;
+          f();
+        } else if (v.llego && !a.andando && !a.cede) a.ir(this.local.caja.cliente!, Math.PI);
+        if (!v.llego) {
+          a.frente = hacia;
+          v.foco = u.ojos;
+          v.sonrie = 0.45;
+        }
       } else if (v.id === "cajero") {
         if (v.t <= 0) this.caja(v, u);
       } else {
@@ -442,7 +485,7 @@ export class Vecinos {
       const E = this.E;
       E.length = 0;
       if (v.id !== "cajero") {
-        const quieta = v.fase === "charla";
+        const quieta = v.fase === "charla" || v.fase === "compra";
         this.estorba(u.p, quieta ? QUIETO : u.v, quieta ? 0.69 : 0.78);
         if (!quieta) this.estorba(u.ojos, u.vo, 0.6);
         for (const o of this.L)

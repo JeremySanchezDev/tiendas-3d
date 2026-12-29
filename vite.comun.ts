@@ -56,6 +56,12 @@ export const tienda = (nombre: string, puerto: number): UserConfig =>
       target: "es2022",
       outDir: fileURLToPath(new URL(`./salida/${nombre}`, import.meta.url)),
       emptyOutDir: true,
+      // la tienda y, si ya lo tiene, su sistema de ventas en una página aparte
+      rolldownOptions: {
+        input: [`./${nombre}/index.html`, `./${nombre}/ventas/index.html`]
+          .map((f) => fileURLToPath(new URL(f, import.meta.url)))
+          .filter((f) => fs.existsSync(f)),
+      },
       assetsInlineLimit: 0,
       chunkSizeWarningLimit: 2600,
       reportCompressedSize: true,

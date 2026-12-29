@@ -61,6 +61,7 @@ export class Invernadero {
   readonly unidades: Unidad[];
   readonly pieza: number[] = [];
   readonly sueltas: number[] = [];
+  /** las piezas del lote que solo adornan, en el orden del plano */ readonly decoradas: number[];
   readonly materialPlanta: ReturnType<typeof materialPlanta>;
   readonly vidrio: Material;
   private constructor(
@@ -154,7 +155,7 @@ export class Invernadero {
     for (const u of this.unidades)
       this.pieza[u.id] = this.lote.agrega(this.lods(u.producto, u.variante), matriz(u.x, u.y, u.z, u.giro));
     const penumbra = new Color(0.4, 0.42, 0.42);
-    plano.decoracion.forEach((d, i) =>
+    this.decoradas = plano.decoracion.map((d, i) =>
       this.lote.agrega(
         this.lods(d.planta, d.var),
         matriz(d.x, medidas.plantado[i]!, d.z, d.giro, d.escala, d.vuelco),

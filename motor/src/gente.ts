@@ -152,8 +152,10 @@ export class Gente {
   private modelo: Muestra | null = null;
   private turno = 0;
   private vivo = true;
+  private readonly pedidos = new Set<IdPersona>();
   /** con quién se está hablando, o hacia quién se camina */ con: IdPersona | null = null;
   private retro: Punto = { x: 0, z: 0 };
+  /** quien cobra deja su sitio a quien visita */ fuera: IdPersona | null = null;
   alPisar: ((fuerza: number, pan: number) => void) | null = null;
   constructor(
     private readonly e: Etapa,
@@ -263,6 +265,8 @@ export class Gente {
   async traer(ids: readonly IdPersona[], recursos: string): Promise<void> {
     const e = this.e;
     for (const id of ids) {
+      if (this.pedidos.has(id)) continue;
+      this.pedidos.add(id);
       try {
         const [m, map, nra] = await Promise.all([
           abrirPaquete(`${recursos}gente/${id}.bin`),
@@ -309,6 +313,7 @@ export class Gente {
         gente.uGenteN.value = this.L.length;
         await siguiente();
       } catch (x) {
+        this.pedidos.delete(id);
         console.warn(`Sin ${id}:`, x);
       }
     }
@@ -356,6 +361,35 @@ export class Gente {
   dice(id: IdPersona, texto: string): void {
     const c = this.de(id);
     if (c) c.voz = Math.min(7, 0.5 + texto.length / 17);
+  }
+  /** Los que ya llegaron y pueden venir a comprar. */
+  clientes(): IdPersona[] {
+    return this.L.filter((c) => c.v.id !== "cajero" && c.v.id !== "asesora").map((c) => c.v.id);
+  }
+  compra(id: IdPersona, llego: () => void): void {
+    const c = this.de(id),
+      q = this.local.caja.cliente!;
+    if (!c) return;
+    const lejos = (p: Punto): number => Math.hypot(p.x - q.x, p.z - q.z),
+      { p } = c.v.a;
+    // si está al fondo y nadie lo ve, sale de más cerca: nadie espera medio minuto en su propia caja
+    if (lejos(p) > 7 && !this.seVe(p.x, p.z)) {
+      const S = this.local.sitios
+        .map((s) => s.p)
+        .filter(
+          (s) =>
+            lejos(s) > 3 &&
+            !this.seVe(s.x, s.z) &&
+            this.L.every((o) => o === c || Math.hypot(o.v.a.p.x - s.x, o.v.a.p.z - s.z) > 0.9),
+        )
+        .sort((a, b) => lejos(a) - lejos(b))[0];
+      if (S) c.v.a.poner(S.x, S.z, c.v.a.giro);
+    }
+    this.vecinos.compra(c.v, llego);
+  }
+  seVa(id: IdPersona): void {
+    const c = this.de(id);
+    if (c) this.vecinos.seVa(c.v);
   }
   /** Dónde está de pie y la altura de sus ojos. */
   donde(id: IdPersona): { p: Punto; ojos: number; giro: number } | null {
@@ -430,7 +464,7 @@ export class Gente {
         { a } = v,
         d = Math.hypot(a.p.x - cam.position.x, a.p.z - cam.position.z);
       _s.center.set(a.p.x, 0.85, a.p.z);
-      c.ve = !oculta && _f.intersectsSphere(_s);
+      c.ve = !oculta && v.id !== this.fuera && _f.intersectsSphere(_s);
       c.casa.visible = c.ve;
       c.k = Math.min(1, c.k + dt / 0.5);
       const quita = yo && this.con !== v.id ? tapa(cam.position, yo, a.p) : 0;
@@ -447,7 +481,7 @@ export class Gente {
         p.colocar(a.p.x, a.p.z, a.giro);
       }
       c.voz = Math.max(0, c.voz - dt);
-      if (v.fase === "charla") {
+      if (v.fase === "charla" || (v.fase === "compra" && !a.andando)) {
         v.habla = c.voz > 0 ? 1 : 0;
         v.gesto = c.voz > 0 && !vecinos.quieto ? "explica" : "junta";
       }
