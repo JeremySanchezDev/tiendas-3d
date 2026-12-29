@@ -15,7 +15,7 @@ const pide = (cuerpo: unknown, origen = CASA, metodo = "POST"): Request =>
     headers: { origin: origen, "content-type": "application/json" },
     ...(metodo === "POST" && { body: typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo) }),
   });
-const BIEN = { tienda: "tornillo-suelto", quien: "asesora", pregunta: "¿Cuánto cuesta la RTX 4080?", antes: [] };
+const BIEN = { tienda: "al-cubo", quien: "asesora", pregunta: "¿Cuánto cuesta la RTX 4080?", antes: [] };
 
 describe("el servicio", () => {
   it("le da a la IA su papel y los datos de la tienda, y devuelve lo que dijo", async () => {

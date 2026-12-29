@@ -60,7 +60,7 @@ grupo("pagos", () => {
     expect(Object.keys(PAGOS)).toHaveLength(5);
   });
   it("el código se lee con un lector de verdad y solo dice que no cobra", () => {
-    for (const t of ["Tornillo Suelto", "Tierra Suelta"]) {
+    for (const t of ["Al Cubo", "Raíz Cuadrada"]) {
       const q = qr(textoQr(t), 4),
         k = 6,
         n = q.n * k,

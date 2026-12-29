@@ -191,7 +191,9 @@ export function Ventas() {
           {ejemplo
             ? "Las primeras ventas son de ejemplo, para que veas cómo trabaja. Los clientes de la tienda 3D suman las suyas. "
             : "Aquí están tus ventas y lo que compran los clientes de la tienda 3D. "}
-          Todo se guarda en este navegador y no se cobra nada.
+          {caja.libro.nube
+            ? "Se guarda en la base de datos de la tienda, sin nombres ni direcciones de quien pide, y no se cobra nada."
+            : "Todo se guarda en este navegador y no se cobra nada."}
         </span>
         {ejemplo ? (
           <Confirma

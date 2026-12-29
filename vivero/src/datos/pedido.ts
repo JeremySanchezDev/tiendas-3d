@@ -59,7 +59,7 @@ export function mensaje(n: string, L: readonly Linea[], crudo: Datos): string {
   const d = limpiar(crudo),
     c = cuenta(L, d.entrega),
     T = [
-      `*Pedido ${n}, Tierra Suelta*`,
+      `*Pedido ${n}, Raíz Cuadrada*`,
       `A nombre de ${d.nombre}`,
       "",
       ...L.map((l) => {

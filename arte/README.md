@@ -40,7 +40,7 @@ node herramientas/retratos.mjs T/retratos vivero/public/retratos 400
 
 Para cambiar una sola planta basta con `hornear_plantas`, `cerca`, `esqueleto`, `retratos` y sus pasos de vuelta. El esqueleto y las texturas de cerca dependen del orden de los vértices: si se rehace la planta, se rehacen los dos.
 
-## Tornillo Suelto (`zocalo`)
+## Al Cubo (`zocalo`)
 
 | Paso                           | Orden                                                                                                                                                                                   |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,6 +91,18 @@ node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 Quien visita lleva manos aparte (`comun/manos.py`), con un hueso por falange, porque en primera persona se ven a un palmo: al andar asoma la que va hacia delante, y al bajar la vista aparece el cuerpo, sin la cabeza (`motor/src/manos.ts` y `Persona.partes`). `motor/pruebas/manos.test.ts` comprueba que cuelguen, asomen de una en una y queden derechas.
 
 Los rasgos, la edad y la talla de cada quien están en `PERSONAS`, dentro de `comun/gente.py`. Cada mano tiene tres huesos además de la muñeca (nudillos, puntas y pulgar) y cada codo uno que gira a medias, para que la manga no se parta. El ciclo de andar se anima en Blender (`comun/andar.py` deja sus curvas en `motor/src/andar.json`); dónde pisa cada pie, los giros y los gestos los calcula la web (`motor/src/persona.ts` y `motor/src/gente.ts`), que mide el bulto del tronco con ropa (`contorno.ts`) para que ningún brazo entre en él. Para juzgarlos, `herramientas/banco.ts` saca una tira de cuadros de cualquier persona; `motor/pruebas/andar.test.ts` comprueba que nadie se atraviese.
+
+## La marca
+
+El dibujo de cada marca está una sola vez para el arte, en `comun/marcas.py`: de ahí sale lo que va bordado en los uniformes, la gorra y la mochila, y lo impreso en el tapete de la mesa. En la web lo dibujan `vivero/src/ui/Marca.tsx` y `zocalo/src/marca.ts`.
+
+Los dos letreros con volumen, la raíz de hierro del vivero y el cubo que gira en Al Cubo, se modelan con `comun/letreros.py`. Pide la letra de cada marca en un archivo `.ttf`:
+
+```sh
+python arte/comun/letreros.py raiz T/letreros/raiz.glb alegreya-sans-800.ttf
+python arte/comun/letreros.py cubo T/letreros/cubo.glb archivo-800.ttf
+node herramientas/empacar-letreros.mjs T
+```
 
 ## Para revisar sin abrir la web
 

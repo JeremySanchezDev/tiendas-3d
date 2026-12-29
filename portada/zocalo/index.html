@@ -2,11 +2,16 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>La tienda se mudó</title>
-    <link rel="canonical" href="../tornillo-suelto/" />
-    <meta http-equiv="refresh" content="0; url=../tornillo-suelto/" />
+    <link rel="canonical" href="../al-cubo/" />
+    <script>
+      // con lo que traía la dirección: así un código impreso con el nombre anterior abre su producto
+      location.replace("../al-cubo/" + location.search + location.hash);
+    </script>
+    <meta http-equiv="refresh" content="1; url=../al-cubo/" />
   </head>
   <body>
-    <p>Esta tienda cambió de nombre. <a href="../tornillo-suelto/">Entrar</a></p>
+    <p>Esta tienda ahora se llama Al Cubo. <a href="../al-cubo/">Entrar</a></p>
   </body>
 </html>

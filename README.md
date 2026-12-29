@@ -2,22 +2,22 @@
 
 <table align="center">
 <tr>
-<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/"><img src="portada/tierra-suelta.webp" alt="Tierra Suelta: una viverista recibe entre mesas llenas de plantas" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/">Entrar a Tierra Suelta</a></b><br>Vivero para aprender a cuidar plantas.</td>
-<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/"><img src="portada/tornillo-suelto.webp" alt="Tornillo Suelto: una asesora recibe en una tienda de computadoras" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/">Entrar a Tornillo Suelto</a></b><br>Tienda para aprender a armar una computadora.</td>
+<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/raiz-cuadrada/"><img src="portada/raiz-cuadrada.webp" alt="Raíz Cuadrada: una viverista recibe entre mesas llenas de plantas" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/raiz-cuadrada/">Entrar a Raíz Cuadrada</a></b><br>Vivero para aprender a cuidar plantas.</td>
+<td align="center" valign="top" width="50%"><a href="https://jeremysanchezdev.github.io/tiendas-3d/al-cubo/"><img src="portada/al-cubo.webp" alt="Al Cubo: una asesora recibe en una tienda de computadoras" width="100%" /></a><br><b><a href="https://jeremysanchezdev.github.io/tiendas-3d/al-cubo/">Entrar a Al Cubo</a></b><br>Tienda para aprender a armar una computadora.</td>
 </tr>
 </table>
 
 Se recorren caminando y funcionan de principio a fin, en computadora y en celular. Cada una enseña algo, y arriba a la izquierda se ve siempre cuánto falta.
 
-**Tierra Suelta** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En la chacra se camina sobre la tierra de tres regiones, Cañete en la costa, Andahuaylas en la sierra y Chanchamayo en la selva: se abre el hoyo con la lampa, se siembra, se riega por surcos, se cosecha y la canasta se paga en la caja. La gente del vivero conversa y aconseja.
+**Raíz Cuadrada** es un vivero para aprender a cuidar plantas. Paseas entre las mesas, tomas una, la giras y ves de dónde viene, qué tiene de curioso cada parte y qué le pasa cuando le falta agua o le sobra sol. En la chacra se camina sobre la tierra de tres regiones, Cañete en la costa, Andahuaylas en la sierra y Chanchamayo en la selva: se abre el hoyo con la lampa, se siembra, se riega por surcos, se cosecha y la canasta se paga en la caja. La gente del vivero conversa y aconseja.
 
-**Tornillo Suelto** es una tienda de computadoras para aprender a armar una PC. Las piezas son modelos reales, con las cifras de la ficha de su fabricante. Conoces qué hace cada una, tomas una clase de diez pasos y armas la tuya en la mesa: te avisa si algo no encaja y, si todo está bien, enciende. La asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero.
+**Al Cubo** es una tienda de computadoras para aprender a armar una PC. Las piezas son modelos reales, con las cifras de la ficha de su fabricante. Conoces qué hace cada una, tomas una clase de diez pasos y armas la tuya en la mesa: te avisa si algo no encaja y, si todo está bien, enciende. La asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero.
 
-**Se compra y se vende.** Cada tienda tiene su propio sistema de ventas ([Tierra Suelta](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/ventas/), [Tornillo Suelto](https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/ventas/)), y se puede estar a los dos lados del mostrador. Como cliente, el pedido descuenta lo que queda de cada producto y llega al sistema. Con «Vender» pasas detrás de la caja: vienen clientes, tocas lo que traen para sumarlo, aconsejas a quien no sabe qué llevar, cobras, das vuelto y entregas los pedidos de la web, incluido el tuyo.
+**Se compra y se vende.** Cada tienda tiene su propio sistema de ventas ([Raíz Cuadrada](https://jeremysanchezdev.github.io/tiendas-3d/raiz-cuadrada/ventas/), [Al Cubo](https://jeremysanchezdev.github.io/tiendas-3d/al-cubo/ventas/)), y se puede estar a los dos lados del mostrador. Como cliente, el pedido descuenta lo que queda de cada producto y llega al sistema. Con «Vender» pasas detrás de la caja: vienen clientes, tocas lo que traen para sumarlo, aconsejas a quien no sabe qué llevar, cobras, das vuelto y entregas los pedidos de la web, incluido el tuyo.
 
 Mientras paseas, los clientes también compran por su cuenta: toman algo del estante, hacen cola, lo pagan en la caja y salen con él por la puerta. Esa venta entra al mismo sistema y descuenta existencias, así que se puede dejar la tienda abierta en una pestaña, el sistema en otra, y verlas llegar.
 
-El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra y tus datos no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
+El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra, y tu nombre y tu dirección no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
 
 Las dos webs se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).
 
@@ -27,7 +27,7 @@ Una tienda en línea suele ser una lista de fotos, y ahí no se aprende a cuidar
 
 ## Ponerlas en marcha
 
-Hace falta [Node](https://nodejs.org) 22.12 o más nuevo.
+Hace falta [Node](https://nodejs.org) 22.13 o más nuevo.
 
 ```sh
 npm install
@@ -60,13 +60,14 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 
 ## Cómo está hecho
 
-| Carpeta              | Qué hay                                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `motor/`             | Lo común: cámara y paso, choques, rutas, física, materiales, sombras, la vitrina donde se gira un producto, pagos, ventas y ventanas.                                                        |
-| `vivero/`, `zocalo/` | Tierra Suelta y Tornillo Suelto. En `src/escena` está el 3D, en `src/ui` la interfaz, en `src/datos` los productos y lo que se cuenta de ellos, y en `src/tienda.ts` el estado que une todo. |
-| `arte/`              | Los modelos y las texturas, escritos en Python. Ver [arte/README.md](arte/README.md).                                                                                                        |
-| `cerebro/`           | Opcional: el servicio que responde con inteligencia artificial.                                                                                                                              |
-| `herramientas/`      | Comprimir modelos y texturas, y manejar un navegador para probar.                                                                                                                            |
+| Carpeta              | Qué hay                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `motor/`             | Lo común: cámara y paso, choques, rutas, física, materiales, sombras, la vitrina donde se gira un producto, pagos, ventas y ventanas.                                                |
+| `vivero/`, `zocalo/` | Raíz Cuadrada y Al Cubo. En `src/escena` está el 3D, en `src/ui` la interfaz, en `src/datos` los productos y lo que se cuenta de ellos, y en `src/tienda.ts` el estado que une todo. |
+| `arte/`              | Los modelos y las texturas, escritos en Python. Ver [arte/README.md](arte/README.md).                                                                                                |
+| `cerebro/`           | Opcional: el servicio que responde con inteligencia artificial.                                                                                                                      |
+| `base/`              | El servicio de ventas y su base de datos: uno por tienda.                                                                                                                            |
+| `herramientas/`      | Comprimir modelos y texturas, y manejar un navegador para probar.                                                                                                                    |
 
 - **Modelos y texturas:** Python con Blender como biblioteca. Las hojas, los circuitos y los cuerpos se generan con código, a medida real, y la luz de cada sala se hornea ahí.
 - **3D en el navegador:** three.js sobre WebGL 2, que hoy funciona en Chrome, Edge, Firefox y Safari. El motor de cada tienda no pasa por React: así la interfaz nunca frena un fotograma.
@@ -81,8 +82,31 @@ Está en `motor/src/ventas` y no sabe nada del 3D, ni de plantas, ni de computad
 - **Todo pasa por un libro.** Vender, reservar, entregar, anular y reponer son operaciones que se aplican enteras o no se aplican. Así no se vende lo que ya no queda y anular devuelve lo reservado.
 - **Cuatro partes:** cobrar, pedidos por preparar y entregar, productos con sus existencias, y ventas con lo vendido por día, lo que más sale y cómo pagan.
 - **Cada producto tiene su QR**, en el estante 3D, en su ficha y en una hoja de etiquetas para imprimir. Es un enlace: la cámara de cualquier celular abre ese producto con su foto, su precio y el botón de compra, sin esperar al 3D. En la caja, un lector de códigos lo pasa a la cuenta, aunque el teclado esté en español y cambie los signos del enlace.
-- **Los datos viven en el navegador**, con ventas de ejemplo para que nada empiece vacío. Lo que se hace en una pestaña aparece en las demás. El guardado está detrás de una interfaz pequeña, para poder cambiarlo por una base de datos sin tocar las pantallas.
-- **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa. En Tornillo Suelto nadie trae piezas que no encajan, y si recomiendas una que no va con su equipo, el cliente te dice por qué con las mismas reglas de la mesa de armado.
+- **Primero se guarda en el navegador**, con ventas de ejemplo para que nada empiece vacío, y lo que se hace en una pestaña aparece en las demás. Así la pantalla nunca espera a la red.
+- **Después viaja a la base de datos de la tienda**, si está configurada. La misma caja se abre en otro equipo con un código QR: lo que se vende en el celular aparece en la computadora.
+- **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa. En Al Cubo nadie trae piezas que no encajan, y si recomiendas una que no va con su equipo, el cliente te dice por qué con las mismas reglas de la mesa de armado.
+
+### La base de datos
+
+Cada tienda tiene la suya, en [Cloudflare D1](https://developers.cloudflare.com/d1/), con su propio servicio delante. Son independientes: si una cae o se borra, la otra ni se entera. Las dos usan el mismo código (`base/servicio.ts`) y las mismas tablas (`base/migraciones/`).
+
+- **Las reglas están escritas una vez.** El servicio cumple cada orden con el mismo `cumplir()` que usa el navegador, y las tablas repiten lo esencial: con `CHECK (quedan BETWEEN 0 AND 999)` no se vende lo que no hay, aunque dos equipos cobren a la vez.
+- **Una venta se escribe entera o no se escribe.** El stock, la venta, sus renglones y el movimiento van en una sola transacción, que solo pasa si nadie cambió la caja en medio. Si alguien se adelantó, se vuelve a leer y se intenta otra vez.
+- **Sin conexión se sigue vendiendo.** Las órdenes esperan en una cola y salen al volver. Cada una lleva su identificador: si la respuesta se pierde y se manda de nuevo, cuenta una vez.
+- **Nadie se registra.** Cada visitante tiene su caja y una clave al azar que solo está en su navegador; la base guarda la huella de esa clave, no la clave. Una caja que nadie abre en dos meses se borra sola.
+- **Lo personal no sube.** El nombre, la dirección, la nota y la forma de pago que alguien escribe al comprar se quedan en su navegador, y el servicio los descarta aunque se los manden.
+
+Las pruebas corren sobre SQLite de verdad, con cortes de red y dos equipos vendiendo la última unidad. Para ponerla en marcha, una vez por tienda (`raiz-cuadrada` y `al-cubo`):
+
+```sh
+npx wrangler login
+npx wrangler d1 create raiz-cuadrada                  # el database_id que da va en base/raiz-cuadrada.jsonc
+npx wrangler d1 migrations apply raiz-cuadrada --remote --config base/raiz-cuadrada.jsonc
+npm run base
+npx wrangler deploy --config base/raiz-cuadrada.jsonc
+```
+
+La dirección se guarda como variable `VITE_VENTAS` en los ajustes de Actions, con `{tienda}` en el lugar del nombre. Sin ella, todo queda en el navegador. Si cambian los productos o los precios, se repiten los dos últimos pasos.
 
 ### Por qué va fluido
 
@@ -116,7 +140,7 @@ La dirección que devuelve está guardada como variable `VITE_CEREBRO` en los aj
 
 ## De dónde sale lo que se cuenta
 
-Cada dato de una planta lleva su fuente, y en la tienda se puede abrir: están en [vivero/src/datos/conocer.ts](vivero/src/datos/conocer.ts). Las piezas de Tornillo Suelto y sus medidas están en [zocalo/src/datos/productos.ts](zocalo/src/datos/productos.ts), y las guías de la clase en [zocalo/src/mesa/clase.ts](zocalo/src/mesa/clase.ts).
+Cada dato de una planta lleva su fuente, y en la tienda se puede abrir: están en [vivero/src/datos/conocer.ts](vivero/src/datos/conocer.ts). Las piezas de Al Cubo y sus medidas están en [zocalo/src/datos/productos.ts](zocalo/src/datos/productos.ts), y las guías de la clase en [zocalo/src/mesa/clase.ts](zocalo/src/mesa/clase.ts).
 
 La asesoría lee la PC en el propio navegador: lo que escribes o pegas se guarda solo ahí. Conoce más de 1,400 procesadores, desde los de las PC viejas hasta los de 2026 ([zocalo/src/asesor/modelos.ts](zocalo/src/asesor/modelos.ts)), y más de 500 tarjetas gráficas ([zocalo/src/asesor/graficas.ts](zocalo/src/asesor/graficas.ts)). Si tu procesador no figura, lo reconoce por su familia y avisa que la nota es aproximada.
 

@@ -10,8 +10,8 @@ import * as vivero from "../../vivero/src/datos/productos";
 import * as zocalo from "../../zocalo/src/datos/productos";
 
 const TODO: [IdTienda, { id: string; nombre: string; precio: number }[]][] = [
-  ["tierra-suelta", vivero.PRODUCTOS],
-  ["tornillo-suelto", zocalo.PRODUCTOS],
+  ["raiz-cuadrada", vivero.PRODUCTOS],
+  ["al-cubo", zocalo.PRODUCTOS],
 ];
 /** Lo que vería una cámara: el código dibujado a `px` píxeles por punto. */
 function lee(texto: string, px = 3): string | undefined {
@@ -40,13 +40,18 @@ describe("el código de cada producto", () => {
       expect(qr(texto, 0).n, "cabe en la placa").toBeLessThanOrEqual(39);
     }
   });
+  it("las etiquetas impresas con el nombre anterior siguen sirviendo", () => {
+    const l = "https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/?p=romero";
+    expect(leerCodigo(l, "raiz-cuadrada", ["romero"])).toEqual({ id: "romero" });
+    expect(leerCodigo(l, "al-cubo", ["romero"])).toEqual({ falta: "Ese código es de Raíz Cuadrada, no de Al Cubo." });
+  });
   it("dice por qué no sirve un código de la otra tienda, de otro producto o de otra web", () => {
     const ids = ["romero"],
-      l = (t: string) => leerCodigo(t, "tierra-suelta", ids);
-    expect(l(enlaceDe("tornillo-suelto", "gpu-60"))).toEqual({
-      falta: "Ese código es de Tornillo Suelto, no de Tierra Suelta.",
+      l = (t: string) => leerCodigo(t, "raiz-cuadrada", ids);
+    expect(l(enlaceDe("al-cubo", "gpu-60"))).toEqual({
+      falta: "Ese código es de Al Cubo, no de Raíz Cuadrada.",
     });
-    expect(l(enlaceDe("tierra-suelta", "no_existe"))).toHaveProperty("falta");
+    expect(l(enlaceDe("raiz-cuadrada", "no_existe"))).toHaveProperty("falta");
     expect(l("https://ejemplo.pe/?p=romero")).toHaveProperty("falta");
     for (const t of ["", "romero", "rtx 5060", "ht"]) expect(l(t)).toBeNull();
     expect(escaneado("", () => true)).toBeNull();
@@ -56,12 +61,12 @@ describe("el código de cada producto", () => {
 describe("escanear en la caja", () => {
   it("pasa el producto, suma si se repite y avisa si no es de aquí", () => {
     const A = zocalo.PRODUCTOS.map((p) => ({ id: p.id, nombre: p.nombre, precio: p.precio, grupo: "x" })),
-      caja = crearCaja(new LibroLocal("codigo", A), "tornillo-suelto");
-    expect(caja.escanear(enlaceDe("tornillo-suelto", "ram-d4-16"))).toBe(true);
-    caja.escanear(enEspanol(enlaceDe("tornillo-suelto", "ram-d4-16")));
+      caja = crearCaja(new LibroLocal("codigo", A), "al-cubo");
+    expect(caja.escanear(enlaceDe("al-cubo", "ram-d4-16"))).toBe(true);
+    caja.escanear(enEspanol(enlaceDe("al-cubo", "ram-d4-16")));
     expect(caja.use.getState().lineas).toEqual([{ id: "ram-d4-16", n: 2 }]);
-    expect(caja.escanear(enlaceDe("tierra-suelta", "romero"))).toBe(true);
-    expect(caja.use.getState().falta).toContain("Tierra Suelta");
+    expect(caja.escanear(enlaceDe("raiz-cuadrada", "romero"))).toBe(true);
+    expect(caja.use.getState().falta).toContain("Raíz Cuadrada");
     expect(caja.use.getState().lineas).toHaveLength(1);
     expect(caja.escanear("ram")).toBe(false);
   });

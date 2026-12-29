@@ -25,7 +25,7 @@ afterEach(async () => {
   await libro.empezar("ejemplo");
 });
 
-describe("las ventas de Tornillo Suelto", () => {
+describe("las ventas de Al Cubo", () => {
   it("se vende todo lo de los estantes, al mismo precio, y además el armado", () => {
     expect(ARTICULOS.filter((a) => !a.servicio).map((a) => a.id)).toEqual(expect.arrayContaining(ids));
     expect(ARTICULOS).toHaveLength(ids.length + 1);

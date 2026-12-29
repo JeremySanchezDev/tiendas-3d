@@ -52,6 +52,73 @@
   outline-offset: -4px;
   box-shadow: none;
 }
+/* dónde está lo vendido: el punto lleno es la nube, el hueco este equipo */
+.v-nube {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  text-align: left;
+  text-decoration: none;
+  border: 0;
+}
+.v-nube > svg {
+  display: none;
+}
+.v-cabeza > :is(.marca, a) {
+  white-space: nowrap;
+}
+.v-nube > i {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: none;
+  border: 2px solid var(--v-acento);
+  border-radius: 50%;
+}
+.v-nube[data-estado="al-dia"] > i {
+  background: var(--v-acento);
+}
+.v-nube[data-estado="guardando"] > i {
+  animation: v-late 0.9s ease-in-out infinite alternate;
+}
+.v-nube[data-estado="sin-red"] > i {
+  border-color: #fff;
+  border-radius: 0;
+  rotate: 45deg;
+}
+.v-nube > b {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+@keyframes v-late {
+  to {
+    background: var(--v-acento);
+  }
+}
+@container sistema (max-width: 46rem) {
+  .v-nube {
+    justify-content: center;
+  }
+  .v-nube > :is(span, b) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .v-nube > svg {
+    display: block;
+  }
+}
+@container sistema (max-width: 360px) {
+  .v-cabeza {
+    gap: 0.3rem;
+  }
+  .sistema .v-cabeza > a {
+    max-width: 5rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
 .v-partes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1008,6 +1075,16 @@
   }
 }
 @container sistema (min-width: 1000px) {
+  .sistema:not([data-dentro="true"]) .v-nube {
+    display: grid;
+    grid-template-columns: 0.6rem minmax(0, 1fr);
+    gap: 0.1rem 0.6rem;
+    margin: 0;
+    font-weight: 500;
+  }
+  .sistema:not([data-dentro="true"]) .v-nube > b {
+    grid-column: 2;
+  }
   .v-marco {
     grid-template: auto minmax(0, 1fr) / 13.5rem minmax(0, 1fr);
   }
@@ -1049,6 +1126,56 @@
   }
 }
 /* ───────── etiquetas con QR */
+.v-equipos {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 1rem 1.8rem;
+  align-items: center;
+  max-width: 46rem;
+}
+.v-equipos > :is(.enlace, h2) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.v-equipos h2 {
+  font-size: 1.5rem;
+  text-wrap: balance;
+}
+.v-equipos-codigo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0.4rem;
+  text-align: center;
+  background: #fff;
+  color: #101214;
+  border-radius: var(--v-canto);
+}
+.v-equipos-texto {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+  text-wrap: pretty;
+}
+.v-entrar {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 34rem;
+}
+.v-entrar > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+}
+@container sistema (max-width: 40rem) {
+  .v-equipos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-equipos-codigo {
+    width: min(100%, 17rem);
+    justify-self: center;
+  }
+}
 .v-etiquetas {
   display: grid;
   gap: 1rem;

@@ -1,4 +1,4 @@
-/* Tierra Suelta: la interfaz son las mismas etiquetas que cuelgan de las mesas.
+/* Raíz Cuadrada: la interfaz son las mismas etiquetas que cuelgan de las mesas.
    Papel plastificado, una franja de color que dice cuánta luz pide la planta y tinta verde muy oscura. */
 :root {
   --savia: #12291c;
@@ -278,20 +278,56 @@ h2:focus {
 .barra > * {
   pointer-events: auto;
 }
+/* el nombre va dentro de una raíz cuadrada; todo en em, para que crezca junto */
 .marca {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  --trazo: 0.115em;
+  display: inline-flex;
+  align-items: flex-end;
+  padding-top: 0.62em;
   font-weight: 800;
-  font-size: 1.45rem;
+  font-size: 1.32rem;
   letter-spacing: -0.012em;
   line-height: 1;
+}
+.gancho {
+  width: 0.8em;
+  height: 1.415em;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.74;
+  stroke-linejoin: miter;
+}
+.bajo-raiz {
+  position: relative;
+  height: 1.415em;
+  padding: 0.22em 0.12em 0 0.02em;
+  border-top: var(--trazo) solid;
+  white-space: nowrap;
+}
+.bajo-raiz b {
+  font-weight: inherit;
+}
+.brote {
+  position: absolute;
+  right: 0.3em;
+  bottom: 100%;
+  width: 0.84em;
+  height: 0.6em;
+  margin-bottom: 0.09em;
+  overflow: visible;
+}
+.hoja-a {
+  fill: #7cb518;
+}
+.hoja-b {
+  fill: #4d8b12;
 }
 /* el logo es una estaca de maceta: rectángulo con punta */
 .barra .marca {
   margin-right: auto;
   height: 2.8235rem;
-  padding: 0 2rem 0.1rem 0.85rem;
+  padding: 0 1.85rem 0.3rem 0.75rem;
   background: var(--papel);
   clip-path: polygon(0 5px, 5px 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 5px 100%, 0 calc(100% - 5px));
 }
@@ -382,8 +418,8 @@ h2:focus {
     line-height: 1.1;
   }
   .barra .marca {
-    font-size: 1.28rem;
-    padding: 0 1.55rem 0.1rem 0.65rem;
+    font-size: 1.16rem;
+    padding: 0 1.45rem 0.38rem 0.6rem;
   }
 }
 @media (max-width: 819px) {
@@ -408,10 +444,12 @@ h2:focus {
 }
 /* celular acostado y angosto: del nombre de la tienda queda el dibujo */
 @media (min-width: 500px) and (max-width: 699px) and (max-height: 520px) {
-  .barra .marca {
-    max-width: 3.4rem;
-    overflow: hidden;
-    white-space: nowrap;
+  .bajo-raiz {
+    width: 1.25em;
+  }
+  .bajo-raiz b {
+    position: absolute;
+    clip-path: inset(50%);
   }
   .barra-botones .compacto {
     min-width: 3.3rem;
@@ -2123,13 +2161,36 @@ h2:focus {
   padding: calc(0.6rem + var(--seg-t)) 0.7rem 0.6rem 1.3rem;
   border-bottom: 1px solid var(--linea);
 }
+/* la firma de la casa: cada título crece bajo su raíz */
 .ventana-cabeza h1 {
+  position: relative;
   flex: 1;
   min-width: 0;
-  font-size: 1.55rem;
+  margin-right: 0.5rem;
+  padding: 0.3em 0 0.1em 1.02em;
+  font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.012em;
   line-height: 1.1;
+}
+.ventana-cabeza h1::before,
+.ventana-cabeza h1::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  background: var(--hoja);
+}
+.ventana-cabeza h1::before {
+  left: 0;
+  width: 0.94em;
+  height: 1.5em;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 48'%3E%3Cpath d='M2 27 8 23.800 15.500 43 25.500 1.600H30' fill='none' stroke='%23000' stroke-width='3.200'/%3E%3C/svg%3E")
+    no-repeat 0 0 / 100% 100%;
+}
+.ventana-cabeza h1::after {
+  left: 0.93em;
+  right: 0;
+  height: 0.1em;
 }
 .ventana-cabeza .redondo {
   order: 2;
@@ -2933,11 +2994,35 @@ h2:focus {
   opacity: 0;
   visibility: hidden;
 }
-.carga svg path {
-  transition: stroke-dashoffset 0.35s;
+.raiz-crece {
+  width: min(15rem, 62vw);
+  height: auto;
+  overflow: visible;
 }
-.carga svg g {
-  transition: transform 0.5s var(--sale);
+.raiz-crece :is(.trazo, .tallo) {
+  fill: none;
+  stroke: var(--hoja);
+  stroke-width: 8;
+  stroke-linejoin: miter;
+  stroke-dasharray: 1;
+}
+.raiz-crece .tallo {
+  stroke: #4d8b12;
+  stroke-width: 5;
+}
+.raiz-crece .guia {
+  stroke: rgb(18 41 28 / 0.12);
+}
+.raiz-crece text {
+  fill: var(--savia);
+  font-size: 54px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.carga svg path {
+  transition:
+    stroke-dashoffset 0.35s,
+    transform 0.5s var(--sale);
 }
 .carga > p {
   font-size: 1.3rem;
@@ -3156,4 +3241,8 @@ h2:focus {
 }
 .consejo + .codigo {
   margin-top: 0.85rem;
+}
+/* en el sistema de ventas la marca baja un poco: el brote cabe entero */
+.v-cabeza .marca {
+  margin-top: 0.5rem;
 }

@@ -8,7 +8,7 @@ import { turno } from "../turno";
 import { caja } from "../ventas";
 
 const TIENDA: DeVentas = {
-  nombre: "Tierra Suelta",
+  nombre: "Raíz Cuadrada",
   caja,
   cosecha: true,
   foto: (id) => `./retratos/${id}.webp`,

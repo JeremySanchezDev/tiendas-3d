@@ -2,6 +2,7 @@ import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 import { cifra, soles } from "@motor/dinero";
 import { costo } from "../datos/compat";
 import { medidas, plano } from "../datos/plano";
+import { pintarCubo, TRES } from "../marca";
 import { CATEGORIAS, type Categoria, ORDEN, producto, resumen } from "../datos/productos";
 const F = "'Archivo Variable', 'Segoe UI', sans-serif",
   GRAFITO = "#1d1f23",
@@ -37,20 +38,6 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
     g.fillStyle = fondo;
     g.fillRect(x, y, w, h);
     f(x, y, w, h);
-    g.restore();
-  };
-  /** La marca de la casa: un tornillo visto de frente, con la cruz girada. */
-  const tornillo = (x: number, y: number, r: number, color: string, fondo: string): void => {
-    g.save();
-    g.translate(x, y);
-    g.rotate(0.35);
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(0, 0, r, 0, 7);
-    g.fill();
-    g.fillStyle = fondo;
-    g.fillRect(-r * 0.66, -r * 0.16, r * 1.32, r * 0.32);
-    g.fillRect(-r * 0.16, -r * 0.66, r * 0.32, r * 1.32);
     g.restore();
   };
   /** En una línea si entra grande; si no, en dos partes lo más parejas posible. */
@@ -121,11 +108,21 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
         g.fillText(soles(costo(e.piezas.map(producto))), x + w / 2, y + h - 12);
       });
     } else if (id === "logo")
-      celda(id, GRAFITO, (x, y, _w, h) => {
-        tornillo(x + 122, y + h / 2, 66, ORO, GRAFITO);
+      celda(id, GRAFITO, (x, y, w, h) => {
+        // el conjunto va centrado: cubo, nombre y exponente
+        g.font = `800 150px ${F}`;
+        const ancho = g.measureText("Al Cubo").width,
+          x0 = x + (w - (176 + ancho + 62)) / 2;
+        pintarCubo(g, x0 - 14, y + h / 2 - 102, 176);
         g.fillStyle = PAPEL;
-        g.font = `800 112px ${F}`;
-        g.fillText("Tornillo Suelto", x + 216, y + h / 2 + 38, 780);
+        g.fillText("Al Cubo", x0 + 170, y + h / 2 + 54);
+        g.save();
+        g.translate(x0 + 182 + ancho, y + h / 2 - 76);
+        g.scale(4, 4);
+        g.translate(-52, -2);
+        g.fillStyle = ORO;
+        g.fill(new Path2D(TRES));
+        g.restore();
       });
     else if (id === "caja")
       celda(id, ORO, (x, y, w, h) => {

@@ -22,6 +22,7 @@
   "include": [
     "motor",
     "cerebro",
+    "base",
     "vivero/src",
     "zocalo/src",
     "vivero/pruebas",

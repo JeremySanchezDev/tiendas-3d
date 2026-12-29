@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from ruido import azar, espectral, suave
 from cara import C_, mez, linea, bola
-from persona_tienda import emblema
+import marcas
 from tejido import motivo
 
 vec = lambda *a: np.array(a, float)
@@ -40,33 +40,22 @@ def estampa(im, u, v):
     )
 
 
-def brote(u, v):
-    """El brote del vivero: un tallo y dos hojas; u, v de -1 a 1."""
-    hoja = lambda x, y, a, l, w: (
-        lambda p, q: (
-            suave(0.0, 0.10, np.minimum(p, 1 - p))
-            * suave(1.0, 0.80, np.abs(q) / (w * 4 * np.clip(p * (1 - p), 1e-3, 1)))
-        )
-    )((x * np.cos(a) + y * np.sin(a)) / l, (y * np.cos(a) - x * np.sin(a)) / l)
-    y = v * -1
-    tallo = suave(0.13, 0.08, np.abs(u)) * (y > -0.95) * (y < 0.10)
-    return np.maximum(tallo, np.maximum(hoja(u, y + 0.15, 2.45, 1.15, 0.30), hoja(u, y - 0.02, 0.75, 1.20, 0.30)))
-
-
 CASAS = {
     "tienda": dict(
         tela=GRAFITO,
         vivo=AMARILLO,
-        emblema=emblema,
-        nombre="Tornillo Suelto",
+        emblema=marcas.cubo,
+        ancho=0.0260,
+        nombre="Al Cubo",
         franja=(29, 31, 35),
         letra=(255, 197, 49),
     ),
     "vivero": dict(
         tela=C_(44, 92, 62),
         vivo=C_(222, 236, 190),
-        emblema=brote,
-        nombre="Tierra Suelta",
+        emblema=marcas.raiz,
+        ancho=0.0330,
+        nombre="Raíz Cuadrada",
         franja=(31, 90, 56),
         letra=(236, 246, 214),
     ),
@@ -163,7 +152,7 @@ class Taller:
         al = al - 1.1 * cos + 0.5 * pes + 1.8 * bot - 1.2 * hoy
         ru = 0.90 - 0.50 * bot
         # emblema bordado en el pecho y la marca en la espalda
-        e = T["emblema"]((P[:, 0] + 0.072) / 0.0205, -(P[:, 1] - h[1] + 0.082) / 0.0205) * (P[:, 2] < h[2]) * ~mg
+        e = T["emblema"](-(P[:, 0] + 0.072) / T["ancho"], (P[:, 1] - h[1] + 0.082) / T["ancho"]) * (P[:, 2] < h[2]) * ~mg
         hil = np.sin((P[:, 0] + P[:, 1]) * 2 * np.pi / 0.0036)
         col = mez(col, T["vivo"] * (0.93 + 0.07 * hil)[:, None], e)
         al = al * (1 - e) + e * (1.8 + 0.4 * hil)
@@ -475,10 +464,8 @@ class Taller:
         T = self.casa
         m, P, N, _, U = self.lee("cinta")
         hi = np.sin((U[:, 0] + U[:, 1]) * 2 * np.pi / 0.0030)
-        per = 0.034
-        u = (U[:, 0] % per) / per
-        e = T["emblema"]((u - 0.5) * per / 0.0042, (U[:, 1] - 0.00625) / 0.0042 * -1)
-        col = mez(T["vivo"] * (0.95 + 0.04 * hi)[:, None], C_(40, 38, 34), e * 0.95)
+        # lisa: a este ancho una marca serían doce píxeles
+        col = T["vivo"] * (0.95 + 0.04 * hi)[:, None]
         bor = suave(0.0011, 0.0004, np.minimum(U[:, 1], 0.0125 - U[:, 1]))
         self.at.pon(m, col * (1 - 0.15 * bor)[:, None], 0.5 * hi, 0.74)
         from lienzo import fuente

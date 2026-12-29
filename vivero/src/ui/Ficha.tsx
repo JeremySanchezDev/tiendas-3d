@@ -90,7 +90,7 @@ const Texto = ({ p }: { p: Producto }) => (
     <p className="consejo">
       <b>Consejo:</b> {p.consejo[0]!.toLowerCase() + p.consejo.slice(1)}
     </p>
-    <Codigo key={p.id} tienda="tierra-suelta" id={p.id} nombre={p.nombre} />
+    <Codigo key={p.id} tienda="raiz-cuadrada" id={p.id} nombre={p.nombre} />
   </>
 );
 

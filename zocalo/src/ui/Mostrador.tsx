@@ -9,7 +9,7 @@ import { turno } from "../turno";
 import { caja, retrato } from "../ventas";
 
 const TIENDA: DeVentas = {
-  nombre: "Tornillo Suelto",
+  nombre: "Al Cubo",
   caja,
   foto: (id) => `./${retrato(id)}`,
 };

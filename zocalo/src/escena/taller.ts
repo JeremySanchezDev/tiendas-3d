@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
+  type Group,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -14,6 +15,7 @@ import {
   Vector3,
 } from "three";
 import { apoyar, cartelQr } from "@motor/cartel";
+import { letrero } from "@motor/letrero";
 import type { Descarga } from "@motor/descarga";
 import type { Etapa } from "@motor/etapa";
 import { abrirPaquete, type Malla } from "@motor/paquete";
@@ -108,6 +110,7 @@ export class Taller {
   /** vidrio de cada gabinete, por producto o por equipo */ readonly vidrios = new Map<string, Mesh>();
   /** el QR de cada producto, junto a su precio */ readonly codigos: Mesh;
   /** el código para pagar, de pie en el mostrador */ cartel: Mesh | null = null;
+  /** la marca de la casa: gira despacio colgada del techo */ cubo: Group | null = null;
   readonly luzEquipo = new Color(1.15, 1.13, 1.08);
   private constructor(
     readonly etapa: Etapa,
@@ -182,7 +185,7 @@ export class Taller {
         Object.entries(medidas.rotulos)
           .filter(([k]) => k.startsWith("p:"))
           .map(([k, [x, y, w, h]]) => ({ id: k.slice(2), x: x / AN, y: y / AL, ancho: w / AN, alto: h / AL })),
-        (id) => enlaceDe("tornillo-suelto", id),
+        (id) => enlaceDe("al-cubo", id),
         { punto: etapa.perfil.ligera ? 2 : 3, aniso: etapa.perfil.aniso, fondo: "#1d1f23" },
       );
     this.codigos = qr;
@@ -292,11 +295,12 @@ export class Taller {
           ? { canal: 1, mip: false }
           : { color: !n.endsWith("_nra") && n !== "grano", repite: !SUELTAS.has(n) },
       abre = (f: string): Promise<Map<string, Malla>> => abrirPaquete(`${recursos}${f}.bin`, baja.de(`${f}.bin`));
-    const [piezas, cajas, entorno, carrito, rotulos] = await Promise.all([
+    const [piezas, cajas, entorno, carrito, marca, rotulos] = await Promise.all([
       abre("piezas"),
       abre("cajas"),
       abre("entorno"),
       abre("carrito"),
+      abre("letrero"),
       pintarRotulos(etapa.perfil.ligera ? 1 : 1.5, etapa.perfil.aniso),
       ...N.map(async (n) => {
         tex[n] = await etapa.textura(n, op(n), baja.de(etapa.archivo(n)));
@@ -304,7 +308,7 @@ export class Taller {
     ]);
     const M = plano.caja,
       qr = await cartelQr(
-        "Tornillo Suelto",
+        "Al Cubo",
         {
           papel: "#f7f8f8",
           tinta: "#1d1f23",
@@ -318,6 +322,10 @@ export class Taller {
     etapa.escena.add(apoyar(qr, M.x - 0.06, M.alto, M.z - 0.16, Math.PI - 0.16));
     const T = new Taller(etapa, { piezas, cajas, entorno, carrito, tex }, rotulos);
     T.cartel = qr;
+    // sobre la tarima, donde se ve al entrar; no da sombra porque gira
+    T.cubo = letrero(marca, plano.tarima.x, plano.sala.alto, plano.tarima.z, false);
+    T.cubo.scale.setScalar(1.35);
+    etapa.escena.add(T.cubo);
     return T;
   }
   /** Recalcula la sombra del sol en el próximo fotograma (solo cuando algo cambia de sitio). */

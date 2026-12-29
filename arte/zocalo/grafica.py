@@ -8,6 +8,7 @@ sys.path[:0] = [AQ, os.path.join(AQ, "..", "comun")]
 import numpy as np
 from PIL import Image, ImageDraw
 from lienzo import fuente
+from marcas import pinta
 from mural import pintar
 from ruido import azar, espectral
 
@@ -284,18 +285,8 @@ def tapete(w=2048, h=966):
         x, y = 1306, 92 + i * 62
         d.ellipse([v * k for v in (x - r, y - r, x + r, y + r)], outline=c3("#CFE6DA"), width=round(1.1 * k))
         T(x - 26, y + 3, t, 6.4, n="rs")
-    x, y, r = 96, 582, 32
-    d.ellipse([v * k for v in (x - r, y - r, x + r, y + r)], c3("#FFC531"))
-    for b in np.radians((20, 110)):
-        u, v = np.array([np.cos(b), np.sin(b)]), np.array([-np.sin(b), np.cos(b)])
-        d.polygon(
-            [
-                tuple((np.array([x, y]) + u * p * r * 0.66 + v * q * r * 0.145) * k)
-                for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))
-            ],
-            c3("#17474A"),
-        )
-    T(146, 594, "Tornillo Suelto", 30, "#F4F1E8", 700)
+    pinta(d, "cubo", 58 * k, 552 * k, 72 * k, ("#FFD968", "#FFB81C", "#D98C00", "#F4F1E8"))
+    T(146, 594, "Al Cubo", 30, "#F4F1E8", 700)
     T(148, 609, "Mesa de armado", 9, "#8CCBAE", 500)
     A = np.asarray(im.resize((w, h), Image.BOX), "f4") / 255
     n = espectral(h, w, 1.1, 77)

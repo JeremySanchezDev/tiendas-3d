@@ -50,7 +50,7 @@ import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
 import { Huerto } from "./Huerto";
-import { Marca } from "./Marca";
+import { Marca, RaizQueCrece } from "./Marca";
 import { Mostrador } from "./Mostrador";
 import { Brote, Cerrar } from "./iconos";
 import { Quedan, Retrato, useHay } from "./piezas";
@@ -74,15 +74,14 @@ function Llega({ id }: { id: string }) {
     />
   );
 }
-/** Mientras abre el vivero, un brote que crece con lo que ya cargó. */
+/** Lo que se ve mientras abre el vivero. */
 function Carga() {
   const fase = useTienda((s) => s.fase),
     motivo = useTienda((s) => s.motivo),
     cortada = useSyncExternalStore(sinRed.oir, sinRed.hay),
     llega = useTienda((s) => s.escaneado),
     p = useTienda((s) => s.avance),
-    n = Math.round(p * 100),
-    hoja = (desde: number) => Math.max(0, Math.min(1, (p - desde) / 0.22));
+    n = Math.round(p * 100);
   useEffect(() => (fase === "carga" ? ensayarVentanas() : undefined), [fase]);
   if (fase === "fallo")
     return (
@@ -96,31 +95,9 @@ function Carga() {
       aria-label="Abriendo el vivero"
     >
       {llega ? <Llega id={llega} /> : <Aprenderas que={TITULO} tramos={tramos({}, [])} />}
-      <svg viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
-        <path
-          d="M60 128C59 104 62 86 60 40"
-          fill="none"
-          stroke="#4d8b12"
-          strokeWidth="5"
-          strokeLinecap="round"
-          pathLength="1"
-          strokeDasharray="1"
-          strokeDashoffset={1 - p}
-        />
-        <g style={{ transformOrigin: "60px 92px", transform: `scale(${hoja(0.32)})` }}>
-          <path d="M60 92C40 92 28 82 25 64c20-1 33 8 35 28z" fill="#6BA368" />
-        </g>
-        <g style={{ transformOrigin: "60px 72px", transform: `scale(${hoja(0.54)})` }}>
-          <path d="M61 72c20-1 31-12 33-30-20 0-32 10-33 30z" fill="#7CB518" />
-        </g>
-        <g style={{ transformOrigin: "60px 44px", transform: `scale(${hoja(0.76)})` }}>
-          <path d="M60 46C46 40 41 27 46 10c14 7 19 20 14 36z" fill="#8fca2c" />
-        </g>
-        <path d="M34 122h52l-5 26H39z" fill="#A7552F" />
-        <path d="M31 116h58v9H31z" fill="#bb6539" />
-      </svg>
+      <RaizQueCrece avance={p} />
       <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo el vivero"}</p>
-      <progress max={100} value={n} aria-label="Abriendo el vivero">
+      <progress className="oculto" max={100} value={n} aria-label="Abriendo el vivero">
         {n}%
       </progress>
       <Mientras key={fase} avance={p} alVer={() => abrirPanel("catalogo")} />
@@ -488,7 +465,7 @@ export function Tienda() {
       {plana ? (
         <main className="plana">
           <h1 className="oculto" tabIndex={-1}>
-            Tierra Suelta, vivero
+            Raíz Cuadrada, vivero
           </h1>
           <p className="plana-nota">
             {sin3D && "Este navegador no muestra el vivero en 3D. "}
@@ -511,7 +488,7 @@ export function Tienda() {
         </main>
       ) : (
         <main inert={atras}>
-          <h1 className="oculto">Tierra Suelta, vivero en 3D</h1>
+          <h1 className="oculto">Raíz Cuadrada, vivero en 3D</h1>
           <Vivero />
         </main>
       )}

@@ -52,7 +52,7 @@ import { Clase, PanelClase } from "./Clase";
 import { Ficha, FichaEquipo, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
 import { Armar, Cerrar } from "./iconos";
-import { Marca, Tornillo } from "./Marca";
+import { CuboQueSeArma, Marca } from "./Marca";
 import { Mesa } from "./Mesa";
 import { Mostrador, Velo } from "./Mostrador";
 import { CORTO, Quedan, Retrato, useHay } from "./piezas";
@@ -97,7 +97,7 @@ function Carga() {
       aria-label="Abriendo la tienda"
     >
       {llega ? <Llega id={llega} /> : <Aprenderas que={TITULO} tramos={tramos(SIN_LOGROS)} />}
-      <Tornillo avance={p} />
+      <CuboQueSeArma avance={p} />
       <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo la tienda"}</p>
       <progress className="oculto" max={100} value={n} aria-label="Abriendo la tienda">
         {n}%
@@ -451,7 +451,7 @@ export function Tienda() {
       {plana ? (
         <main className="plana">
           <h1 className="oculto" tabIndex={-1}>
-            Tornillo Suelto, tienda de computadoras
+            Al Cubo, tienda de computadoras
           </h1>
           <p className="plana-nota">
             {sin3D && "Este navegador no muestra la tienda en 3D. "}
@@ -472,7 +472,7 @@ export function Tienda() {
         </main>
       ) : (
         <main inert={atras}>
-          <h1 className="oculto">Tornillo Suelto, tienda de computadoras en 3D</h1>
+          <h1 className="oculto">Al Cubo, tienda de computadoras en 3D</h1>
           <Taller />
         </main>
       )}

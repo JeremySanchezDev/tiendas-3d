@@ -1816,6 +1816,7 @@ export class Mundo {
     c.updateMatrixWorld();
     this.acostumbrar(dt);
     const arma = h.paso(dt, c);
+    if (this.taller.cubo) this.taller.cubo.rotation.y += dt * 0.35;
     let cambio = this.carro.paso(dt, this.llevar.lo) || arma;
     this.fijarCarro(cambio);
     if (this.seguir(dt)) cambio = true;

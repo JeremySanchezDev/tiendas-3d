@@ -89,7 +89,7 @@ export function Charla() {
     titulo = useRef<HTMLHeadingElement>(null),
     q = c?.quien;
   const d = c && dicho(c.quien, c.ante, carro, conPc),
-    { respuesta, pregunta } = usePreguntas("tornillo-suelto", q, SABERES, q && VOCES[q]),
+    { respuesta, pregunta } = usePreguntas("al-cubo", q, SABERES, q && VOCES[q]),
     texto = respuesta ? respuesta.texto : d?.texto;
   useEffect(() => {
     const e = ref.current;

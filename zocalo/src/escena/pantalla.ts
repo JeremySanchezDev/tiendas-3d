@@ -11,6 +11,7 @@ import {
 } from "three";
 import { soles } from "@motor/dinero";
 import { medidas } from "../datos/plano";
+import { pintarCubo } from "../marca";
 import type { Resultado } from "../mesa/armado";
 const AN = 1024,
   AL = 576,
@@ -91,21 +92,9 @@ export class Pantalla {
     this.g.fillText(l, x, y);
     return y + tam * alto;
   }
-  /** La marca de la casa: un tornillo visto de frente, con la cruz girada. */
-  private tornillo(x: number, y: number, lado: number): void {
-    const g = this.g,
-      r = lado / 2;
-    g.save();
-    g.translate(x + r, y + r);
-    g.rotate(0.35);
-    g.fillStyle = ORO;
-    g.beginPath();
-    g.arc(0, 0, r, 0, 7);
-    g.fill();
-    g.fillStyle = FONDO;
-    g.fillRect(-r * 0.66, -r * 0.16, r * 1.32, r * 0.32);
-    g.fillRect(-r * 0.16, -r * 0.66, r * 0.32, r * 1.32);
-    g.restore();
+  /** La marca de la casa. */
+  private cubo(x: number, y: number, lado: number): void {
+    pintarCubo(this.g, x, y, lado, PAPEL);
   }
   mostrar(q: Imagen): void {
     const clave = JSON.stringify(q);
@@ -116,11 +105,11 @@ export class Pantalla {
     g.fillRect(0, 0, AN, AL);
     g.textBaseline = "alphabetic";
     if (q.que === "espera") {
-      this.tornillo(AN / 2 - 74, 112, 148);
+      this.cubo(AN / 2 - 74, 112, 148);
       this.texto("Aprende a armar una PC", AN / 2, 360, 750, 62, PAPEL, "center");
       this.texto("O trae tus piezas y arma la tuya", AN / 2, 426, 500, 36, GRIS, "center");
     } else if (q.que === "armando") {
-      this.tornillo(64, 60, 84);
+      this.cubo(64, 60, 84);
       this.texto("Armando", 176, 122, 750, 58, PAPEL);
       this.texto(`${q.puestas} de ${q.total}`, 64, 330, 800, 150, PAPEL);
       this.texto(q.total === 1 ? "pieza puesta" : "piezas puestas", 68, 386, 500, 36, GRIS);
@@ -132,8 +121,8 @@ export class Pantalla {
       this.texto("Suma", 64, 524, 500, 34, GRIS);
       this.texto(soles(q.suma), AN - 64, 524, 750, 44, PAPEL, "right");
     } else if (q.que === "arranque") {
-      this.tornillo(64, 60, 72);
-      this.texto("Tornillo Suelto", 158, 116, 800, 56, PAPEL);
+      this.cubo(64, 60, 72);
+      this.texto("Al Cubo", 158, 116, 800, 56, PAPEL);
       let y = 214;
       for (const [a, b] of q.lineas.slice(0, q.n)) {
         this.texto(a, 64, y, 500, 32, GRIS);
@@ -167,7 +156,7 @@ export class Pantalla {
       this.texto("Total", AN - 64, 464, 500, 30, GRIS, "right");
       this.texto(soles(r.total), AN - 64, 516, 800, 54, ORO, "right");
     } else if (q.que === "clase") {
-      this.tornillo(64, 60, 84);
+      this.cubo(64, 60, 84);
       this.texto("Aprende a armar una PC", 176, 116, 650, 40, GRIS);
       this.parrafo(q.titulo, 62, 316, AN - 128, 86, PAPEL, 1.08);
       const w = (AN - 128) / q.de;
@@ -178,7 +167,7 @@ export class Pantalla {
       this.texto(`Paso ${q.paso} de ${q.de}`, 64, 526, 500, 36, GRIS);
     } else if (q.que === "bios") {
       this.texto("Todo reconocido", 64, 112, 780, 58, PAPEL);
-      this.tornillo(AN - 136, 58, 72);
+      this.cubo(AN - 136, 58, 72);
       let y = 204;
       for (const [a, b] of q.lineas) {
         g.fillStyle = "#32363d";

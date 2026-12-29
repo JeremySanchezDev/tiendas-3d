@@ -457,7 +457,7 @@ export function PanelCaja() {
             activo={abierto}
             como={paso.h.datos}
             total={cuenta(paso.h.lineas, paso.h.datos.entrega, paso.h.datos.armada).total}
-            tienda="Tornillo Suelto"
+            tienda="Al Cubo"
             numero={paso.h.numero}
             alCambiar={(c) => setPaso({ t: "pagar", h: { ...paso.h, datos: { ...paso.h.datos, ...c } } })}
             alPagar={() => void terminar(paso.h)}

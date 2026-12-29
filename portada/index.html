@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Tierra Suelta y Tornillo Suelto, dos tiendas en 3D</title>
+    <title>Raíz Cuadrada y Al Cubo, dos tiendas en 3D</title>
     <meta
       name="description"
       content="Dos tiendas en 3D que se recorren caminando: un vivero para conocer plantas y una tienda para aprender a armar una PC."
@@ -58,24 +58,35 @@
         object-fit: cover;
         transition: scale 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
       }
-      a:is(:hover, :focus-visible) img {
+      a:is(:hover, :focus-visible) .foto img {
         scale: 1.04;
       }
       .texto {
         padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) max(1.75rem, env(safe-area-inset-bottom));
       }
       .vivero {
-        background: #1f5a3a;
+        background: #1f5a38;
+        border-top: 8px solid #7cb518;
         color: #fff;
       }
       .pc {
-        background: #ffc531;
+        background: #f7f8f8;
+        border-top: 8px solid #ffc531;
       }
       h2 {
         margin: 0;
-        font-size: clamp(2rem, 4.5vw, 3.5rem);
-        line-height: 1.05;
-        letter-spacing: -0.02em;
+        line-height: 0;
+      }
+      h2 img {
+        position: static;
+        width: auto;
+        height: clamp(3.4rem, 6vw, 5.2rem);
+        max-width: 100%;
+        object-fit: contain;
+      }
+      .pc h2 img {
+        height: clamp(2.8rem, 4.9vw, 4.25rem);
+        margin-top: clamp(0.6rem, 1.1vw, 0.95rem);
       }
       .texto p {
         margin: 0.5rem 0 1rem;
@@ -106,18 +117,18 @@
       <p>Son de demostración: puedes hacer un pedido completo y nada se cobra.</p>
     </header>
     <main>
-      <a class="vivero" href="./tierra-suelta/">
-        <span class="foto"><img src="./tierra-suelta.webp" alt="" width="1600" height="733" /></span>
+      <a class="vivero" href="./raiz-cuadrada/">
+        <span class="foto"><img src="./raiz-cuadrada.webp" alt="" width="1600" height="733" /></span>
         <div class="texto">
-          <h2>Tierra Suelta</h2>
+          <h2><img src="./marca-raiz-cuadrada.svg" alt="Raíz Cuadrada" /></h2>
           <p>Un vivero para conocer plantas de la costa, la sierra y la selva, y sembrar en su huerto.</p>
           <span class="entrar">Entrar al vivero</span>
         </div>
       </a>
-      <a class="pc" href="./tornillo-suelto/">
-        <span class="foto"><img src="./tornillo-suelto.webp" alt="" width="1600" height="733" /></span>
+      <a class="pc" href="./al-cubo/">
+        <span class="foto"><img src="./al-cubo.webp" alt="" width="1600" height="733" /></span>
         <div class="texto">
-          <h2>Tornillo Suelto</h2>
+          <h2><img src="./marca-al-cubo.svg" alt="Al Cubo" /></h2>
           <p>Una tienda de computadoras donde aprendes a armar una PC y te asesoran sobre la tuya.</p>
           <span class="entrar">Entrar a la tienda</span>
         </div>

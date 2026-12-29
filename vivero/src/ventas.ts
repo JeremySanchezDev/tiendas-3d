@@ -1,16 +1,9 @@
-import type { Articulo } from "@motor/ventas/libro";
 import { crearCaja } from "@motor/ventas/caja";
-import { LibroLocal } from "@motor/ventas/guardado";
-import { PRODUCTOS, ZONAS } from "./datos/productos";
+import { abrirLibro } from "@motor/ventas/nube";
+import { ARTICULOS } from "./articulos";
 
-export const ARTICULOS: Articulo[] = PRODUCTOS.map((p) => ({
-  id: p.id,
-  nombre: p.nombre,
-  precio: p.precio,
-  grupo: ZONAS[p.zona],
-  busca: [p.cientifico, p.busca, p.quechua].filter(Boolean).join(" "),
-}));
-/** El libro de ventas de Tierra Suelta: suyo, aparte del de cualquier otra tienda. */
-export const libro = new LibroLocal("tierra-suelta:libro", ARTICULOS);
+export { ARTICULOS };
+/** El libro de ventas de Raíz Cuadrada: suyo, aparte del de cualquier otra tienda. La llave conserva el nombre anterior de la tienda para no perder lo ya guardado. */
+export const libro = abrirLibro("raiz-cuadrada", "tierra-suelta:libro", ARTICULOS);
 /** Lo que se cobra en el mostrador. */
-export const caja = crearCaja(libro, "tierra-suelta");
+export const caja = crearCaja(libro, "raiz-cuadrada");

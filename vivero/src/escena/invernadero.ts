@@ -10,6 +10,7 @@ import {
   Vector3,
 } from "three";
 import { apoyar, cartelQr } from "@motor/cartel";
+import { letrero } from "@motor/letrero";
 import type { Descarga } from "@motor/descarga";
 import type { Etapa } from "@motor/etapa";
 import { abrirPaquete, type Malla } from "@motor/paquete";
@@ -130,7 +131,7 @@ export class Invernadero {
           ancho: 1 / 4,
           alto: 1 / alto,
         })),
-        (id) => enlaceDe("tierra-suelta", id),
+        (id) => enlaceDe("raiz-cuadrada", id),
         { punto: etapa.perfil.ligera ? 2 : 3, aniso: etapa.perfil.aniso, fondo: "#1f211f" },
       );
     this.codigos = qr;
@@ -210,11 +211,12 @@ export class Invernadero {
         : n === "exterior"
           ? { repite: true, mip: false }
           : { color: !n.endsWith("_nra") && n !== "grano", repite: !n.startsWith("plantas") };
-    const [huerto, plantas, entorno, carretilla, rotulos] = await Promise.all([
+    const [huerto, plantas, entorno, carretilla, marca, rotulos] = await Promise.all([
       abre("huerto"),
       abre("plantas"),
       abre("entorno"),
       abre("carretilla"),
+      abre("letrero"),
       pintarRotulos(etapa.perfil.ligera ? 0.75 : 1, etapa.perfil.aniso),
       ...N.map(async (n) => {
         tex[n] = await etapa.textura(n, op(n), baja.de(etapa.archivo(n)));
@@ -225,7 +227,7 @@ export class Invernadero {
         m.geo.setAttribute("flex", new BufferAttribute(new Uint8Array(m.geo.attributes.position!.count * 4), 4, true));
     const M = plano.caja,
       qr = await cartelQr(
-        "Tierra Suelta",
+        "Raíz Cuadrada",
         {
           papel: "#fbfcf8",
           tinta: "#12291c",
@@ -237,6 +239,12 @@ export class Invernadero {
         etapa.perfil.aniso,
       );
     etapa.escena.add(apoyar(qr, M.x + 0.42, M.alto, M.z - 0.2, Math.PI + 0.16));
+    // a la entrada, colgado de un tirante: lo primero que se lee al llegar
+    const S = plano.sala,
+      nombre = letrero(marca, S.x0 + S.tramo * 4, S.alero - 0.035, 0, true);
+    nombre.updateMatrix();
+    nombre.matrixAutoUpdate = false;
+    etapa.escena.add(nombre);
     return new Invernadero(etapa, { huerto, plantas, entorno, carretilla, tex }, rotulos);
   }
 

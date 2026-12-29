@@ -71,7 +71,7 @@ export function mensaje(n: string, L: readonly Linea[], crudo: Datos, A: readonl
   const d = limpiar(crudo),
     c = cuenta(L, d.entrega, d.armada),
     T = [
-      `*Pedido ${n}, Tornillo Suelto*`,
+      `*Pedido ${n}, Al Cubo*`,
       `A nombre de ${d.nombre}`,
       "",
       ...A.flatMap((a) => [`PC ya armada: ${soles(precioDe(a))}`, ...a.ids.map((id) => `   ${producto(id).nombre}`)]),

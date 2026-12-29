@@ -62,7 +62,7 @@ export function juntos(L: readonly Linea[]): boolean {
     !revisar(P).some((c) => c.nivel === "error")
   );
 }
-/** Lo que pasa mientras quien visita atiende la caja de Tornillo Suelto. */
+/** Lo que pasa mientras quien visita atiende la caja de Al Cubo. */
 export const turno = new Turno<IdPersona>(caja, {
   nombres: Object.fromEntries(Object.entries(PERSONAS).map(([q, p]) => [q, p.nombre])) as Record<IdPersona, string>,
   consejos: CONSEJOS,

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Dos tiendas en 3D que se recorren y funcionan: Tierra Suelta (vivero) y Tornillo Suelto (computadoras por piezas).",
+  "description": "Dos tiendas en 3D que se recorren y funcionan: Raíz Cuadrada (vivero) y Al Cubo (computadoras por piezas).",
   "scripts": {
     "vivero": "vite --config vivero/vite.config.ts",
     "zocalo": "vite --config zocalo/vite.config.ts",
@@ -13,6 +13,7 @@
     "celular:vivero": "vite preview --config vivero/vite.config.ts --host",
     "celular:zocalo": "vite preview --config zocalo/vite.config.ts --host",
     "cerebro": "vite build --config cerebro/vite.config.ts",
+    "base": "vite build --config base/vite.config.ts",
     "pruebas": "vitest run",
     "tipos": "tsc -p .",
     "formato": "prettier --write ."
@@ -46,6 +47,6 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   }
 }

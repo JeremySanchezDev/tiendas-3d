@@ -1,0 +1,20 @@
+{
+  // el servicio de ventas de Al Cubo, con su propia base
+  "name": "al-cubo-ventas",
+  "main": "../salida/base/al-cubo/servicio.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "BASE",
+      "database_name": "al-cubo",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migraciones",
+    },
+  ],
+  // cada visitante, hasta 60 consultas por minuto
+  "ratelimits": [{ "name": "FRENO", "namespace_id": "5384", "simple": { "limit": 60, "period": 60 } }],
+  // cada noche se borran las cajas que nadie abre hace dos meses
+  "triggers": { "crons": ["17 8 * * *"] },
+  "vars": { "ORIGENES": "https://jeremysanchezdev.github.io" },
+}

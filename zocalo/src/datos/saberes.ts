@@ -158,6 +158,11 @@ const CONCEPTOS: Dato[] = [
     "En la caja se elige Yape, Plin, tarjeta, transferencia o pagar al recibir. Es una práctica: no se cobra nada.",
   ),
   d(
+    "al cubo nombre tienda",
+    "llama letrero logo significa",
+    "La tienda se llama Al Cubo: el gabinete es una caja y lo que armas en ella rinde al cubo. Por eso cuelga uno del techo, con un 3 en cada cara.",
+  ),
+  d(
     "envio recojo entrega",
     "delivery domicilio cuesta demora armada armado servicio",
     `Puedes recoger el pedido o pedir envío por ${soles(ENVIO)}, gratis desde ${soles(GRATIS_DESDE)}. Si quieres recibirla armada son ${soles(ARMADO)} más. Todo es de práctica.`,

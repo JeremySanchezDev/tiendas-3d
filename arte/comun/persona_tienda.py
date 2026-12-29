@@ -3,6 +3,7 @@
 import numpy as np
 from persona import *
 from ruido import suave
+from marcas import cubo as emblema
 
 CEN, EJES, TOPE = vec(0, 1.600, 0.013), (0.0965, 0.1150), 1.7165
 C_ = lambda *c: np.array(c, float) / 255
@@ -93,15 +94,6 @@ def alargar(P):
     return Q
 
 
-def emblema(u, v):
-    """El tornillo de la tienda visto de frente; u, v de -1 a 1."""
-    r = np.hypot(u, v)
-    c, s = np.cos(0.35), np.sin(0.35)
-    a, b = np.abs(u * c + v * s), np.abs(v * c - u * s)
-    cruz = np.minimum(np.maximum(a / 0.68, b / 0.17), np.maximum(a / 0.17, b / 0.68))
-    return suave(1.0, 0.92, r) * suave(0.85, 1.15, cruz)
-
-
 def pintar(en, pon, q, fi, ve, r3):
     """Las cartas propias de esta tienda."""
     # zapatillas
@@ -170,7 +162,7 @@ def pintar(en, pon, q, fi, ve, r3):
     col = mez(col, C_(120, 84, 14), hoy * cor)
     h = h * (1 - hueco) * (1 - cor) + 2.0 * hebra * hueco + 1.2 * ribete + 1.0 * cor - 1.5 * hoy * cor
     ru = ru - 0.40 * hueco * hebra - 0.25 * cor
-    e = emblema(ang * ra / 0.0185, (h_ - 0.044) / 0.0185) * (np.abs(ang) < 0.5)
+    e = emblema(-ang * ra / 0.0215, (h_ - 0.046) / 0.0215) * (np.abs(ang) < 0.5)
     hilo = np.sin((U[:, 0] - U[:, 1]) * 2 * np.pi / 0.0024)
     col = mez(col, AMARILLO * (0.92 + 0.08 * hilo)[:, None], e)
     h = h * (1 - e) + e * (1.8 + 0.4 * hilo)
@@ -219,7 +211,7 @@ def pintar(en, pon, q, fi, ve, r3):
     vivo = linea(bt - 0.0145, 0.0016) * atras
     vivo = np.maximum(vivo, linea(db + 0.0100, 0.0012) * bol * (P[:, 1] > 1.085))
     col = mez(col, AMARILLO * 0.95, vivo)
-    em = emblema(P[:, 0] / 0.0235, (P[:, 1] - 1.046) / 0.0235) * bol * (N[:, 2] > 0.5)
+    em = emblema(P[:, 0] / 0.0290, (P[:, 1] - 1.046) / 0.0290) * bol * (N[:, 2] > 0.5)
     col = mez(col, AMARILLO * (0.95 + 0.04 * tra)[:, None], em)
     bo = suave(0.0165, 0.0140, np.linalg.norm(P - vec(0, 1.158, 0.272), axis=1))
     col = mez(col, AMARILLO * 0.92, bo)

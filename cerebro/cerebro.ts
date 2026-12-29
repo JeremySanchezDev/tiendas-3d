@@ -1,5 +1,6 @@
 /** Las respuestas con inteligencia artificial de las dos tiendas: un servicio pequeño de Cloudflare que usa su cuota gratis.
  * El navegador solo manda la pregunta. Quién responde, qué sabe y qué tiene prohibido se decide aquí, donde nadie lo puede cambiar. */
+import { TIENDAS as NOMBRES } from "@motor/codigo";
 import { type Dato, llano, type Saberes, type Voz } from "@motor/saberes";
 import { SABERES as PLANTAS, VOCES as VIVERO } from "../vivero/src/datos/saberes";
 import { SABERES as PIEZAS, VOCES as COMPUTADORAS } from "../zocalo/src/datos/saberes";
@@ -17,24 +18,28 @@ export const MODELOS = [
 ];
 const LARGO = 200,
   /** al titular se le espera más; en total, menos de lo que aguanta la tienda */ ESPERA = [4500, 2600, 2600];
-const TIENDAS: Record<string, { saberes: Saberes; voces: Record<string, Voz>; trata: string }> = {
-  "tornillo-suelto": {
+const TIENDAS: Record<string, { nombre: string; saberes: Saberes; voces: Record<string, Voz>; trata: string }> = {
+  "al-cubo": {
+    nombre: NOMBRES["al-cubo"],
     saberes: PIEZAS,
     voces: COMPUTADORAS,
     trata: "computadoras: sus piezas, cómo elegirlas, cómo armarlas, cómo cuidarlas, y esta tienda",
   },
-  "tierra-suelta": {
+  "raiz-cuadrada": {
+    nombre: NOMBRES["raiz-cuadrada"],
     saberes: PLANTAS,
     voces: VIVERO,
     trata:
       "plantas: cómo elegirlas, sembrarlas y cuidarlas, el huerto, las piezas de cultura peruana del vivero, y esta tienda",
   },
 };
+/** Los nombres anteriores: quien dejó abierta la web de antes sigue conversando. */
+const ANTES: Record<string, string> = { "tornillo-suelto": "al-cubo", "tierra-suelta": "raiz-cuadrada" };
 export const instrucciones = (
   voz: Voz,
-  trata: string,
+  { nombre, trata }: { nombre: string; trata: string },
   datos: readonly Dato[],
-): string => `Eres un personaje de una tienda en 3D y conversas con quien la visita. Quién eres, dicho por ti: «${voz.soy}»
+): string => `Eres un personaje de ${nombre}, una tienda en 3D, y conversas con quien la visita. Quién eres, dicho por ti: «${voz.soy}»
 Tu carácter: ${voz.vida}
 Lo tuyo es ${trata}. Pero eres sociable: también conversas de la vida diaria.
 
@@ -123,7 +128,8 @@ export default {
     } catch {
       return di(400, { error: "formato" });
     }
-    const T = Object.hasOwn(TIENDAS, String(c.tienda)) ? TIENDAS[String(c.tienda)]! : null,
+    const tienda = ANTES[String(c.tienda)] ?? String(c.tienda),
+      T = Object.hasOwn(TIENDAS, tienda) ? TIENDAS[tienda]! : null,
       voz = T && Object.hasOwn(T.voces, String(c.quien)) ? T.voces[String(c.quien)]! : null,
       pregunta = frase(c.pregunta),
       antes = (Array.isArray(c.antes) ? c.antes : []).slice(-2).map(frase).filter(Boolean);
@@ -133,7 +139,7 @@ export default {
     const previo = antes.length ? (T.saberes.buscar(antes.at(-1)!)[0]?.dato ?? null) : null,
       datos = T.saberes.buscar(pregunta, 7, previo).map((h) => h.dato),
       mensajes = [
-        { role: "system", content: instrucciones(voz, T.trata, datos) },
+        { role: "system", content: instrucciones(voz, T, datos) },
         {
           role: "user",
           content: `${antes.length ? `Antes te dijo: ${antes.map((a) => `«${a}»`).join(", ")}.\n` : ""}El visitante te dice: «${pregunta}»`,

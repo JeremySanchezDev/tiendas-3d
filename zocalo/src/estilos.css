@@ -1,4 +1,4 @@
-/* Tornillo Suelto: la interfaz son las etiquetas de los estantes. Papel blanco, tinta de grafito y el precio
+/* Al Cubo: la interfaz son las etiquetas de los estantes. Papel blanco, tinta de grafito y el precio
    sobre amarillo. El triángulo en la esquina es la marca del primer contacto de un procesador:
    aquí señala lo que ya es tuyo o ya está en su sitio. */
 :root {
@@ -296,14 +296,28 @@ h2:focus,
   letter-spacing: -0.02em;
   line-height: 1;
 }
-.tornillo {
-  flex: none;
-  width: 1.4375rem;
-  height: 1.4375rem;
-  fill: var(--senal);
+.marca b {
+  font-weight: inherit;
 }
-.tornillo path {
-  transform-origin: 12px 12px;
+.cubo {
+  width: auto;
+  height: 1.36em;
+}
+.marca .tres {
+  width: auto;
+  height: 0.6em;
+  margin: 0 0 0.72em -0.4rem;
+  fill: currentColor;
+}
+/* la luz viene de arriba: cada cara, un tono del amarillo de la casa */
+.cara-a {
+  fill: #ffd968;
+}
+.cara-i {
+  fill: #ffb81c;
+}
+.cara-d {
+  fill: #d98c00;
 }
 .barra .marca {
   margin-right: auto;
@@ -3660,23 +3674,24 @@ kbd {
   opacity: 0;
   visibility: hidden;
 }
-.carga > .tornillo {
-  width: 8.25rem;
-  height: 8.25rem;
+.cubo-arma {
+  width: 9.5rem;
+  height: 9.5rem;
+  overflow: visible;
 }
-.carga > .tornillo path {
-  fill: var(--tinta);
-}
-.carga > .tornillo .vuelta {
-  stroke: #c7cbd0;
-}
-.carga > .tornillo .lleva {
-  stroke: var(--senal-2);
-}
-.carga > .tornillo :is(path, .lleva) {
+.cubo-arma path {
   transition:
-    rotate 0.5s,
-    stroke-dashoffset 0.5s;
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.35s,
+    scale 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.cubo-arma .hueco {
+  fill: #c7cbd0;
+  opacity: 0.55;
+}
+.cubo-arma .tres {
+  fill: var(--tinta);
+  transform-origin: 48px 24px;
 }
 .carga > p {
   font-size: 1.15rem;
@@ -3685,11 +3700,6 @@ kbd {
 }
 .carga .marca {
   font-size: 1.9rem;
-}
-.carga .marca .tornillo {
-  width: 2.125rem;
-  height: 2.125rem;
-  fill: var(--tinta);
 }
 .fallo > div {
   display: flex;

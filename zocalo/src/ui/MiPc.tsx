@@ -649,7 +649,7 @@ function Consejo({ a, uso, tope, celular }: { a: Asesoria; uso: Uso; tope: numbe
         {lista}
         <p className="menor">
           {celular
-            ? "Si abres Tornillo Suelto en esa PC, parte de esto se llena solo."
+            ? "Si abres Al Cubo en esa PC, parte de esto se llena solo."
             : "Con «Leer mi PC completa» se llena todo de una vez."}
         </p>
       </>
@@ -801,7 +801,7 @@ export function Mejorar({ uso, setUso, arriba }: { uso: Uso; setUso(u: Uso): voi
               (pc.origen === "informe"
                 ? "Se guarda solo en este navegador. Corrige lo que haga falta."
                 : vista?.celular
-                  ? "Abre Tornillo Suelto en tu PC para que la lea, o escribe aquí sus piezas."
+                  ? "Abre Al Cubo en tu PC para que la lea, o escribe aquí sus piezas."
                   : ve.length && !sabe
                     ? `Tu navegador ya reconoció ${enLista(ve)}. Falta lo demás.`
                     : "Se guarda solo en este navegador.")}

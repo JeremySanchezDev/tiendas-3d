@@ -30,12 +30,14 @@ jobs:
         env:
           # dirección del servicio de respuestas con IA; vacía, responde la tienda sola
           VITE_CEREBRO: ${{ vars.VITE_CEREBRO }}
+          # dirección del servicio de ventas, con {tienda} donde va el nombre de cada una; vacía, las ventas quedan en el navegador
+          VITE_VENTAS: ${{ vars.VITE_VENTAS }}
       - name: Juntar la portada y las dos tiendas
         run: |
           mkdir sitio
           cp -r portada/. sitio/
-          cp -r salida/vivero sitio/tierra-suelta
-          cp -r salida/zocalo sitio/tornillo-suelto
+          cp -r salida/vivero sitio/raiz-cuadrada
+          cp -r salida/zocalo sitio/al-cubo
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

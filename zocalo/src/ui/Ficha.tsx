@@ -92,7 +92,7 @@ const Texto = ({ p }: { p: Producto }) => (
       ))}
     </dl>
     <p className="consejo">{p.consejo}</p>
-    <Codigo key={p.id} tienda="tornillo-suelto" id={p.id} nombre={p.nombre} />
+    <Codigo key={p.id} tienda="al-cubo" id={p.id} nombre={p.nombre} />
   </>
 );
 

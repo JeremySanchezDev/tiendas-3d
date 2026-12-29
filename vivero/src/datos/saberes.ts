@@ -138,6 +138,11 @@ const CONCEPTOS: Dato[] = [
     "En la caja se elige Yape, Plin, tarjeta, transferencia o pagar al recibir. Es una práctica: no se cobra nada.",
   ),
   d(
+    "raiz cuadrada nombre vivero tienda",
+    "llama letrero logo significa brote",
+    "El vivero se llama Raíz Cuadrada: raíz por las plantas, y en el letrero la raíz de los cuadernos, con un brote encima.",
+  ),
+  d(
     "envio recojo entrega",
     "delivery domicilio cuesta demora",
     `Puedes recoger el pedido o pedir envío por ${soles(ENVIO)}, gratis desde ${soles(GRATIS_DESDE)}. Todo es de práctica.`,

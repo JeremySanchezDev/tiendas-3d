@@ -34,7 +34,7 @@ export const cabeEnCaja = (id: string): boolean => {
   const m = medidas.plantas[id];
   return existe(id) && producto(id).zona !== "chacra" && !!m && m.alto < 0.48 && m.copa < 0.3;
 };
-/** Lo que pasa mientras quien visita atiende la caja de Tierra Suelta. */
+/** Lo que pasa mientras quien visita atiende la caja de Raíz Cuadrada. */
 export const turno = new Turno<IdPersona>(caja, {
   nombres: Object.fromEntries(Object.entries(PERSONAS).map(([q, p]) => [q, p.nombre])) as Record<IdPersona, string>,
   consejos: CONSEJOS,

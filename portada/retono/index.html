@@ -2,11 +2,16 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>La tienda se mudó</title>
-    <link rel="canonical" href="../tierra-suelta/" />
-    <meta http-equiv="refresh" content="0; url=../tierra-suelta/" />
+    <link rel="canonical" href="../raiz-cuadrada/" />
+    <script>
+      // con lo que traía la dirección: así un código impreso con el nombre anterior abre su producto
+      location.replace("../raiz-cuadrada/" + location.search + location.hash);
+    </script>
+    <meta http-equiv="refresh" content="1; url=../raiz-cuadrada/" />
   </head>
   <body>
-    <p>Esta tienda cambió de nombre. <a href="../tierra-suelta/">Entrar</a></p>
+    <p>Esta tienda ahora se llama Raíz Cuadrada. <a href="../raiz-cuadrada/">Entrar</a></p>
   </body>
 </html>

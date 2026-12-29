@@ -1,25 +1,41 @@
-/** La marca: un tornillo visto de frente. Mientras abre la tienda gira hasta quedar ajustado. */
-export function Tornillo({ avance }: { avance?: number }) {
-  const v = 2 * Math.PI * 15;
+import { CARAS, TRES } from "../marca";
+
+/** La marca: el nombre lleva su exponente. */
+export const Marca = () => (
+  <span className="marca">
+    <svg className="cubo" viewBox="4 12 46 51" aria-hidden="true">
+      <path className="cara-a" d={CARAS.arriba} />
+      <path className="cara-i" d={CARAS.izquierda} />
+      <path className="cara-d" d={CARAS.derecha} />
+    </svg>
+    <b>Al Cubo</b>
+    <svg className="tres" viewBox="52 2 11 18.500" aria-hidden="true">
+      <path d={TRES} />
+    </svg>
+  </span>
+);
+/** Mientras abre la tienda: cada cara llega por su eje, como piezas que encajan, y con el cubo completo aparece el exponente. */
+export function CuboQueSeArma({ avance }: { avance: number }) {
+  const llega = (desde: number): number => Math.max(0, Math.min(1, (avance - desde) / 0.26)),
+    cara = (clase: string, d: string, desde: number, dx: number, dy: number) => {
+      const k = llega(desde);
+      return (
+        <>
+          <path className="hueco" d={d} />
+          <path
+            className={clase}
+            d={d}
+            style={{ transform: `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px)`, opacity: k }}
+          />
+        </>
+      );
+    };
   return (
-    <svg className="tornillo" viewBox={avance === undefined ? "0 0 24 24" : "-6 -6 36 36"} aria-hidden="true">
-      {avance !== undefined && (
-        <g fill="none" strokeWidth="2.4" transform="rotate(-90 12 12)">
-          <circle className="vuelta" cx="12" cy="12" r="15" />
-          <circle className="lleva" cx="12" cy="12" r="15" strokeDasharray={v} strokeDashoffset={v * (1 - avance)} />
-        </g>
-      )}
-      <path
-        style={{ rotate: `${20 + (avance ?? 0) * 340}deg` }}
-        fillRule="evenodd"
-        d="M12 .8a11.200 11.200 0 1 0 0 22.400A11.200 11.200 0 0 0 12 .8zM10.200 4.600h3.600v5.600h5.600v3.600h-5.600v5.600h-3.600v-5.600H4.600v-3.600h5.600z"
-      />
+    <svg className="cubo-arma" viewBox="-6 -6 76 76" aria-hidden="true">
+      {cara("cara-i", CARAS.izquierda, 0.04, -13, 7.5)}
+      {cara("cara-d", CARAS.derecha, 0.34, 13, 7.5)}
+      {cara("cara-a", CARAS.arriba, 0.64, 0, -15)}
+      <path className="tres" d={TRES} style={{ scale: String(llega(0.74) * 1.25) }} />
     </svg>
   );
 }
-export const Marca = () => (
-  <span className="marca">
-    <Tornillo />
-    Tornillo Suelto
-  </span>
-);
