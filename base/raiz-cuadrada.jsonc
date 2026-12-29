@@ -8,7 +8,7 @@
     {
       "binding": "BASE",
       "database_name": "raiz-cuadrada",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e811049d-ca5e-4c8d-906c-09dc0c3359a0",
       "migrations_dir": "migraciones",
     },
   ],
