@@ -12,6 +12,8 @@ import { Fotogramas } from "@motor/ui/Fotogramas";
 import { Aprenderas, Camino, Meta, type Tramo } from "@motor/ui/Meta";
 import { Mientras } from "@motor/ui/Mientras";
 import { Muestras } from "@motor/ui/Muestras";
+import { useLibro } from "@motor/ventas/guardado";
+import { porRecoger } from "@motor/ventas/recojo";
 import { costo } from "../datos/compat";
 import { piezasDe } from "../datos/equipos";
 import { NOTAS } from "../datos/notas";
@@ -19,6 +21,7 @@ import { LOGRO, SIN_LOGROS, TITULO, tramos } from "../datos/meta";
 import { PERSONAS } from "../datos/personas";
 import { producto } from "../datos/productos";
 import { empezada } from "../mesa/clase";
+import { APP, libro } from "../ventas";
 import {
   abrirAsesoria,
   abrirPanel,
@@ -40,6 +43,8 @@ import {
   irAClase,
   irAMesa,
   irANota,
+  irARecoger,
+  recoger,
   tapada,
   useTienda,
 } from "../tienda";
@@ -154,9 +159,13 @@ function Aviso() {
                     ? irAMesa()
                     : a.accion === "caja"
                       ? irACaja()
-                      : a.accion === "ventas"
-                        ? void atender("ventas")
-                        : deshacer()
+                      : a.accion === "ventas" || a.accion === "pedidos"
+                        ? void atender(a.accion)
+                        : a.accion === "recoger"
+                          ? irARecoger()
+                          : a.accion === "app"
+                            ? location.assign(APP)
+                            : deshacer()
               }
             >
               {
@@ -167,6 +176,9 @@ function Aviso() {
                   meta: "Ver mi meta",
                   caja: "Ir a la caja",
                   ventas: "Ver ventas",
+                  pedidos: "Atenderlo",
+                  recoger: "Ir a la caja",
+                  app: "Descargar la app",
                 }[a.accion]
               }
             </button>
@@ -200,6 +212,7 @@ function Pie() {
       clase,
       enClase,
     } = useTienda(),
+    listo = porRecoger(useLibro(libro).ventas),
     n = unidades(carro);
   if (fase !== "lista" || ficha || nota || charla || equipo || mesa || mostrador) return null;
   if (yendoACaja)
@@ -209,6 +222,20 @@ function Pie() {
         <button type="button" className="enlace" onClick={() => abrirPanel("caja")}>
           Abrirla ya
         </button>
+      </div>
+    );
+  if (enCaja && listo)
+    return (
+      <div className="pie accion">
+        <button type="button" className="principal" onClick={() => void recoger(listo.numero)}>
+          {listo.cobrada ? "Recoger" : "Pagar y recoger"} el {listo.numero}
+          {!listo.cobrada && <span className="importe">{soles(listo.total)}</span>}
+        </button>
+        {n > 0 && (
+          <button type="button" className="secundario" onClick={irACaja}>
+            Pasar por caja
+          </button>
+        )}
       </div>
     );
   if (enCaja)
@@ -402,6 +429,8 @@ function Taller() {
       lienzo.remove();
     };
   }, []);
+  // lo que se pida o se venda desde un celular unido se ve aquí en unos segundos
+  useEffect(() => libro.nube?.seguir(), []);
   useEffect(() => {
     if (fase === "lista") elMundo()?.pausar(!!panel);
   }, [panel, fase]);

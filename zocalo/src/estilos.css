@@ -577,6 +577,7 @@ h2:focus,
   white-space: nowrap;
 }
 .enlace {
+  color: inherit; /* como enlace de verdad, el navegador lo pintaría azul */
   min-height: 2.75rem;
   padding: 0;
   font-weight: 650;

@@ -6,11 +6,12 @@ import { Sistema } from "@motor/ventas/ui/Sistema";
 import { PERSONAS } from "../datos/personas";
 import { dejarDeAtender, elMundo, useTienda } from "../tienda";
 import { turno } from "../turno";
-import { caja, retrato } from "../ventas";
+import { APP, caja, retrato } from "../ventas";
 
 const TIENDA: DeVentas = {
   nombre: "Al Cubo",
   caja,
+  app: APP,
   foto: (id) => `./${retrato(id)}`,
 };
 const VIAJE = {

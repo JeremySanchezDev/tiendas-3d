@@ -30,7 +30,6 @@ import {
   irANota,
   irARecoger,
   mostrarla,
-  porRecoger,
   recoger,
   tapada,
   useTienda,
@@ -38,6 +37,7 @@ import {
 import { desliza } from "@motor/ui/desliza";
 import { Escaneado } from "@motor/ui/Codigo";
 import { useLibro } from "@motor/ventas/guardado";
+import { porRecoger } from "@motor/ventas/recojo";
 import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";

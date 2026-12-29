@@ -5,7 +5,8 @@ import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/d
 import type { Motivo } from "@motor/ui/Fallo";
 import type { Seccion } from "@motor/ventas/caja";
 import { alcanza, type Compra, compraDe } from "@motor/ventas/compra";
-import { aDomicilio, hay, type Venta } from "@motor/ventas/libro";
+import { hay } from "@motor/ventas/libro";
+import { entregar, porRecoger, prepararPedidos, vinoPorLaApp } from "@motor/ventas/recojo";
 import { cumplido } from "@motor/ui/Meta";
 import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
 import type { EstadoChacra } from "./escena/chacra";
@@ -600,21 +601,11 @@ export const callarse = (n: number): void => {
   if (ve().dice?.n === n) pon({ dice: null });
 };
 // ───────── pedidos que llegan de un celular
-const enEspera =
-  (estado: Venta["estado"]) =>
-  (V: readonly Venta[]): Venta | undefined =>
-    V.findLast((v) => v.canal === "web" && v.estado === estado && !v.ejemplo && !aDomicilio(v));
-/** El que ya está listo en el mostrador. */
-export const porRecoger = enEspera("lista");
-/** Lo hizo un celular unido a esta tienda, que no manda el nombre de nadie. */
-const deCelular = (v: Venta): boolean => v.cliente === "Pedido web";
-/** Lo que tarda Saúl en prepararlo si nadie más lo hace antes. */
-const PREPARA = 20_000;
 /** Saúl lo entrega. Lo que faltaba pagar se paga ahí mismo. */
 export async function recoger(numero: string): Promise<void> {
   const v = libro.ver().ventas.find((x) => x.numero === numero);
   if (!v) return;
-  const r = await libro.hacer({ t: "avanzar", numero, de: "lista", ...(v.cobrada ? {} : { pago: "recibir" }) });
+  const r = await entregar(libro, v);
   if (!r.bien) {
     avisar({ texto: "No se pudo entregar", detalle: r.falta });
     return;
@@ -638,37 +629,18 @@ export function irARecoger(): void {
   irACaja();
   pon({ yendoACaja: false, panel: null }); // va por su pedido, no a pagar la carretilla
 }
-/** Los que ya se contaron, para no repetir el aviso. */
-const contados = new Set(
-    libro
-      .ver()
-      .ventas.filter((v) => v.estado === "lista")
-      .map((v) => v.numero),
-  ),
-  llegaron = new Set(libro.ver().ventas.map((v) => v.numero));
-/** Mira los pedidos cuando cambia la caja, y al dejar de atenderla. */
-function mirarPedidos(): void {
-  const V = libro.ver().ventas,
-    nuevo = enEspera("por-preparar")(V.filter((v) => deCelular(v) && !llegaron.has(v.numero))),
-    listo = porRecoger(V);
-  for (const v of V) llegaron.add(v.numero);
-  if (ve().mostrador) return; // lo atiende quien visita, y ahí mismo lo ve
-  if (nuevo) {
-    const { numero } = nuevo;
+/** La ronda por los pedidos: cuando cambia la caja, y al dejar de atenderla. */
+const mirarPedidos = prepararPedidos(libro, {
+  atiende: () => ve().mostrador,
+  llegar: () =>
     avisar({
       texto: "Llegó un pedido desde un celular",
       detalle: "Saúl lo está preparando. Si quieres, atiéndelo tú.",
       accion: "pedidos",
-    });
-    setTimeout(() => {
-      if (!ve().mostrador) void libro.hacer({ t: "avanzar", numero, de: "por-preparar" });
-    }, PREPARA);
-  } else if (listo && !contados.has(listo.numero)) {
-    contados.add(listo.numero);
-    avisar({ texto: `El pedido ${listo.numero} está listo`, detalle: "Recógelo en la caja.", accion: "recoger" });
-  }
-}
-libro.oir(mirarPedidos);
+    }),
+  estar: (v) =>
+    avisar({ texto: `El pedido ${v.numero} está listo`, detalle: "Recógelo en la caja.", accion: "recoger" }),
+});
 export const yaPago = (): void => {
   pagado = !!mundo;
 };
@@ -772,19 +744,18 @@ export function ajustar(a: Partial<Ajustes>): void {
   if (a.sonido !== undefined) mundo?.sonido.encender(a.sonido);
 }
 
-/** Quien escaneó con la cámara el código para clientes llegó aquí: ese código se lee desde la app. */
-function conLaApp(): void {
-  if (!location.hash.startsWith("#tienda=")) return;
-  history.replaceState(null, "", location.pathname + location.search);
-  avisar({ texto: "Ese código es para la app", detalle: "Ábrela, entra como cliente y escanéalo ahí.", accion: "app" });
-}
 // ───────── lo que cuenta el mundo
 export const avisosDelMundo = {
   avance: (avance: number): void => {
     if (avance >= 1) {
       pon({ avance: 1, fase: "lista" });
       loPendiente();
-      conLaApp();
+      if (vinoPorLaApp())
+        avisar({
+          texto: "Ese código es para la app",
+          detalle: "Ábrela, entra como cliente y escanéalo ahí.",
+          accion: "app",
+        });
       if (ve().escaneado) pon({ escaneado: null });
     } else pon({ avance: Math.max(avance, ve().avance) });
   },

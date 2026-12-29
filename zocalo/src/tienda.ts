@@ -7,6 +7,7 @@ import { cumplido } from "@motor/ui/Meta";
 import type { Seccion } from "@motor/ventas/caja";
 import { alcanza, type Compra, compraDe } from "@motor/ventas/compra";
 import { hay } from "@motor/ventas/libro";
+import { entregar, porRecoger, prepararPedidos, vinoPorLaApp } from "@motor/ventas/recojo";
 import { LAS_OCHO, type Logros, revivirLogros, SIN_LOGROS, tramos } from "./datos/meta";
 import { type Pc, revive } from "./asesor/pc";
 import { type Armada, dentroDe, gabineteDe, leerArmadas, sueltas, vigentes } from "./datos/armadas";
@@ -31,7 +32,7 @@ import {
   volver,
 } from "./mesa/clase";
 import { turno } from "./turno";
-import { caja, libro } from "./ventas";
+import { caja, libro, SERVICIO } from "./ventas";
 
 export const TOPE = 10;
 export type Panel = "meta" | "catalogo" | "guia" | "carrito" | "caja" | "clase";
@@ -50,7 +51,7 @@ export interface Aviso {
   n: number;
   texto: string;
   detalle?: string;
-  accion?: "carrito" | "mesa" | "deshacer" | "meta" | "caja" | "ventas";
+  accion?: "carrito" | "mesa" | "deshacer" | "meta" | "caja" | "ventas" | "pedidos" | "recoger" | "app";
 }
 /** `encajan`: solo lo que sirve con lo que ya se lleva. */
 export interface Busqueda extends Filtro {
@@ -681,6 +682,54 @@ export const decir = (quien: IdPersona, texto: string): void => pon({ dice: { n:
 export const callarse = (n: number): void => {
   if (ve().dice?.n === n) pon({ dice: null });
 };
+// ───────── pedidos que llegan de un celular
+/** Wilmer lo entrega. Lo que faltaba pagar se paga ahí mismo. */
+export async function recoger(numero: string): Promise<void> {
+  const v = libro.ver().ventas.find((x) => x.numero === numero);
+  if (!v) return;
+  const r = await entregar(libro, v);
+  if (!r.bien) {
+    avisar({ texto: "No se pudo entregar", detalle: r.falta });
+    return;
+  }
+  mundo?.sonido.cobra();
+  const armada = v.renglones.some((l) => l.id === SERVICIO),
+    piezas = v.renglones.filter((l) => l.id !== SERVICIO),
+    es = armada ? "Aquí está tu computadora, armada y probada." : "Aquí tienes tus piezas.";
+  avisar({
+    texto: `Recogiste el pedido ${numero}`,
+    // una computadora entera son ocho o más: nombrarlas todas taparía la tienda
+    detalle:
+      piezas.length > 3
+        ? `${unidades(piezas)} piezas${armada ? ", armadas y probadas" : ""}.`
+        : piezas.map((l) => `${l.n} × ${producto(l.id).nombre}`).join(", "),
+  });
+  if (!mundo) return;
+  decir("cajero", v.cobrada ? `${es} ¡Que la disfrutes!` : `Son ${soles(v.total)}. ${es}`);
+}
+/** Hasta el mostrador; sin 3D no hay a dónde caminar y se entrega de una vez. */
+export function irARecoger(): void {
+  const v = porRecoger(libro.ver().ventas);
+  if (!v) return;
+  if (!mundo) {
+    void recoger(v.numero);
+    return;
+  }
+  irACaja();
+  pon({ yendoACaja: false, panel: null }); // va por su pedido, no a pagar el carrito
+}
+/** La ronda por los pedidos: cuando cambia la caja, y al dejar de atenderla. */
+const mirarPedidos = prepararPedidos(libro, {
+  atiende: () => ve().mostrador,
+  llegar: () =>
+    avisar({
+      texto: "Llegó un pedido desde un celular",
+      detalle: `${PERSONAS.cajero.nombre} lo está preparando. Si quieres, atiéndelo tú.`,
+      accion: "pedidos",
+    }),
+  estar: (v) =>
+    avisar({ texto: `El pedido ${v.numero} está listo`, detalle: "Recógelo en la caja.", accion: "recoger" }),
+});
 export const yaPago = (): void => {
   pagado = !!mundo;
 };
@@ -742,6 +791,7 @@ export async function dejarDeAtender(): Promise<void> {
       texto: `Atendiste a ${n === 1 ? "1 cliente" : `${n} clientes`}`,
       detalle: `Por la caja pasaron ${soles(vendido)}.`,
     });
+  mirarPedidos();
 }
 
 // ───────── ajustes
@@ -777,6 +827,12 @@ export const avisosDelMundo = {
       pon({ avance: 1, fase: "lista" });
       aLaMesa();
       loPendiente();
+      if (vinoPorLaApp())
+        avisar({
+          texto: "Ese código es para la app",
+          detalle: "Ábrela, entra como cliente y escanéalo ahí.",
+          accion: "app",
+        });
       if (ve().escaneado) pon({ escaneado: null });
     } else pon({ avance: Math.max(avance, ve().avance) });
   },
