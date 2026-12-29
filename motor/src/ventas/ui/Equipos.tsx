@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { enlaceCaja } from "../../codigo";
+import { enlaceCaja, enlaceTienda } from "../../codigo";
 import { copiarTexto } from "../../ui/copiar";
 import { DibujoQr } from "../../ui/Codigo";
 import type { Nube } from "../nube";
@@ -24,22 +24,29 @@ export function EnNube({ nube, abierto, alAbrir }: { nube: Nube; abierto: boolea
     </button>
   );
 }
-/** El código que abre esta misma caja en otro equipo. */
+type Para = "vender" | "comprar";
+/** El código que abre esta misma caja en otro equipo, y el que se da a los clientes para que pidan desde su celular. */
 export function Equipos({ nube, alVolver }: { nube: Nube; alVolver(): void }) {
-  const { caja } = useTiendaDe(),
+  const { caja, app } = useTiendaDe(),
+    [para, setPara] = useState<Para>("vender"),
     [clave, setClave] = useState<string | null>(null),
     [falla, setFalla] = useState(false),
     [copia, setCopia] = useState<"" | "bien" | "mal">(""),
     titulo = useRef<HTMLHeadingElement>(null),
+    vez = useRef(0),
     pide = (): void => {
+      const v = ++vez.current;
       setFalla(false);
-      void nube.compartir().then((c) => (c ? setClave(c) : setFalla(true)));
+      setClave(null);
+      setCopia("");
+      // si mientras tanto se eligió el otro, este ya no cuenta
+      void (para === "vender" ? nube.compartir() : nube.paraClientes()).then(
+        (c) => v === vez.current && (c ? setClave(c) : setFalla(true)),
+      );
     };
-  useEffect(() => {
-    titulo.current?.focus({ preventScroll: true });
-    pide();
-  }, [nube]);
-  const enlace = clave && enlaceCaja(caja.tienda, clave);
+  useEffect(() => titulo.current?.focus({ preventScroll: true }), []);
+  useEffect(pide, [nube, para]);
+  const enlace = clave && (para === "vender" ? enlaceCaja : enlaceTienda)(caja.tienda, clave);
   return (
     <div className="v-equipos">
       <button type="button" className="enlace v-volver" onClick={alVolver}>
@@ -47,30 +54,67 @@ export function Equipos({ nube, alVolver }: { nube: Nube; alVolver(): void }) {
         Volver al sistema
       </button>
       <h2 ref={titulo} tabIndex={-1}>
-        Usa esta caja en otro equipo
+        {app ? "Une un celular a esta tienda" : "Usa esta caja en otro equipo"}
       </h2>
+      {app && (
+        <fieldset className="v-para">
+          <legend className="oculto">¿Para quién es el código?</legend>
+          {(
+            [
+              ["vender", "Para quien vende"],
+              ["comprar", "Para tus clientes"],
+            ] as const
+          ).map(([p, nombre]) => (
+            <label key={p}>
+              <input type="radio" name="v-para" checked={para === p} onChange={() => setPara(p)} />
+              <span>{nombre}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="v-equipos-codigo" aria-busy={!enlace && !falla}>
         {enlace ? (
-          <DibujoQr texto={enlace} nombre="Código QR que abre esta caja" />
+          <DibujoQr
+            texto={enlace}
+            nombre={para === "vender" ? "Código QR que abre esta caja" : "Código QR para tus clientes"}
+          />
         ) : (
           <p role="status">{falla ? "No hay conexión con la base de datos." : "Preparando el código…"}</p>
         )}
       </div>
       <div className="v-equipos-texto">
-        <p>Apunta con la cámara del celular. Se abre este mismo sistema, con las mismas ventas y el mismo stock.</p>
-        <p>
-          Lo que se venda en uno aparece en el otro en unos segundos. Si se va la conexión, se guarda y se envía al
-          volver.
-        </p>
-        <p className="menor">
-          Quien tenga este código puede ver y cambiar esta caja. Los nombres, direcciones y notas de los pedidos no se
-          suben.
-        </p>
+        {para === "vender" ? (
+          <>
+            <p>Apunta con la cámara del celular. Se abre este mismo sistema, con las mismas ventas y el mismo stock.</p>
+            <p>
+              Lo que se venda en uno aparece en el otro en unos segundos. Si se va la conexión, se guarda y se envía al
+              volver.
+            </p>
+            <p className="menor">
+              Quien tenga este código puede ver y cambiar esta caja. Los nombres, direcciones y notas de los pedidos no
+              se suben.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Lo escanean con la{" "}
+              <a className="enlace" href={app}>
+                app para Android
+              </a>
+              , entrando como clientes. Ven lo que queda y hacen su pedido, que te llega a «Pedidos».
+            </p>
+            <p>Cuando lo marcas listo, lo ven en su app y vienen a recogerlo.</p>
+            <p className="menor">
+              Con este código no se ve lo que vendes ni se abre tu caja: puedes ponerlo a la vista.
+            </p>
+          </>
+        )}
         {falla ? (
           <button type="button" className="principal" onClick={pide}>
             Volver a intentar
           </button>
-        ) : (
+        ) : para === "comprar" ? null : (
           <button
             type="button"
             className="principal"

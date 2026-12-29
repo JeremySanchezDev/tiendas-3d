@@ -10,6 +10,11 @@ const CLAVE = "p";
 export const enlaceDe = (tienda: IdTienda, id: string): string => `${WEB}${tienda}/?${CLAVE}=${id}`;
 /** El sistema de ventas con una caja ya abierta. La clave va tras #: el navegador no la envía a ningún servidor ni la deja en registros. */
 export const enlaceCaja = (tienda: IdTienda, clave: string): string => `${WEB}${tienda}/ventas/#caja=${clave}`;
+/** Para quien compra con la app: la tienda, con la clave que deja pedir pero no abre la caja. */
+export const enlaceTienda = (tienda: IdTienda, clave: string): string => `${WEB}${tienda}/#tienda=${clave}`;
+/** El código que muestra quien viene a recoger: abre su pedido en el sistema de ventas. */
+export const enlacePedido = (tienda: IdTienda, numero: string): string => `${WEB}${tienda}/ventas/#pedido=${numero}`;
+export const pedidoDe = (ancla: string): string | null => /^#pedido=(R\d{4}-[A-Z]{3})$/.exec(ancla)?.[1] ?? null;
 export const cajaDe = (ancla: string): string | null => /^#caja=([\w-]{32,64})$/.exec(ancla)?.[1] ?? null;
 
 /** Lo que dice un código: un producto de aquí, o por qué no sirve. */

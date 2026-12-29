@@ -39,6 +39,7 @@ export interface Venta {
   cobrada: boolean;
   /** con cuánto pagó en efectivo */ recibido?: number;
   destino?: Direccion;
+  /** hay que llevarlo. En otro equipo se sabe esto, pero no la dirección */ domicilio?: true;
   nota?: string;
   estado: Estado;
   /** inventada para que el sistema no se vea vacío */ ejemplo?: true;
@@ -68,12 +69,18 @@ export interface Pedido {
   detalle?: string;
   recibido?: number;
   destino?: Direccion;
+  domicilio?: boolean;
   nota?: string;
 }
 export type Orden =
   | { t: "vender"; pedido: Pedido }
   /** el siguiente paso: preparar, dejar listo, entregar */
-  | { t: "avanzar"; numero: string; pago?: Pago }
+  | {
+      t: "avanzar";
+      numero: string;
+      pago?: Pago;
+      /** cómo lo veía quien lo tocó: si otro equipo ya lo cambió, no avanza dos veces */ de?: Estado;
+    }
   | { t: "anular"; numero: string }
   | { t: "mover"; id: string; n: number; motivo: "compra" | "cosecha" | "merma" };
 export type Respuesta = { bien: true; venta?: Venta } | { bien: false; falta: string };
@@ -93,6 +100,7 @@ export const SIGUE: Record<Estado, Estado | null> = {
   entregada: null,
   anulada: null,
 };
+export const aDomicilio = (v: Venta): boolean => !!(v.domicilio || v.destino);
 export const VACIO: Datos = { v: 1, stock: {}, ventas: [], movimientos: [] };
 
 /** Lo que devolver en efectivo. Suma en céntimos. */
@@ -175,6 +183,7 @@ export function cumplir(
       cobrada: enTienda || p.pago !== "recibir",
       ...(p.recibido !== undefined ? { recibido: p.recibido } : {}),
       ...(p.destino ? { destino: p.destino } : {}),
+      ...(p.destino || p.domicilio ? { domicilio: true as const } : {}),
       ...(p.nota ? { nota: p.nota } : {}),
       estado: enTienda ? "entregada" : "por-preparar",
     };
@@ -199,6 +208,7 @@ export function cumplir(
   } else {
     const estado = SIGUE[v.estado];
     if (!estado) return no("Esa venta ya está terminada.");
+    if (o.de && o.de !== v.estado) return no("Ese pedido ya cambió en otro equipo.");
     w = { ...v, estado };
     if (estado === "entregada" && !v.cobrada) {
       w.cobrada = true;

@@ -5,12 +5,13 @@ import type { Tienda as DeVentas } from "@motor/ventas/ui/comun";
 import { Sistema } from "@motor/ventas/ui/Sistema";
 import { dejarDeAtender, elMundo, useTienda } from "../tienda";
 import { turno } from "../turno";
-import { caja } from "../ventas";
+import { APP, caja } from "../ventas";
 
 const TIENDA: DeVentas = {
   nombre: "Raíz Cuadrada",
   caja,
   cosecha: true,
+  app: APP,
   foto: (id) => `./retratos/${id}.webp`,
 };
 /** Detrás del mostrador: la tienda a un lado y su sistema de ventas al otro. */

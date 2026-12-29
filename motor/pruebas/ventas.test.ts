@@ -119,7 +119,9 @@ describe("el libro de ventas", () => {
     expect(resumir(d, 7, HOY).total).toBe(0);
     d = bien(d, { t: "avanzar", numero: "M2812-AAA" });
     expect(d.ventas[0]!.estado).toBe("lista");
-    d = bien(d, { t: "avanzar", numero: "M2812-AAA", pago: "plin" });
+    // otro equipo lo marca listo a la vez: no se da por entregado
+    expect(hace(d, { t: "avanzar", numero: "M2812-AAA", de: "por-preparar" }).r.bien).toBe(false);
+    d = bien(d, { t: "avanzar", numero: "M2812-AAA", de: "lista", pago: "plin" });
     expect(d.ventas[0]).toMatchObject({ estado: "entregada", cobrada: true, detalle: "Plin" });
     expect(hace(d, { t: "avanzar", numero: "M2812-AAA" }).r.bien).toBe(false);
     expect(resumir(d, 7, HOY)).toMatchObject({ total: 29.7, web: 1 });

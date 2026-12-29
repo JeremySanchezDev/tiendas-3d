@@ -36,7 +36,9 @@ function Pedido({ v, ahora }: { v: Venta; ahora: number }) {
       <p>
         {v.destino
           ? `Envío a ${v.destino.direccion}, ${v.destino.distrito}${v.destino.referencia ? ` (${v.destino.referencia})` : ""}`
-          : "Lo recoge en la tienda"}
+          : v.domicilio
+            ? "Envío a domicilio. La dirección la tiene quien lo pidió: que te la mande por WhatsApp."
+            : "Lo recoge en la tienda"}
         {v.nota && (
           <>
             <br />
@@ -68,7 +70,7 @@ function Pedido({ v, ahora }: { v: Venta; ahora: number }) {
         <button
           type="button"
           className="principal"
-          onClick={() => void hacer({ t: "avanzar", numero: v.numero, ...(cobra ? { pago } : {}) })}
+          onClick={() => void hacer({ t: "avanzar", numero: v.numero, de: v.estado, ...(cobra ? { pago } : {}) })}
         >
           {!lista ? "Ya está listo" : cobra ? "Cobrar y entregar" : "Entregar"}
         </button>

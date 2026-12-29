@@ -9,6 +9,7 @@ export interface Tienda {
   nombre: string;
   caja: Caja;
   foto(id: string): string;
+  /** donde se descarga su app, si tiene: con ella los clientes compran desde el celular */ app?: string;
   /** parte de lo que vende sale de su propia tierra */ cosecha?: true;
 }
 const Contexto = createContext<Tienda | null>(null);

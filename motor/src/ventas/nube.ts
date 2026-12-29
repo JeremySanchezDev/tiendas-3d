@@ -16,6 +16,8 @@ export interface Nube {
   seguir(): () => void;
   /** La clave de esta caja, ya guardada en la base, para abrirla en otro equipo. null: no hay conexión. */
   compartir(): Promise<string | null>;
+  /** La clave que se da a los clientes: con ella se ve lo que queda y se pide, pero no se abre la caja. null: no hay conexión. */
+  paraClientes(): Promise<string | null>;
   /** Cambia el libro de este navegador por el de esa caja. */
   entrar(clave: string): Promise<"bien" | "no-hay" | "sin-red">;
   /** Termina de enviar lo pendiente y trae lo nuevo. */
@@ -38,7 +40,7 @@ const TANDA = 20,
   /** después de una orden, por si vienen más */ RESPIRO = 900,
   CADA = 15_000,
   ESPERAS = [4_000, 15_000, 60_000, 300_000];
-const suelto = (bytes: number): string =>
+export const suelto = (bytes: number): string =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
@@ -48,15 +50,20 @@ const deQuienVisita = (v: { canal: string; ejemplo?: true }): boolean => v.canal
 /** Lo que la persona escribió al comprar (su nombre, su dirección, su nota y cómo paga) no sale del navegador. */
 export function sinPersona(o: Orden): Orden {
   if (o.t !== "vender" || !deQuienVisita(o.pedido)) return o;
-  const { destino: _d, nota: _n, detalle: _p, ...resto } = o.pedido;
-  return { t: "vender", pedido: { ...resto, cliente: "Pedido web" } };
+  const { destino, nota: _n, detalle: _p, ...resto } = o.pedido;
+  return { t: "vender", pedido: { ...resto, cliente: "Pedido web", ...(destino ? { domicilio: true } : {}) } };
 }
 export const libroSinPersona = (d: Datos): Datos => ({
   ...d,
   ventas: d.ventas.map((v) => {
     if (!deQuienVisita(v)) return v;
-    const { destino: _d, nota: _n, ...resto } = v;
-    return { ...resto, cliente: "Pedido web", detalle: PAGOS[v.pago].nombre };
+    const { destino, nota: _n, ...resto } = v;
+    return {
+      ...resto,
+      cliente: "Pedido web",
+      detalle: PAGOS[v.pago].nombre,
+      ...(destino ? { domicilio: true as const } : {}),
+    };
   }),
 });
 /** Lo que llega de la base, con lo que solo este navegador sabe de sus propios pedidos. */
@@ -101,6 +108,7 @@ export class LibroEnNube extends LibroLocal implements Libro {
       })),
       seguir: () => this.seguir(),
       compartir: () => this.compartir(),
+      paraClientes: () => this.paraClientes(),
       entrar: (c) => this.entrar(c),
       sincronizar: () => this.sincronizar(true),
     };
@@ -277,6 +285,16 @@ export class LibroEnNube extends LibroLocal implements Libro {
       return this.ficha().clave;
     } catch {
       this.di("sin-red");
+      return null;
+    }
+  }
+  private async paraClientes(): Promise<string | null> {
+    const clave = await this.compartir(); // desde aquí conviene mirar seguido: los pedidos llegan de otros equipos
+    if (!clave) return null;
+    try {
+      const r = await this.manda("/caja/vitrina", "POST", clave);
+      return r.ok ? ((await r.json()) as { vitrina: string }).vitrina : null;
+    } catch {
       return null;
     }
   }

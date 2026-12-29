@@ -3,7 +3,7 @@ import { cuantos, type Linea, soles, total, unidades } from "../dinero";
 import type { Pago } from "../pagos";
 import { type Caja, conQue, importe } from "./caja";
 import { COMO, formaDePago, medio } from "./compra";
-import { hay, type Venta } from "./libro";
+import { aDomicilio, hay, type Venta } from "./libro";
 import { porAtender } from "./resumen";
 
 /** Lo que alguien pregunta sin saber qué llevar. Quien atiende responde eligiendo un producto. */
@@ -174,7 +174,7 @@ export class Turno<Q extends string = string> {
       d = libro.ver(),
       nombre = this.op.nombres[quien],
       base = { quien, nombre, trae: [] as Linea[], pago: "yape" as Pago, da: 0 },
-      porRecoger = porAtender(d).filter((v) => v.canal === "web" && !v.destino && !this.vistos.has(v.numero)),
+      porRecoger = porAtender(d).filter((v) => v.canal === "web" && !aDomicilio(v) && !this.vistos.has(v.numero)),
       suyo = porRecoger.find((v) => !v.ejemplo) ?? (this.van % 4 === 3 ? porRecoger[0] : undefined);
     if (suyo) {
       this.vistos.add(suyo.numero);
@@ -204,7 +204,12 @@ export class Turno<Q extends string = string> {
     this.caja.pon({ cliente: v.nombre });
     if (v.a === "recoge") {
       const p = this.caja.libro.ver().ventas.find((x) => x.numero === v.pedido);
-      this.di(`Buenas, vengo por el pedido ${v.pedido}, a nombre de ${p?.cliente ?? v.nombre}.`);
+      this.di(
+        // de un pedido hecho en otro equipo no se sabe el nombre
+        p?.cliente === "Pedido web"
+          ? `Buenas, vengo por el pedido ${v.pedido}. Lo hice desde el celular.`
+          : `Buenas, vengo por el pedido ${v.pedido}, a nombre de ${p?.cliente ?? v.nombre}.`,
+      );
       return;
     }
     this.caja.ir("cobrar");

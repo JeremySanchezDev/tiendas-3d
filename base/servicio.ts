@@ -1,5 +1,7 @@
+import { total } from "@motor/dinero";
 import { PAGOS } from "@motor/pagos";
 import {
+  aDomicilio,
   type Articulo,
   cumplir,
   type Datos,
@@ -7,9 +9,11 @@ import {
   type Motivo,
   type Movimiento,
   type Orden,
+  type Pedido,
   type Renglon,
   type Venta,
 } from "@motor/ventas/libro";
+import type { Paso } from "@motor/ventas/vitrina";
 
 /** Lo que se usa de D1. */
 export interface Consulta {
@@ -36,7 +40,9 @@ export interface Envio {
   orden: Orden;
 }
 
-const DIA = 864e5,
+const ENVIO = /^[\w-]{8,40}$/,
+  DE_WEB = /^R\d{4}-[A-Z]{3}$/,
+  DIA = 864e5,
   /** una caja que nadie abre en este tiempo se borra sola */ OLVIDO = 60 * DIA,
   VENTAS = 400,
   MOVIMIENTOS = 600,
@@ -53,6 +59,14 @@ export async function huella(clave: string): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clave));
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+/** La clave de los clientes sale de la de la caja, y desde ella no se puede volver. */
+async function claveDeClientes(clave: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`vitrina:${clave}`));
+  return btoa(String.fromCharCode(...new Uint8Array(h)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
 /** Quien compra por la web escribe su nombre: aquí no entra, aunque alguien lo mande. */
 const cliente = (canal: string, ejemplo: boolean, nombre: unknown): string =>
   canal === "web" && !ejemplo ? "Pedido web" : texto(nombre, 40).trim() || "Cliente";
@@ -61,7 +75,13 @@ const cliente = (canal: string, ejemplo: boolean, nombre: unknown): string =>
 export function ordenDe(x: unknown): Orden | null {
   const o = cosa(x),
     pago = Object.hasOwn(PAGOS, String(o.pago)) ? (o.pago as Venta["pago"]) : undefined;
-  if (o.t === "avanzar") return { t: "avanzar", numero: texto(o.numero, 20), ...(pago ? { pago } : {}) };
+  if (o.t === "avanzar")
+    return {
+      t: "avanzar",
+      numero: texto(o.numero, 20),
+      ...(pago ? { pago } : {}),
+      ...(o.de === "por-preparar" || o.de === "lista" ? { de: o.de } : {}),
+    };
   if (o.t === "anular") return { t: "anular", numero: texto(o.numero, 20) };
   if (o.t === "mover") {
     const motivo = (["compra", "cosecha", "merma"] as const).find((m) => m === o.motivo);
@@ -85,6 +105,7 @@ export function ordenDe(x: unknown): Orden | null {
       ...(Number(p.envio) > 0 && Number(p.envio) < 1000 ? { envio: Number(p.envio) } : {}),
       ...(p.detalle ? { detalle: texto(p.detalle, 60) } : {}),
       ...(Number.isFinite(p.recibido) ? { recibido: Number(p.recibido) } : {}),
+      ...(p.domicilio === true || p.destino ? { domicilio: true } : {}),
     },
   };
 }
@@ -127,6 +148,7 @@ interface FilaVenta {
   recibido: number | null;
   estado: Venta["estado"];
   ejemplo: number;
+  domicilio: number;
 }
 interface FilaRenglon {
   numero: string;
@@ -134,7 +156,8 @@ interface FilaRenglon {
   n: number;
   precio: number;
 }
-const COLUMNAS = "numero, cuando, canal, cliente, envio, total, pago, detalle, cobrada, recibido, estado, ejemplo";
+const COLUMNAS =
+  "numero, cuando, canal, cliente, envio, total, pago, detalle, cobrada, recibido, estado, ejemplo, domicilio";
 const saleVenta = (v: Venta): object => ({
   numero: v.numero,
   cuando: Math.floor(v.cuando),
@@ -148,6 +171,7 @@ const saleVenta = (v: Venta): object => ({
   recibido: Number.isFinite(v.recibido) ? cent(v.recibido!) : null,
   estado: v.estado,
   ejemplo: v.ejemplo ? 1 : 0,
+  domicilio: aDomicilio(v) ? 1 : 0,
 });
 function ventasDe(V: FilaVenta[], R: FilaRenglon[]): Venta[] {
   const de = new Map<string, Renglon[]>();
@@ -170,6 +194,7 @@ function ventasDe(V: FilaVenta[], R: FilaRenglon[]): Venta[] {
     ...(v.recibido === null ? {} : { recibido: v.recibido / 100 }),
     estado: v.estado,
     ...(v.ejemplo ? { ejemplo: true as const } : {}),
+    ...(v.domicilio ? { domicilio: true as const } : {}),
   }));
 }
 
@@ -238,6 +263,12 @@ const escribe = {
       ),
 };
 
+interface Tanda {
+  version: number;
+  rechazadas: { id: string; falta: string }[];
+  ventas: Venta[];
+}
+const REPETIDO = "Ese número ya es de otro pedido.";
 /** Las cajas de una tienda. No sabe nada de la red. */
 export class Cajas {
   constructor(
@@ -259,8 +290,8 @@ export class Cajas {
     const version = (ya?.version ?? 0) + 1;
     if (caja === undefined)
       caja = (await this.b
-        .prepare("INSERT INTO cajas (huella, version, creada, usada) VALUES (?1, 0, ?2, ?2) RETURNING id")
-        .bind(h, ahora)
+        .prepare("INSERT INTO cajas (huella, version, creada, usada, vitrina) VALUES (?1, 0, ?2, ?2, ?3) RETURNING id")
+        .bind(h, ahora, await huella(await claveDeClientes(clave)))
         .first<{ id: number }>())!.id;
     const borra = ["existencias", "ventas", "movimientos", "cumplidas"].map((t) =>
       this.b.prepare(`DELETE FROM ${t} WHERE caja = ?1`).bind(caja),
@@ -329,22 +360,27 @@ export class Cajas {
     clave: string,
     E: readonly Envio[],
   ): Promise<{ version: number; rechazadas: { id: string; falta: string }[] } | null> {
-    const h = await huella(clave);
+    const h = await huella(clave),
+      x = await this.insiste(() => this.busca(h), E);
+    return x && { version: x.version, rechazadas: x.rechazadas };
+  }
+  private async insiste(
+    cual: () => Promise<{ id: number; version: number } | null>,
+    E: readonly Envio[],
+    deCliente = false,
+  ): Promise<Tanda | null> {
     for (let intento = 0; ; intento++) {
-      const c = await this.busca(h);
+      const c = await cual();
       if (!c?.version) return null;
       try {
-        return await this.tanda(c, E);
+        return await this.tanda(c, E, deCliente);
       } catch (x) {
         // otro equipo escribió en medio: se vuelve a leer y se intenta con lo que quedó
         if (intento >= 3 || !/constraint/i.test(String((x as Error)?.message))) throw x;
       }
     }
   }
-  private async tanda(
-    c: { id: number; version: number },
-    E: readonly Envio[],
-  ): Promise<{ version: number; rechazadas: { id: string; falta: string }[] }> {
+  private async tanda(c: { id: number; version: number }, E: readonly Envio[], deCliente: boolean): Promise<Tanda> {
     const ahora = this.reloj(),
       numeros = JSON.stringify(
         E.map(({ orden: o }) => (o.t === "vender" ? o.pedido.numero : o.t === "mover" ? null : o.numero)).filter(
@@ -380,6 +416,12 @@ export class Cajas {
     for (const e of E) {
       if (ya.has(e.id)) continue;
       ya.add(e.id);
+      const { orden: o } = e;
+      // dos clientes que no se ven pueden sacar el mismo número: el segundo tiene que pedir otro
+      if (deCliente && o.t === "vender" && d.ventas.some((v) => v.numero === o.pedido.numero)) {
+        rechazadas.push({ id: e.id, falta: REPETIDO });
+        continue;
+      }
       // el reloj de quien vende puede ir mal: nada del futuro ni de hace más de un mes
       const cuando = Math.floor(Math.min(ahora, Math.max(ahora - 30 * DIA, Number(e.cuando) || ahora))),
         x = cumplir(d, e.orden, this.catalogo, cuando);
@@ -388,7 +430,7 @@ export class Cajas {
         hechas.push({ id: e.id, cuando });
       } else rechazadas.push({ id: e.id, falta: x.r.bien ? "" : x.r.falta });
     }
-    if (!hechas.length) return { version: c.version, rechazadas };
+    if (!hechas.length) return { version: c.version, rechazadas, ventas: d.ventas };
     const de = new Map(antes.ventas.map((v) => [v.numero, v])),
       cambian = d.ventas.filter((v) => de.get(v.numero) !== v),
       nuevas = cambian.filter((v) => !de.has(v.numero)),
@@ -415,7 +457,7 @@ export class Cajas {
       ...(d.movimientos.length ? [escribe.movimientos(this.b, c.id, version, d.movimientos)] : []),
       ...(version % 50 ? [] : this.recorta(c.id, version)),
     ]);
-    return { version, rechazadas };
+    return { version, rechazadas, ventas: d.ventas };
   }
   /** De vez en cuando, lo más antiguo se va: aquí caben las cajas de todos. */
   private recorta(caja: number, version: number): Consulta[] {
@@ -432,6 +474,67 @@ export class Cajas {
       this.b.prepare("DELETE FROM cumplidas WHERE caja = ?1 AND cuando < ?2").bind(caja, this.reloj() - 31 * DIA),
     ];
   }
+  /** La clave para los clientes de esa caja, lista para usarse. */
+  async paraClientes(clave: string): Promise<{ vitrina: string } | null> {
+    const c = await this.busca(await huella(clave));
+    if (!c?.version) return null;
+    const vitrina = await claveDeClientes(clave);
+    await this.b
+      .prepare("UPDATE cajas SET vitrina = ?2 WHERE id = ?1 AND vitrina IS NOT ?2")
+      .bind(c.id, await huella(vitrina))
+      .all();
+    return { vitrina };
+  }
+  private deVitrina(h: string): Promise<{ id: number; version: number } | null> {
+    return this.b.prepare("SELECT id, version FROM cajas WHERE vitrina = ?1").bind(h).first();
+  }
+  /** Lo que ve un cliente: cuánto queda, y cómo van los pedidos cuyo número conoce. Nada de lo que se vendió. */
+  async mirar(
+    vitrina: string,
+    desde: number,
+    numeros: readonly string[],
+  ): Promise<{ version: number; stock?: Record<string, number>; pedidos?: Paso[] } | null> {
+    const c = await this.deVitrina(await huella(vitrina));
+    if (!c?.version) return null;
+    if (c.version === desde) return { version: c.version };
+    const [K, S, V] = await this.b.batch([
+      this.b.prepare("SELECT version FROM cajas WHERE id = ?1").bind(c.id),
+      this.b.prepare("SELECT producto, quedan FROM existencias WHERE caja = ?1").bind(c.id),
+      this.b
+        .prepare(
+          `SELECT numero, estado, cobrada, pago, detalle FROM ventas
+           WHERE caja = ?1 AND canal = 'web' AND ejemplo = 0 AND numero IN (SELECT value FROM json_each(?2))`,
+        )
+        .bind(c.id, JSON.stringify(numeros)),
+    ]);
+    return {
+      version: (K!.results[0] as { version: number }).version,
+      stock: Object.fromEntries(
+        (S!.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan]),
+      ),
+      pedidos: (V!.results as (Omit<Paso, "cobrada"> & { cobrada: number })[]).map((v) => ({
+        ...v,
+        cobrada: v.cobrada === 1,
+      })),
+    };
+  }
+  /** Un cliente hace su pedido: solo puede eso. */
+  async pedir(
+    vitrina: string,
+    id: string,
+    pedido: Pedido,
+  ): Promise<{ venta: Venta } | { falta: string; repetido?: true } | null> {
+    const h = await huella(vitrina),
+      x = await this.insiste(
+        () => this.deVitrina(h),
+        [{ id, cuando: this.reloj(), orden: { t: "vender", pedido } }],
+        true,
+      );
+    if (!x) return null;
+    const [no] = x.rechazadas;
+    if (no) return no.falta === REPETIDO ? { falta: no.falta, repetido: true } : { falta: no.falta };
+    return { venta: x.ventas.find((v) => v.numero === pedido.numero)! };
+  }
   async borrar(clave: string): Promise<void> {
     await this.b.batch([this.b.prepare("DELETE FROM cajas WHERE huella = ?1").bind(await huella(clave))]);
   }
@@ -445,7 +548,7 @@ export class Cajas {
 }
 
 /** El servicio de una tienda, por HTTP. La clave viaja en la cabecera, nunca en la dirección. */
-export const servicio = (articulos: readonly Articulo[]) => {
+export const servicio = (articulos: readonly Articulo[], envio: (suma: number) => number) => {
   const C = new Map(articulos.map((a) => [a.id, a]));
   return {
     async fetch(q: Request, e: Entorno): Promise<Response> {
@@ -485,26 +588,53 @@ export const servicio = (articulos: readonly Articulo[]) => {
           await cajas.borrar(clave);
           return di(200, {});
         }
-        const guarda = u.pathname === "/caja" && q.method === "PUT",
+        if (u.pathname === "/caja/vitrina" && q.method === "POST") {
+          const r = await cajas.paraClientes(clave);
+          return r ? di(200, r) : di(404, { error: "no hay" });
+        }
+        if (u.pathname === "/vitrina" && q.method === "GET") {
+          const L = (u.searchParams.get("pedidos") ?? "").split(",").filter((n) => DE_WEB.test(n)),
+            r = await cajas.mirar(clave, Number(u.searchParams.get("desde") ?? -1), L.slice(0, 30));
+          return r ? di(200, r) : di(404, { error: "no hay" });
+        }
+        const pide = u.pathname === "/vitrina" && q.method === "POST",
+          guarda = u.pathname === "/caja" && q.method === "PUT",
           ordena = u.pathname === "/ordenes" && q.method === "POST";
-        if (!guarda && !ordena) return di(404, { error: "dirección" });
+        if (!guarda && !ordena && !pide) return di(404, { error: "dirección" });
         const crudo = await q.text();
         if (crudo.length > PESO) return di(413, { error: "largo" });
         if (guarda) {
           const r = await cajas.poner(clave, crudo);
           return r ? di(200, r) : di(400, { error: "datos" });
         }
-        let L: unknown;
+        let x: Record<string, unknown>;
         try {
-          L = cosa(JSON.parse(crudo)).ordenes;
+          x = cosa(JSON.parse(crudo));
         } catch {
           return di(400, { error: "formato" });
         }
+        if (pide) {
+          // el precio, el envío y el canal los pone la tienda, no quien pide
+          const p = cosa(x.pedido),
+            o = ordenDe({
+              t: "vender",
+              pedido: { numero: p.numero, renglones: p.renglones, pago: p.pago, canal: "web" },
+            });
+          if (o?.t !== "vender" || !DE_WEB.test(o.pedido.numero) || typeof x.id !== "string" || !ENVIO.test(x.id))
+            return di(400, { error: "datos" });
+          const suma = total(o.pedido.renglones, (id) => C.get(id)?.precio ?? 0),
+            r = await cajas.pedir(clave, x.id, {
+              ...o.pedido,
+              ...(p.domicilio === true ? { domicilio: true, envio: envio(suma) } : {}),
+            });
+          return r ? di(200, r) : di(404, { error: "no hay" });
+        }
+        const L = x.ordenes;
         if (!Array.isArray(L) || !L.length || L.length > TANDA) return di(400, { error: "datos" });
-        const E = L.map((x) => {
-          const y = cosa(x),
+        const E = L.map((z) => {
+          const y = cosa(z),
             orden = ordenDe(y.orden);
-          return orden && typeof y.id === "string" && /^[\w-]{8,40}$/.test(y.id)
+          return orden && typeof y.id === "string" && ENVIO.test(y.id)
             ? { id: y.id, cuando: Number(y.cuando), orden }
             : null;
         });

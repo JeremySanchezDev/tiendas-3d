@@ -1141,6 +1141,43 @@
   font-size: 1.5rem;
   text-wrap: balance;
 }
+/* dos códigos, uno a la vez */
+.v-para {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--v-canto);
+  overflow: hidden;
+}
+.v-para label {
+  position: relative;
+  display: grid;
+}
+.v-para input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.v-para span {
+  display: grid;
+  place-items: center;
+  min-height: 2.9rem;
+  padding: 0.3rem 1rem;
+  text-align: center;
+  font-weight: 700;
+}
+.v-para :checked + span {
+  background: var(--v-fuerte);
+  color: #fff;
+}
+.v-para :focus-visible + span {
+  outline: 3px solid currentColor;
+  outline-offset: -6px;
+}
 .v-equipos-codigo {
   display: grid;
   place-items: center;
@@ -1170,6 +1207,9 @@
 @container sistema (max-width: 40rem) {
   .v-equipos {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .v-para {
+    width: 100%;
   }
   .v-equipos-codigo {
     width: min(100%, 17rem);

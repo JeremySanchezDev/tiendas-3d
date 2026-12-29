@@ -1,6 +1,6 @@
 import "./ventas.css";
 import { type FC, type ReactNode, useEffect, useState } from "react";
-import { cajaDe } from "../../codigo";
+import { cajaDe, pedidoDe } from "../../codigo";
 import type { Seccion } from "../caja";
 import { porAtender, porReponer } from "../resumen";
 import { Cobrar } from "./Cobrar";
@@ -80,6 +80,12 @@ export function Sistema({
   useEffect(() => {
     if (clave) history.replaceState(null, "", location.pathname + location.search);
   }, [clave]);
+  // quien viene a recoger trae el código de su pedido
+  useEffect(() => {
+    if (dentro || !pedidoDe(location.hash)) return;
+    tienda.caja.ir("pedidos");
+    history.replaceState(null, "", location.pathname + location.search);
+  }, []);
   useEffect(() => setOtro(false), [seccion]);
   return (
     <DeTienda value={tienda}>

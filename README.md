@@ -84,6 +84,7 @@ Está en `motor/src/ventas` y no sabe nada del 3D, ni de plantas, ni de computad
 - **Cada producto tiene su QR**, en el estante 3D, en su ficha y en una hoja de etiquetas para imprimir. Es un enlace: la cámara de cualquier celular abre ese producto con su foto, su precio y el botón de compra, sin esperar al 3D. En la caja, un lector de códigos lo pasa a la cuenta, aunque el teclado esté en español y cambie los signos del enlace.
 - **Primero se guarda en el navegador**, con ventas de ejemplo para que nada empiece vacío, y lo que se hace en una pestaña aparece en las demás. Así la pantalla nunca espera a la red.
 - **Después viaja a la base de datos de la tienda**, si está configurada. La misma caja se abre en otro equipo con un código QR: lo que se vende en el celular aparece en la computadora.
+- **Los clientes compran desde su celular.** Con otro código QR, que se puede poner a la vista, la [app](https://github.com/JeremySanchezDev/raiz-cuadrada-app) ve lo que queda y hace pedidos, pero no abre la caja ni ve lo vendido. En Raíz Cuadrada el pedido llega a la tienda 3D: Saúl lo prepara, se camina hasta el mostrador y se recoge.
 - **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa. En Al Cubo nadie trae piezas que no encajan, y si recomiendas una que no va con su equipo, el cliente te dice por qué con las mismas reglas de la mesa de armado.
 
 ### La base de datos
@@ -94,6 +95,7 @@ Cada tienda tiene la suya, en [Cloudflare D1](https://developers.cloudflare.com/
 - **Una venta se escribe entera o no se escribe.** El stock, la venta, sus renglones y el movimiento van en una sola transacción, que solo pasa si nadie cambió la caja en medio. Si alguien se adelantó, se vuelve a leer y se intenta otra vez.
 - **Sin conexión se sigue vendiendo.** Las órdenes esperan en una cola y salen al volver. Cada una lleva su identificador: si la respuesta se pierde y se manda de nuevo, cuenta una vez.
 - **Nadie se registra.** Cada visitante tiene su caja y una clave al azar que solo está en su navegador; la base guarda la huella de esa clave, no la clave. Una caja que nadie abre en dos meses se borra sola.
+- **Dos claves.** La de la caja lo permite todo. La de clientes sale de ella con SHA-256, así que desde la segunda no se llega a la primera: solo deja ver existencias, pedir y saber cómo va un pedido propio. El precio, el envío y el total los pone el servicio.
 - **Lo personal no sube.** El nombre, la dirección, la nota y la forma de pago que alguien escribe al comprar se quedan en su navegador, y el servicio los descarta aunque se los manden.
 
 Las pruebas corren sobre SQLite de verdad, con cortes de red y dos equipos vendiendo la última unidad. Para ponerla en marcha, una vez por tienda (`raiz-cuadrada` y `al-cubo`):

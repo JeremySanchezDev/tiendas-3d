@@ -6,11 +6,11 @@ import "./estilos.css";
 import { createRoot } from "react-dom/client";
 import { Sistema } from "@motor/ventas/ui/Sistema";
 import { Marca } from "./ui/Marca";
-import { caja } from "./ventas";
+import { APP, caja } from "./ventas";
 
 createRoot(document.getElementById("raiz")!).render(
   <Sistema
-    tienda={{ nombre: "Raíz Cuadrada", caja, cosecha: true, foto: (id) => `../retratos/${id}.webp` }}
+    tienda={{ nombre: "Raíz Cuadrada", caja, cosecha: true, app: APP, foto: (id) => `../retratos/${id}.webp` }}
     marca={<Marca />}
     extra={
       <a className="enlace" href="../">

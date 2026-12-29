@@ -1,8 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { Base, Consulta } from "../servicio";
 
-const SQL = readFileSync(new URL("../migraciones/0001_inicio.sql", import.meta.url), "utf8");
+const DE = new URL("../migraciones/", import.meta.url),
+  SQL = readdirSync(DE)
+    .sort()
+    .map((f) => readFileSync(new URL(f, DE), "utf8"))
+    .join("\n");
 interface Lista extends Consulta {
   corre(): { results: unknown[] };
 }
