@@ -72,6 +72,10 @@ describe("comprar desde el celular", () => {
     await v.mirar();
     expect(v.use.getState().compras[0]).toMatchObject({ numero, estado: "lista", cliente: "Persona Real" });
     expect(v.quedan().romero).toBe(quedaban - 2);
+    await tienda.l.hacer({ t: "avanzar", numero, de: "lista" });
+    await tienda.l.nube.sincronizar();
+    await v.mirar();
+    expect(v.use.getState().compras[0]).toMatchObject({ numero, estado: "entregada" });
   });
   it("esa clave no abre la caja, y la de la caja no sirve de vitrina", async () => {
     const con = (c: string, ruta: string, metodo = "GET", body?: string): Promise<Response> =>
