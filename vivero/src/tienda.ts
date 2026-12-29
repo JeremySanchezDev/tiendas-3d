@@ -4,6 +4,7 @@ import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
 import type { Seccion } from "@motor/ventas/caja";
+import { alcanza, type Compra, compraDe } from "@motor/ventas/compra";
 import { hay } from "@motor/ventas/libro";
 import { cumplido } from "@motor/ui/Meta";
 import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
@@ -13,7 +14,7 @@ import type { Mundo } from "./escena/mundo";
 import { conocida, type Mal, MALES, malesDe, type Prueba, saber, SABERES, seConoce, TODO } from "./datos/conocer";
 import { tramos } from "./datos/meta";
 import type { IdNota } from "./datos/notas";
-import type { IdPersona, Lugar } from "./datos/personas";
+import { type IdPersona, type Lugar, PERSONAS } from "./datos/personas";
 import { existe, producto, PRODUCTOS } from "./datos/productos";
 import { type Cultivo, CULTIVOS, type Falta, type Herramienta } from "./huerto/parcela";
 import { turno } from "./turno";
@@ -36,7 +37,7 @@ export interface Aviso {
   texto: string;
   detalle?: string;
   producto?: string;
-  accion?: "carretilla" | "meta";
+  accion?: "carretilla" | "meta" | "ventas";
 }
 export interface Estado {
   fase: Fase;
@@ -590,6 +591,8 @@ export function hablar(q: IdPersona): void {
 export const cerrarCharla = (): void => {
   if (ve().charla) pon({ charla: null, dice: null });
 };
+/** ya se contó que las compras de los clientes llegan al sistema */
+let contado = false;
 let frases = 0,
   /** acaba de pagar: quien cobra lo despide al cerrar el recibo */ pagado = false;
 export const decir = (quien: IdPersona, texto: string): void => pon({ dice: { n: ++frases, quien, texto } });
@@ -777,6 +780,34 @@ export const avisosDelMundo = {
           ? "Buenas. Cuando quieras, pasamos tu pedido."
           : "Buenas. Aquí se paga; mira con calma.",
     );
+  },
+  /** De unos cuantos que le gustan, el que está más a mano de la caja. */
+  quiere: (_: IdPersona, L: readonly { id: string; lejos: number }[]): string | null => {
+    const D = L.filter((x) => alcanza(libro, x.id));
+    if (!D.length) return null;
+    const tres = Array.from({ length: 3 }, () => D[Math.floor(Math.random() * D.length)]!);
+    return tres.reduce((a, b) => (b.lejos < a.lejos ? b : a)).id;
+  },
+  cuenta: (quien: IdPersona, id: string): Compra => compraDe(libro, PERSONAS[quien].nombre, id),
+  comenta: (quien: IdPersona, texto: string): void => {
+    const s = ve();
+    if (s.fase === "lista" && !s.panel && !s.ficha && !s.charla && !s.mostrador && !s.viaje && !s.huerto && !s.chacra)
+      decir(quien, texto);
+  },
+  /** La primera vez que se ve a alguien comprar, se cuenta a dónde fue a parar esa venta. */
+  compro: (quien: IdPersona, id: string, visto: boolean): void => {
+    if (!visto || contado) return;
+    // cuando ya se despidieron: el aviso taparía lo que dice quien cobra
+    setTimeout(() => {
+      const s = ve();
+      if (contado || s.fase !== "lista" || s.aviso || s.panel || s.ficha || s.charla || s.mostrador || s.viaje) return;
+      contado = true;
+      avisar({
+        texto: `${PERSONAS[quien].nombre} se llevó ${producto(id).nombre}`,
+        detalle: "Su venta ya está en el sistema de la tienda.",
+        accion: "ventas",
+      });
+    }, 3200);
   },
   pideCarro: tomarODejar,
   pasa: (id: string): void => void caja.pasar(id),

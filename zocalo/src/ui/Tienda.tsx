@@ -154,7 +154,9 @@ function Aviso() {
                     ? irAMesa()
                     : a.accion === "caja"
                       ? irACaja()
-                      : deshacer()
+                      : a.accion === "ventas"
+                        ? void atender("ventas")
+                        : deshacer()
               }
             >
               {
@@ -164,6 +166,7 @@ function Aviso() {
                   deshacer: "Deshacer",
                   meta: "Ver mi meta",
                   caja: "Ir a la caja",
+                  ventas: "Ver ventas",
                 }[a.accion]
               }
             </button>

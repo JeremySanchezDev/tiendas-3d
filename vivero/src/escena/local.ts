@@ -1,9 +1,11 @@
 import { Vector3 } from "three";
 import { CUERPO } from "@motor/andante";
 import { type Obstaculo, type Punto, Suelo } from "@motor/choques";
+import type { Alcance } from "@motor/clientela";
 import type { Local, Puesto } from "@motor/vecinos";
 import type { Lugar } from "../datos/personas";
 import { CABALLITO, limites, medidas, obstaculos, plano, RADIO, type Unidad } from "../datos/plano";
+import { cabeEnCaja } from "../turno";
 
 const S = plano.sala,
   C = plano.caja,
@@ -69,6 +71,29 @@ export function puestos(U: readonly Unidad[], suelo: Suelo): Puesto[] {
       [0.7, 1.7, 2].map((y, i) => new Vector3(11.72 + (i - 1) * 0.3, y, i ? S.z1 : J.z0 + 0.3)),
     );
   return L;
+}
+/** Las plantas que alguien de pie junto a la mesa alcanza y puede llevarse en las manos. */
+export function alcances(U: readonly Unidad[], sitios: readonly Puesto[]): (Alcance & { unidad: Unidad })[] {
+  return U.filter((u) => cabeEnCaja(u.producto)).flatMap((u) => {
+    const d = medidas.plantas[u.producto]!,
+      puesto = sitios.find(
+        (q) => q.lugar === u.producto && Math.abs(q.p.x - u.x) < 0.42 && Math.abs(q.p.z - u.z) < 0.95 && u.y > 0.5,
+      );
+    return puesto
+      ? [
+          {
+            unidad: u,
+            id: u.producto,
+            puesto,
+            p: new Vector3(u.x, u.y, u.z),
+            giro: u.giro,
+            ancho: d.radio * 2,
+            hondo: Math.max(d.radio, d.copa * 0.8) * 2,
+            agarre: d.maceta * 0.55,
+          },
+        ]
+      : [];
+  });
 }
 /** Donde espera la viverista: a la vista de quien entra, sin estorbar. */
 const ESPERA: Puesto[] = [

@@ -2,9 +2,11 @@ import { Vector3 } from "three";
 import { CUERPO } from "@motor/andante";
 import { type Obstaculo, type Punto, Suelo } from "@motor/choques";
 import { lim } from "@motor/suave";
+import type { Alcance } from "@motor/clientela";
 import type { Local, Puesto } from "@motor/vecinos";
 import type { Lugar } from "../datos/personas";
 import { cajas, limites, medidas, obstaculos, plano, poseEquipo, RADIO, type Unidad } from "../datos/plano";
+import { cabeEnCaja } from "../turno";
 
 const S = plano.sala,
   I = plano.isla,
@@ -66,6 +68,30 @@ export function puestos(U: readonly Unidad[], suelo: Suelo): Puesto[] {
       [-0.7, -0.25, 0.25, 0.7].map((d) => new Vector3(G.x + d, G.y + d * 0.1, S.z0)),
     );
   return L;
+}
+/** Las cajas que alguien de pie ante el estante alcanza y puede llevarse en las manos. */
+export function alcances(U: readonly Unidad[], sitios: readonly Puesto[]): (Alcance & { unidad: Unidad })[] {
+  return U.filter((u) => !u.muestra && cabeEnCaja(u.producto)).flatMap((u) => {
+    const [ancho, alto, hondo] = cajas[u.producto]!,
+      puesto = sitios.find(
+        (q) =>
+          Math.abs(q.p.x - u.x) < 0.42 && Math.abs(q.p.z - u.z) < 0.95 && q.p.z * u.z > 0 && u.y > 0.5 && u.y < 1.5,
+      );
+    return puesto
+      ? [
+          {
+            unidad: u,
+            id: u.producto,
+            puesto,
+            p: new Vector3(u.x, u.y, u.z),
+            giro: u.giro,
+            ancho,
+            hondo,
+            agarre: alto * 0.5,
+          },
+        ]
+      : [];
+  });
 }
 /** Donde espera la asesora: a la vista de quien entra, sin estorbar. */
 const ESPERA: Puesto[] = [

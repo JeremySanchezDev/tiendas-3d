@@ -1,7 +1,8 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { cuantos, type Linea, soles, total, unidades } from "../dinero";
-import { impide, type Pago, POR_DIA } from "../pagos";
+import type { Pago } from "../pagos";
 import { type Caja, conQue, importe } from "./caja";
+import { COMO, formaDePago, medio } from "./compra";
 import { hay, type Venta } from "./libro";
 import { porAtender } from "./resumen";
 
@@ -48,13 +49,6 @@ interface Opciones<Q extends string> {
   azar?: () => number;
   /** para las pruebas */ espera?: (f: () => void, ms: number) => unknown;
 }
-const COMO: Record<Pago, string> = {
-  yape: "Te pago con Yape.",
-  plin: "Te pago con Plin.",
-  tarjeta: "¿Aceptas tarjeta?",
-  banco: "Te hago una transferencia.",
-  recibir: "",
-};
 const MEDIO: Record<Pago, string> = {
   yape: "con Yape",
   plin: "con Plin",
@@ -62,9 +56,6 @@ const MEDIO: Record<Pago, string> = {
   banco: "por transferencia",
   recibir: "en efectivo",
 };
-
-/** Con lo que de verdad se pagaría ese total: nadie saca de la cartera miles de soles. */
-const medio = (p: Pago, t: number): Pago => (impide(p, t) ? "tarjeta" : p === "recibir" && t > POR_DIA ? "banco" : p);
 
 /** El turno en la caja: llegan clientes de uno en uno, y cada quien paga lo que trae, pide consejo o recoge lo que pidió por la web. */
 export class Turno<Q extends string = string> {
@@ -190,12 +181,7 @@ export class Turno<Q extends string = string> {
       return { ...base, a: "recoge", pedido: suyo.numero };
     }
     const vale = [...libro.catalogo.keys()].filter((id) => this.op.trae(id) && hay(d, id) > 0),
-      paga = (t: number): Pick<Visita, "pago" | "da"> => {
-        const p = this.azar(),
-          pago = medio(p < 0.36 ? "recibir" : p < 0.68 ? "yape" : p < 0.84 ? "plin" : "tarjeta", t),
-          B = conQue(t);
-        return { pago, da: pago === "recibir" ? this.uno(B.length > 1 ? B.slice(1) : B)! : 0 };
-      };
+      paga = (t: number): Pick<Visita, "pago" | "da"> => formaDePago(t, () => this.azar());
     if (this.van % 3 === 2) {
       const L = this.op.consejos.filter((c) => vale.some((id) => !c.peros(id))),
         consejo = this.uno(L);

@@ -2,11 +2,12 @@ import { Vector3 } from "three";
 import { Andante, CUERPO, type Estorbo } from "./andante";
 import type { Punto, Suelo } from "./choques";
 import { Rejilla } from "./ruta";
+import type { Carga } from "./clientela";
 import { giro, lim } from "./suave";
 /** El papel de cada quien: la asesora sale al encuentro, el cajero no deja su puesto y los clientes recorren. */
 export type IdPersona = "asesora" | "cajero" | "cliente" | "clienta";
 /** Lo que hacen con las manos. «toca» va a `blanco`. */
-export type Gesto = "nada" | "toca" | "piensa" | "saluda" | "explica" | "teclea" | "junta";
+export type Gesto = "nada" | "toca" | "piensa" | "saluda" | "explica" | "teclea" | "junta" | "lleva";
 /** Un sitio donde pararse a mirar algo. */
 export interface Puesto {
   p: Punto;
@@ -25,7 +26,7 @@ export interface Visitante {
   mira: Punto;
   meta: Punto | null;
 }
-type Fase = "va" | "esta" | "charla" | "atiende" | "escucha" | "compra";
+type Fase = "va" | "esta" | "charla" | "atiende" | "escucha" | "compra" | "recado";
 
 /** El sitio donde vive la gente: por dónde anda, qué mira y cómo es la caja. */
 export interface Local {
@@ -67,6 +68,9 @@ export class Vecino {
   /** segundos que lleva mirándolo */ ve = 0;
   con: Vecino | null = null;
   /** qué pasa cuando llega al mostrador */ llego: (() => void) | null = null;
+  /** haciendo un recado: a dónde va; null al llegar */ destino: { p: Punto; giro: number } | null = null;
+  /** lo que tiene en las manos */ lleva: Carga | null = null;
+  /** cruza la puerta de la calle */ saliendo = false;
   private saluda = 0;
   /** punto que miran los demás al hablarle */ readonly cara = new Vector3();
   constructor(
@@ -192,6 +196,36 @@ export class Vecinos {
     v.gesto = "nada";
     if (!this.quieto) v.saludo(1.6);
   }
+  /** Va a hacer algo concreto: hasta que se le libere, nadie más decide por esa persona. */
+  acude(v: Vecino, p: Punto, g: number): void {
+    this.suelta(v);
+    v.fase = "recado";
+    v.puesto = null;
+    v.gesto = "nada";
+    v.foco = null;
+    v.destino = { p, giro: g };
+    v.a.ir(p, g);
+  }
+  /** Sigue con su recado después de conversar. */
+  retoma(v: Vecino): void {
+    if (v.destino) this.acude(v, v.destino.p, v.destino.giro);
+    else {
+      this.suelta(v);
+      v.fase = "recado";
+    }
+  }
+  libera(v: Vecino): void {
+    v.destino = null;
+    if (v.fase !== "recado") return;
+    v.fase = "esta";
+    v.puesto = null;
+    v.foco = null;
+    v.gesto = "nada";
+    v.sonrie = 0;
+    v.quedan = 0;
+    v.t = 0.4;
+  }
+  /** a quién le está cobrando el cajero */ cobra: Vecino | null = null;
   private suelta(v: Vecino): void {
     const o = v.con;
     v.con = null;
@@ -424,8 +458,27 @@ export class Vecinos {
           v.foco = u.ojos;
           v.sonrie = 0.45;
         }
+      } else if (v.fase === "recado") {
+        const q = v.destino;
+        if (q && !a.andando && !a.cede) {
+          if (Math.hypot(a.p.x - q.p.x, a.p.z - q.p.z) < 0.3) {
+            a.frente = q.giro;
+            v.destino = null;
+          } else if (v.t <= 0) {
+            a.ir(q.p, q.giro);
+            v.t = 0.5;
+          }
+        }
       } else if (v.id === "cajero") {
-        if (v.t <= 0) this.caja(v, u);
+        if (this.cobra) {
+          const { atencion } = this.local.caja;
+          if (!a.andando && Math.hypot(a.p.x - atencion.x, a.p.z - atencion.z) > 0.06) a.ir(atencion, 0);
+          a.frente = lim(Math.atan2(a.p.x - this.cobra.a.p.x, a.p.z - this.cobra.a.p.z), -0.5, 0.5);
+          if (v.gesto === "teclea" || v.gesto === "junta" || v.gesto === "piensa") v.gesto = "nada";
+          v.foco = v.gesto === "toca" ? v.blanco : this.cobra.cara;
+          v.sonrie = 0.45;
+          v.t = 0.8;
+        } else if (v.t <= 0) this.caja(v, u);
       } else {
         // su sitio hace falta: se va a otro
         const q = v.fase === "va" ? (a.meta ?? a.p) : a.p;
@@ -485,13 +538,20 @@ export class Vecinos {
       const E = this.E;
       E.length = 0;
       if (v.id !== "cajero") {
-        const quieta = v.fase === "charla" || v.fase === "compra";
+        const quieta = v.fase === "charla" || v.fase === "compra" || (v.fase === "recado" && !v.destino);
         this.estorba(u.p, quieta ? QUIETO : u.v, quieta ? 0.69 : 0.78);
         if (!quieta) this.estorba(u.ojos, u.vo, 0.6);
         for (const o of this.L)
           if (o !== v && o.id !== "cajero") this.estorba(o.a.p, o.a.v, o === v.con ? 0.3 : CUERPO + 0.06);
       }
       const llego = a.paso(dt, E);
+      // sin camino hasta ahí no hay llegada: elige otro sitio en vez de quedarse esperándola
+      if (v.fase === "va" && !llego && !a.andando) {
+        this.suelta(v);
+        v.fase = "esta";
+        v.t = 0.6;
+        v.quedan = 0;
+      }
       if (llego && v.fase === "va") {
         if (v.con) {
           v.fase = "atiende";

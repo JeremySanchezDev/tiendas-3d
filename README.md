@@ -15,6 +15,8 @@ Se recorren caminando y funcionan de principio a fin, en computadora y en celula
 
 **Se compra y se vende.** Cada tienda tiene su propio sistema de ventas ([Tierra Suelta](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/ventas/), [Tornillo Suelto](https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/ventas/)), y se puede estar a los dos lados del mostrador. Como cliente, el pedido descuenta lo que queda de cada producto y llega al sistema. Con «Vender» pasas detrás de la caja: vienen clientes, tocas lo que traen para sumarlo, aconsejas a quien no sabe qué llevar, cobras, das vuelto y entregas los pedidos de la web, incluido el tuyo.
 
+Mientras paseas, los clientes también compran por su cuenta: toman algo del estante, hacen cola, lo pagan en la caja y salen con él por la puerta. Esa venta entra al mismo sistema y descuenta existencias, así que se puede dejar la tienda abierta en una pestaña, el sistema en otra, y verlas llegar.
+
 El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra y tus datos no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
 
 Las dos webs se publican solas con cada cambio en `main` ([publicar.yml](.github/workflows/publicar.yml)).

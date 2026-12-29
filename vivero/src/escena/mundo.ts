@@ -22,7 +22,9 @@ import { Llevar } from "@motor/llevar";
 import { placaBajo } from "@motor/etiquetas";
 import { Mostrador } from "@motor/mostrador";
 import { asomarse, type Parada, pose } from "@motor/encuadre";
+import { Clientela } from "@motor/clientela";
 import { Gente } from "@motor/gente";
+import type { Compra } from "@motor/ventas/compra";
 import { apartar, descubierto, previsto } from "@motor/recuadro";
 import { TexturasCerca } from "@motor/cerca";
 import type { Nivel } from "@motor/calidad";
@@ -67,7 +69,7 @@ import { Carretilla, forma } from "./carretilla";
 import type { Chacra, Cosas, EstadoChacra } from "./chacra";
 import { type EstadoHuerto, Huerto } from "./huerto";
 import { Invernadero } from "./invernadero";
-import { local } from "./local";
+import { alcances, local } from "./local";
 import { acerca, Cuidado, partesDe, prender, type Sitio, viveAqui } from "./salud";
 import { apuntar, type Bajo, rayoDe } from "./punteria";
 import { SonidoVivero } from "./sonido";
@@ -102,6 +104,17 @@ export interface Avisos {
   /** ya está frente a esa persona */ charla(q: IdPersona): void;
   /** tiene a alguien a un paso */ junto(q: IdPersona | null): void;
   /** la viverista lo vio llegar */ saluda(q: IdPersona): void;
+  /** un cliente elige qué llevarse, entre lo que alcanza y a qué distancia de la caja está; null: hoy solo mira */ quiere(
+    q: IdPersona,
+    L: readonly { id: string; lejos: number }[],
+  ): string | null;
+  cuenta(q: IdPersona, producto: string): Compra;
+  /** algo que se dicen entre ellos, a la vista de quien visita */ comenta(q: IdPersona, texto: string): void;
+  /** un cliente pagó; `visto`: quien visita lo tenía delante */ compro(
+    q: IdPersona,
+    producto: string,
+    visto: boolean,
+  ): void;
   /** lo que pasa en la chacra; null al volver */ chacra(e: EstadoChacra | null): void;
   /** en la chacra: ya está frente a una pieza */ pieza(p: IdPieza): void;
   /** pulsó V */ pideVista(): void;
@@ -247,6 +260,7 @@ export class Mundo {
   private enCaja = false;
   private enPausa = false;
   private gente: Gente | null = null;
+  private clientela: Clientela | null = null;
   private readonly visita: Visitante = {
     p: { x: 0, z: 0 },
     v: { x: 0, z: 0 },
@@ -393,6 +407,7 @@ export class Mundo {
     this.aparcado.alMover = () => this.gente?.vecinos.repensar();
     this.gente.vecinos.quieto = this.op.quieto;
     this.gente.vecinos.alSaludar = (v) => this.av.saluda(v.id);
+    this.clientela = this.crearClientela(this.gente);
     this.inv.sombrear();
     for (const l of this.op.carro) this.cuadrar(l.id, l.n);
     await this.calentar();
@@ -1386,6 +1401,7 @@ export class Mundo {
     this.dejarDeSenalar();
     this.lienzo.style.cursor = "";
     this.asomaT = 9;
+    this.clientela?.parar();
     if (g) g.fuera = "cajero";
     this.adornos(false);
     this.mostrador ??= new Mostrador(this.moviles, TABLERO, (id, i) =>
@@ -1405,6 +1421,7 @@ export class Mundo {
     this.venia = null;
     this.mostrador?.vaciar();
     if (this.gente) this.gente.fuera = null;
+    this.clientela?.seguir();
     this.adornos(true);
     this.taparCaja(0, 0);
     this.corre.x = this.corre.y = 0;
@@ -1446,6 +1463,42 @@ export class Mundo {
     const id = this.mostrador?.bajo(r, tactil);
     if (id) this.av.pasa(id);
     else if (this.gente?.apunta(r, tactil)) this.av.repite();
+  }
+  /** Los clientes compran por su cuenta mientras quien visita recorre la tienda. */
+  private crearClientela(g: Gente): Clientela {
+    const L = alcances(this.inv.unidades, g.vecinos.local.sitios),
+      cerca = (p: Punto): boolean => Math.hypot(p.x - this.jugador.p.x, p.z - this.jugador.p.z) < 7,
+      [x, y, z1, z2] = [plano.caja.x + 0.06, TABLERO.y, TABLERO.cliente, TABLERO.pasado];
+    return new Clientela<(typeof L)[number]>(g, this.moviles, {
+      alcances: () => L.filter((a) => !this.vacias.has(a.unidad.id) && this.ficha?.unidad !== a.unidad),
+      crea: (a) => (this.tiene(a.id) ? new Mesh(this.geo(a.id, a.unidad.variante, 1), this.inv.materialPlanta) : null),
+      quita: (a) => {
+        this.sacarDeMesa(a.unidad);
+        this.vacias.add(a.unidad.id);
+      },
+      quiere: (q, D) => {
+        const c = g.vecinos.local.caja.cliente!,
+          id = this.av.quiere(
+            q,
+            [...new Set(D.map((a) => a.id))].map((id) => {
+              const { p } = D.find((a) => a.id === id)!;
+              return { id, lejos: Math.hypot(p.x - c.x, p.z - c.z) };
+            }),
+          ),
+          S = D.filter((a) => a.id === id);
+        return S[Math.floor(Math.random() * S.length)] ?? null;
+      },
+      cuenta: (q, id) => this.av.cuenta(q, id),
+      dice: (q, texto) => {
+        const d = g.donde(q);
+        if (d && cerca(d.p)) this.av.comenta(q, texto);
+      },
+      suena: (que, p) => {
+        if (cerca(p)) this.sonido[que === "pasa" ? "lector" : "cobra"]();
+      },
+      compro: (q, id) => this.av.compro(q, id, g.seNota(q) && cerca(g.donde(q)!.p)),
+      mesa: { cliente: new Vector3(x, y, z1), pasado: new Vector3(x, y, z2) },
+    });
   }
   /** Los clientes que ya llegaron al vivero. */
   clientes(): IdPersona[] {
@@ -1725,12 +1778,12 @@ export class Mundo {
     }
   }
   /** Todo lo que hace la gente en este cuadro, y el globo de quien habla. */
-  private convivir(dt: number): void {
+  private convivir(dt: number): boolean {
     const g = this.gente,
       u = this.visita,
       j = this.jugador,
       c = this.etapa.camara;
-    if (!g) return;
+    if (!g) return false;
     const [x, z] = this.parado();
     this.pies.x = x;
     this.pies.z = z;
@@ -1748,10 +1801,12 @@ export class Mundo {
     u.r = j.suelo.radio;
     u.v = j.v;
     u.meta = j.destino;
+    let cambio = this.clientela?.paso(dt, u) ?? false;
     const r = g.paso(dt, u, c, this.vitrina.tapa, this.vista.t > 0.5 && !this.huerto.activo ? this.pies : null);
     if ((r.x || r.z) && !j.sujeto && !this.llevar.cambiando) j.suelo.mover(j.p, r, 1);
+    if (this.clientela?.colocar(dt)) cambio = true;
     const G = this.globo;
-    if (!G) return;
+    if (!G) return cambio;
     const q = this.hablante,
       ve =
         q !== null &&
@@ -1759,7 +1814,7 @@ export class Mundo {
         g.sobre(q, _v) &&
         (_v.project(c), _v.z < 1 && Math.abs(_v.x) < 1.05 && _v.y < 1.6 && _v.y > -1);
     if (G.dataset.abierto !== String(ve)) G.dataset.abierto = String(ve);
-    if (!ve) return;
+    if (!ve) return cambio;
     const e = this.etapa,
       m = Math.min(150, e.ancho / 2 - 12),
       X = (_v.x * 0.5 + 0.5) * e.ancho,
@@ -1767,6 +1822,7 @@ export class Mundo {
       cx = lim(X, m + 8, e.ancho - m - 8);
     G.style.transform = `translate(-50%, -100%) translate(${cx.toFixed(1)}px, ${Y.toFixed(1)}px)`;
     G.style.setProperty("--pico", `${lim(X - cx, -m + 24, m - 24).toFixed(1)}px`);
+    return cambio;
   }
   private cuadro(dt: number, t: number): void {
     if (this.etapa.perdido) return;
@@ -1800,7 +1856,7 @@ export class Mundo {
     if (this.mostrador?.paso(dt)) cambio = true;
     if (this.sueltos && this.moverSueltas(dt)) cambio = true;
     if (crece && !h.activo && this.n % 40 === 0) this.inv.sombrear();
-    this.convivir(dt);
+    if (this.convivir(dt)) cambio = true;
     if (!this.vitrina.tapa) {
       this.senalar();
       this.inv.lote.detallar(c.position, e.perfil.lod);

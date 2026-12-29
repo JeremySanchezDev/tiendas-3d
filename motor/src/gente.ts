@@ -54,7 +54,8 @@ const _r = V(),
 const PUÑO: Cierre = [1.05, 1.2, 0.5],
   CINTURA: Cierre = [0.1, 0.25, -0.35],
   ABIERTA: Cierre = [-0.28, -0.42, -0.15],
-  SEÑALA: Cierre = [-0.08, -0.1, 0];
+  SEÑALA: Cierre = [-0.08, -0.1, 0],
+  LLENA: Cierre = [0.16, 0.14, 0];
 /** Una mano en cada gesto, en el sistema del cuerpo (x derecha, y arriba, z atrás): muñeca, dedos y pulgar. Devuelve false si esa mano no participa. */
 export function gesto(
   g: Gesto,
@@ -128,6 +129,16 @@ export function gesto(
       o.p.copy(_a).addScaledVector(o.d, -0.172 + Math.sin(t * 1.7) * 0.006);
       o.u.set(-l * 0.45, 0.88, 0);
       o.c = SEÑALA;
+      return true;
+    }
+    // las dos manos a los lados de lo que carga, a la altura del vientre
+    case "lleva": {
+      const q = c.v.lleva;
+      if (!q) return false;
+      o.p.set(l * (q.ancho / 2 + 0.03), q.y, 0.085 - q.z);
+      o.d.set(-l * 0.1, 0.05, -1);
+      o.u.set(-l * 0.25, 0.95, 0.1);
+      o.c = LLENA;
       return true;
     }
     default:
@@ -391,6 +402,18 @@ export class Gente {
     const c = this.de(id);
     if (c) this.vecinos.seVa(c.v);
   }
+  /** Vuelve de la calle por donde nadie esté mirando. */
+  regresa(v: Vecino): void {
+    const q = this.escondite(),
+      c = this.de(v.id)!;
+    v.a.poner(q.x, q.z, this.local.llega);
+    c.k = this.seVe(q.x, q.z) ? 0 : 1;
+  }
+  /** Se la está dibujando, y casi entera. */
+  seNota(id: IdPersona): boolean {
+    const c = this.de(id);
+    return !!c?.ve && c.p.opacidad > 0.5;
+  }
   /** Dónde está de pie y la altura de sus ojos. */
   donde(id: IdPersona): { p: Punto; ojos: number; giro: number } | null {
     const c = this.de(id);
@@ -466,7 +489,7 @@ export class Gente {
       _s.center.set(a.p.x, 0.85, a.p.z);
       c.ve = !oculta && v.id !== this.fuera && _f.intersectsSphere(_s);
       c.casa.visible = c.ve;
-      c.k = Math.min(1, c.k + dt / 0.5);
+      c.k = Math.max(0, Math.min(1, c.k + (v.saliendo ? -dt : dt) / 0.5));
       const quita = yo && this.con !== v.id ? tapa(cam.position, yo, a.p) : 0;
       c.quita += (quita - c.quita) * Math.min(1, dt * 9);
       if (Math.abs(quita - c.quita) < 0.004) c.quita = quita;
@@ -507,8 +530,13 @@ export class Gente {
       { p, giro } = v.a,
       s = Math.sin(giro),
       k = Math.cos(giro),
-      quiere: Gesto =
-        v.saludando && v.fase !== "atiende" ? "saluda" : v.a.rapidez > 0.3 && v.id !== "cajero" ? "nada" : v.gesto;
+      quiere: Gesto = v.lleva
+        ? "lleva"
+        : v.saludando && v.fase !== "atiende"
+          ? "saluda"
+          : v.a.rapidez > 0.3 && v.id !== "cajero"
+            ? "nada"
+            : v.gesto;
     h.forEach((x, i) => {
       const m = manos[i]!,
         otra = quiere !== x.g;

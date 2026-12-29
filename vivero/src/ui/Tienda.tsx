@@ -168,8 +168,12 @@ function Aviso() {
             {a.detalle && <span>{a.detalle}</span>}
           </p>
           {a.accion && (
-            <button type="button" className="enlace" onClick={() => abrirPanel(a.accion!)}>
-              {a.accion === "meta" ? "Ver mi meta" : "Ver carretilla"}
+            <button
+              type="button"
+              className="enlace"
+              onClick={() => (a.accion === "ventas" ? void atender("ventas") : abrirPanel(a.accion!))}
+            >
+              {{ meta: "Ver mi meta", carretilla: "Ver carretilla", ventas: "Ver ventas" }[a.accion]}
             </button>
           )}
           <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
