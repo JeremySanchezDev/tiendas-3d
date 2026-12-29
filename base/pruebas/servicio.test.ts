@@ -145,6 +145,16 @@ describe("el servicio por HTTP", () => {
     expect((await raiz.fetch(pide("/caja", "DELETE"), x)).status).toBe(200);
     expect((await raiz.fetch(pide("/caja"), x)).status).toBe(404);
   });
+  it("atiende a la app, que no manda origen, solo con su clave", async () => {
+    const x = e(),
+      app = (h: Record<string, string>): Promise<Response> =>
+        raiz.fetch(new Request("https://raiz.test/caja", { headers: h }), x);
+    expect((await raiz.fetch(pide("/caja", "PUT", con()), x)).status).toBe(200);
+    const r = await app({ authorization: `Bearer ${A}` });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("access-control-allow-origin")).toBeNull();
+    expect((await app({})).status).toBe(401);
+  });
   it("rechaza lo ajeno, lo que no lleva clave y lo que no entiende", async () => {
     const x = e(),
       estado = async (q: Request, y = x): Promise<number> => (await raiz.fetch(q, y)).status;

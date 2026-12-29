@@ -116,6 +116,7 @@ export const medidas = medidasCrudas as {
   /** altura del pie de cada adorno de `plano.decoracion` */ plantado: number[];
   plantas: Record<string, Medida>;
 };
+export const altoCm = (id: string): number => Math.round(medidas.plantas[id]!.alto * 100);
 export const mesaDe = (id: string): Mesa => plano.mesas.find((m) => m.id === id)!;
 
 /** Una maceta concreta sobre su mesa. */

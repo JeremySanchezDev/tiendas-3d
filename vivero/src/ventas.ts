@@ -1,5 +1,5 @@
 import { crearCaja } from "@motor/ventas/caja";
-import { abrirLibro } from "@motor/ventas/nube";
+import { abrirLibro } from "@motor/ventas/abrir";
 import { ARTICULOS } from "./articulos";
 
 export { ARTICULOS };

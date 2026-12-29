@@ -449,19 +449,21 @@ export const servicio = (articulos: readonly Articulo[]) => {
   const C = new Map(articulos.map((a) => [a.id, a]));
   return {
     async fetch(q: Request, e: Entorno): Promise<Response> {
-      const origen = q.headers.get("origin") ?? "",
-        vale = e.ORIGENES.split(",").some((o) => o.trim() === origen),
+      // un navegador dice siempre desde qué web pregunta; la app del celular no, y con la clave de su caja le basta
+      const origen = q.headers.get("origin"),
+        vale = origen === null || e.ORIGENES.split(",").some((o) => o.trim() === origen),
         cabeza: Record<string, string> = {
           "content-type": "application/json; charset=utf-8",
           "cache-control": "no-store",
           "x-content-type-options": "nosniff",
           vary: "origin",
-          ...(vale && {
-            "access-control-allow-origin": origen,
-            "access-control-allow-methods": "GET, PUT, POST, DELETE",
-            "access-control-allow-headers": "authorization, content-type",
-            "access-control-max-age": "86400",
-          }),
+          ...(vale &&
+            origen !== null && {
+              "access-control-allow-origin": origen,
+              "access-control-allow-methods": "GET, PUT, POST, DELETE",
+              "access-control-allow-headers": "authorization, content-type",
+              "access-control-max-age": "86400",
+            }),
         },
         di = (estado: number, o: object): Response =>
           new Response(JSON.stringify(o), { status: estado, headers: cabeza }),

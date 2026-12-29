@@ -1,5 +1,4 @@
 import { SOLES } from "./precios";
-import { medidas } from "./plano";
 export type Luz = "sol" | "media" | "sombra";
 export type Zona =
   "interior" | "sombra" | "sol" | "suculentas" | "cactus" | "aromaticas" | "taller" | "huerto" | "chacra";
@@ -484,7 +483,6 @@ export const producto = (id: string): Producto => {
   return p;
 };
 export const existe = (id: string): boolean => POR_ID.has(id);
-export const altoCm = (id: string): number => Math.round(medidas.plantas[id]!.alto * 100);
 /** Texto sin tildes ni mayúsculas, para buscar. */
 export const llano = (t: string): string =>
   t

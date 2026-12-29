@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cuantos, soles } from "@motor/dinero";
-import { altoCm, LUCES, MASCOTAS, producto, type Producto } from "../datos/productos";
+import { LUCES, MASCOTAS, producto, type Producto } from "../datos/productos";
+import { altoCm } from "../datos/plano";
 import { type Cultivo, CULTIVOS } from "../huerto/parcela";
 import { cerrarFicha, echar, deChacra, elMundo, irASembrar, TOPE, useTienda, verParte } from "../tienda";
 import { saber, seConoce } from "../datos/conocer";

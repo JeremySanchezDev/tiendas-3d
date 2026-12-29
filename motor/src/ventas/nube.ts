@@ -1,14 +1,12 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import type { IdTienda } from "../codigo";
 import { PAGOS } from "../pagos";
 import { type Libro, LibroLocal } from "./guardado";
 import type { Articulo, Datos, Orden, Venta } from "./libro";
 
 /**
  * El mismo libro, también en la base de datos de la tienda. Primero se guarda aquí y después viaja: la pantalla nunca espera a la red, y sin conexión
- * todo sigue y se envía al volver. La dirección lleva {tienda}, porque cada tienda tiene su servicio y su base; vacía, todo queda en el navegador.
+ * todo sigue y se envía al volver. Lo usan igual la web y la app del celular, así que nada de aquí puede dar por hecho que hay una página.
  */
-const PATRON: string = import.meta.env?.VITE_VENTAS ?? "";
 
 /** aqui: todavía no hay nada que subir. */
 export type Estado = "aqui" | "guardando" | "al-dia" | "sin-red";
@@ -120,9 +118,12 @@ export class LibroEnNube extends LibroLocal implements Libro {
       this.luego(0);
     });
     globalThis.document?.addEventListener("visibilitychange", () => {
-      if (!document.hidden && this.ficha().version && Date.now() - this.mirado > CADA) void this.sincronizar(true);
+      if (this.aLaVista() && this.ficha().version && Date.now() - this.mirado > CADA) void this.sincronizar(true);
     });
     if (f.version || f.cola.length) this.luego(2500, true);
+  }
+  private aLaVista(): boolean {
+    return !globalThis.document?.hidden;
   }
   private sinGuardar: Ficha | null = null;
   private ficha(): Ficha {
@@ -301,15 +302,10 @@ export class LibroEnNube extends LibroLocal implements Libro {
   private seguir(): () => void {
     const mira = (): void => {
       const f = this.ficha();
-      if (f.version && f.compartida && !document.hidden) void this.sincronizar(true);
+      if (f.version && f.compartida && this.aLaVista()) void this.sincronizar(true);
     };
     mira();
     const t = setInterval(mira, CADA);
     return () => clearInterval(t);
   }
-}
-export function abrirLibro(tienda: IdTienda, llave: string, articulos: readonly Articulo[]): Libro {
-  return PATRON
-    ? new LibroEnNube(PATRON.replace("{tienda}", tienda), llave, articulos)
-    : new LibroLocal(llave, articulos);
 }
