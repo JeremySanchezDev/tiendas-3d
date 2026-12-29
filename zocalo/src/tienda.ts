@@ -1,3 +1,4 @@
+import { escaneado } from "@motor/codigo";
 import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
@@ -79,6 +80,7 @@ export interface Estado {
   /** en la mesa, el tipo de pieza que se está eligiendo */ eligiendo: Categoria | null;
   /** hacia dónde va, detrás del fundido */ viaje: "caja" | "salon" | null;
   /** está detrás del mostrador, vendiendo */ mostrador: boolean;
+  /** llegó escaneando el código de este producto; se muestra mientras carga */ escaneado: string | null;
   /** tiene el carrito en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
@@ -178,6 +180,7 @@ export const useTienda = create<Estado>()(() => ({
   eligiendo: null,
   viaje: null,
   mostrador: false,
+  escaneado: null,
   lleva: false,
   lejos: false,
   trayendo: false,
@@ -360,6 +363,27 @@ export function verOpciones(categoria: Categoria, encajan = true): void {
   pon({ filtro: { ...SIN_BUSQUEDA, categoria, encajan: encajan && enCajas().length > 0 } });
   abrirPanel("catalogo");
 }
+/** Si la página se abrió escaneando el código de un producto, lleva directo a él. */
+export function alEscanear(): void {
+  const id = escaneado(location.search, existe);
+  if (id === null) return;
+  history.replaceState(null, "", location.pathname + location.hash); // al recargar no vuelve a empezar por ahí
+  if (!id) {
+    const dice = (): void =>
+      avisar({ texto: "Ese código no es de esta tienda", detalle: "Busca el producto por su nombre en el catálogo." });
+    if (!espera(dice)) dice();
+    return;
+  }
+  if (ve().fase === "carga") pon({ escaneado: id });
+  verDeCerca(id);
+}
+// si al final no hay 3D, su ficha se abre igual
+useTienda.subscribe((s) => {
+  if (s.fase !== "plana" || !s.escaneado) return;
+  pendiente = null;
+  pon({ escaneado: null });
+  verDeCerca(s.escaneado);
+});
 /** Se acerca a la pieza en su estante, o muestra su ficha si no hay 3D. */
 export function verDeCerca(id: string): void {
   if (espera(() => verDeCerca(id))) return;
@@ -750,6 +774,7 @@ export const avisosDelMundo = {
       pon({ avance: 1, fase: "lista" });
       aLaMesa();
       loPendiente();
+      if (ve().escaneado) pon({ escaneado: null });
     } else pon({ avance: Math.max(avance, ve().avance) });
   },
   eligio: (id: string): void => pon({ ...LIBRE, ficha: id }),

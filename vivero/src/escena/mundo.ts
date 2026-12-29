@@ -19,6 +19,7 @@ import { Aparcado } from "@motor/aparcado";
 import { Bucle } from "@motor/bucle";
 import { Descarga } from "@motor/descarga";
 import { Llevar } from "@motor/llevar";
+import { placaBajo } from "@motor/etiquetas";
 import { Mostrador } from "@motor/mostrador";
 import { asomarse, type Parada, pose } from "@motor/encuadre";
 import { Gente } from "@motor/gente";
@@ -873,6 +874,15 @@ export class Mundo {
       return;
     }
     if (q.que === "nada") return;
+    if (q.que === "mesa") {
+      const e = this.etapa,
+        id = placaBajo(this.inv.codigos, rayoDe(e.camara, x, y, e.ancho, e.alto));
+      if (id) {
+        this.av.eligio(id);
+        this.abrir(id);
+        return;
+      }
+    }
     this.sonido.clic();
     this.seFue();
     if (q.que === "persona") this.av.tocoPersona(q.quien);

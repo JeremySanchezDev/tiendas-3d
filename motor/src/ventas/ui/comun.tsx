@@ -83,6 +83,11 @@ export const Icono = {
       <path d="M14.500 5.500L8 12l6.500 6.500" />
     </Trazo>
   ),
+  qr: (
+    <Trazo t={20}>
+      <path d="M4.500 4.500h5.500v5.500H4.500zM14 4.500h5.500v5.500H14zM4.500 14h5.500v5.500H4.500zM14 14h2v2h-2zM19.500 14v2.500M14 19.500h2.500M19.500 19.500h-.100" />
+    </Trazo>
+  ),
   imprimir: (
     <Trazo t={20}>
       <path d="M7 9V4.500h10V9M7 16.500H4V9h16v7.500h-3M7 14h10v5.500H7z" />

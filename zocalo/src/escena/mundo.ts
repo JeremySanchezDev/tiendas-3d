@@ -23,6 +23,7 @@ import { Aparcado } from "@motor/aparcado";
 import { Bucle } from "@motor/bucle";
 import { Descarga } from "@motor/descarga";
 import { Llevar } from "@motor/llevar";
+import { placaBajo } from "@motor/etiquetas";
 import { Mostrador } from "@motor/mostrador";
 import { asomarse, type Parada, pose } from "@motor/encuadre";
 import { apartar, descubierto, previsto } from "@motor/recuadro";
@@ -926,6 +927,15 @@ export class Mundo {
       this.av.eligio(PILA.producto);
       this.elegir(this.muestras.get(PILA.producto)!, true);
       return;
+    }
+    if (q.que === "estante") {
+      const e = this.etapa,
+        id = placaBajo(this.taller.codigos, rayoDe(e.camara, x, y, e.ancho, e.alto));
+      if (id) {
+        this.av.eligio(id);
+        this.abrir(id);
+        return;
+      }
     }
     this.sonido.clic();
     this.seFue();

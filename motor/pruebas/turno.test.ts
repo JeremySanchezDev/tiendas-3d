@@ -17,7 +17,7 @@ const A: Articulo[] = ["romero", "sabila", "monstera", "potus", "geranio"].map((
 function armar(semilla = 7, vienen: Q[] = ["ana", "beto"]) {
   vi.useFakeTimers();
   const libro = new LibroLocal(`t${semilla}`, A),
-    caja = crearCaja(libro),
+    caja = crearCaja(libro, "tierra-suelta"),
     turno = new Turno<Q>(caja, {
       nombres: { ana: "Ana", beto: "Beto" },
       consejos: [{ pide: "¿Algo para cocinar?", peros: (id) => (id === "romero" ? null : "No, para cocinar.") }],

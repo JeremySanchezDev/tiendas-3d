@@ -1,7 +1,8 @@
-import { type FormEvent, useDeferredValue, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useRef, useState } from "react";
 import { soles } from "../../dinero";
 import { type Articulo, hay } from "../libro";
 import { buscar, porReponer } from "../resumen";
+import { Etiquetas } from "./Etiquetas";
 import { Foto, Icono, Quedan, useDatos, useTiendaDe } from "./comun";
 
 const MOTIVOS = [
@@ -67,9 +68,20 @@ export function Productos() {
     [t, setT] = useState(""),
     [solo, setSolo] = useState(false),
     [abre, setAbre] = useState<string | null>(null),
+    [etiquetas, setEtiquetas] = useState(false),
+    boton = useRef<HTMLButtonElement>(null),
+    vuelve = useRef(false),
     busca = useDeferredValue(t),
     faltan = porReponer(d, C),
-    L = buscar(solo ? faltan : [...C.values()], busca);
+    leido = caja.codigo(busca),
+    L = leido
+      ? [...C.values()].filter((a) => "id" in leido && a.id === leido.id)
+      : buscar(solo ? faltan : [...C.values()], busca);
+  useEffect(() => {
+    if (!etiquetas && vuelve.current) boton.current?.focus({ preventScroll: true });
+    vuelve.current = etiquetas;
+  }, [etiquetas]);
+  if (etiquetas) return <Etiquetas alVolver={() => setEtiquetas(false)} />;
   return (
     <div className="v-productos">
       <div className="v-filtros en-fila">
@@ -92,6 +104,10 @@ export function Productos() {
             Por reponer ({faltan.length})
           </button>
         </div>
+        <button ref={boton} type="button" className="secundario v-ver-qr" onClick={() => setEtiquetas(true)}>
+          {Icono.qr}
+          Etiquetas QR
+        </button>
       </div>
       {L.length ? (
         <table className="v-tabla">
@@ -152,9 +168,11 @@ export function Productos() {
         </table>
       ) : (
         <p className="v-nada">
-          {solo && !busca
-            ? "Todo tiene stock suficiente."
-            : `No hay productos con «${busca}». Prueba con otra palabra.`}
+          {leido && "falta" in leido
+            ? leido.falta
+            : solo && !busca
+              ? "Todo tiene stock suficiente."
+              : `No hay productos con «${busca}». Prueba con otra palabra.`}
         </p>
       )}
     </div>

@@ -22,6 +22,8 @@ import { Lote, matriz } from "@motor/lote";
 import { encuadrarSol } from "@motor/sol";
 import { medidas, PILA, pila, plano, poseEquipo, unidades, type Unidad } from "../datos/plano";
 import { pintarRotulos } from "./rotulos";
+import { enlaceDe } from "@motor/codigo";
+import { placasQr } from "@motor/etiquetas";
 
 /** De cerca a lejos: lo que tapa se dibuja antes y ahorra trabajo a la tarjeta. */
 const ORDEN: Record<string, number> = {
@@ -104,6 +106,7 @@ export class Taller {
   readonly materialCaja: Material;
   readonly materialVidrio: Material;
   /** vidrio de cada gabinete, por producto o por equipo */ readonly vidrios = new Map<string, Mesh>();
+  /** el QR de cada producto, junto a su precio */ readonly codigos: Mesh;
   /** el código para pagar, de pie en el mostrador */ cartel: Mesh | null = null;
   readonly luzEquipo = new Color(1.15, 1.13, 1.08);
   private constructor(
@@ -173,6 +176,17 @@ export class Taller {
     const rm = new Mesh(rec.entorno.get("rotulos")!.geo, new MeshStandardMaterial({ map: rotulos, roughness: 0.55 }));
     rm.name = "rotulos";
     rm.receiveShadow = true;
+    const [AN, AL] = medidas.lienzo,
+      qr = placasQr(
+        rm.geometry,
+        Object.entries(medidas.rotulos)
+          .filter(([k]) => k.startsWith("p:"))
+          .map(([k, [x, y, w, h]]) => ({ id: k.slice(2), x: x / AN, y: y / AL, ancho: w / AN, alto: h / AL })),
+        (id) => enlaceDe("tornillo-suelto", id),
+        { punto: etapa.perfil.ligera ? 2 : 3, aniso: etapa.perfil.aniso, fondo: "#1d1f23" },
+      );
+    this.codigos = qr;
+    e.add(qr);
     for (const m of [lm, rm]) {
       m.matrixAutoUpdate = false;
       m.renderOrder = 1;

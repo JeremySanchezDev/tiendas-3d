@@ -3154,3 +3154,6 @@ h2:focus {
     display: none;
   }
 }
+.consejo + .codigo {
+  margin-top: 0.85rem;
+}

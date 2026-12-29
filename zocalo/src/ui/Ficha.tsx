@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cuantos, soles } from "@motor/dinero";
 import { desliza } from "@motor/ui/desliza";
+import { Codigo } from "@motor/ui/Codigo";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { useVuelta } from "@motor/ui/foco";
 import type { Hueco } from "@motor/vitrina";
@@ -91,6 +92,7 @@ const Texto = ({ p }: { p: Producto }) => (
       ))}
     </dl>
     <p className="consejo">{p.consejo}</p>
+    <Codigo key={p.id} tienda="tornillo-suelto" id={p.id} nombre={p.nombre} />
   </>
 );
 

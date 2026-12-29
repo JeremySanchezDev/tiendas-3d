@@ -16,7 +16,10 @@ function Estante() {
     busca = useDeferredValue(t),
     todos = useMemo(() => [...caja.libro.catalogo.values()], [caja]),
     grupos = useMemo(() => [...new Set(todos.map((a) => a.grupo))], [todos]),
-    L = buscar(todos, busca).filter((a) => !grupo || busca || a.grupo === grupo);
+    leido = caja.codigo(busca),
+    L = leido
+      ? todos.filter((a) => "id" in leido && a.id === leido.id)
+      : buscar(todos, busca).filter((a) => !grupo || busca || a.grupo === grupo);
   return (
     <section className="v-estante" aria-label="Productos">
       <div className="v-filtros">
@@ -31,10 +34,14 @@ function Estante() {
             enterKeyHint="done"
             onChange={(e) => setT(e.target.value)}
             onKeyDown={(e) => {
-              // con un solo resultado, Enter lo pasa: así también trabaja un lector de códigos, que escribe y pulsa Enter
-              const u = buscar(todos, t);
-              if (e.key !== "Enter" || !t.trim() || u.length !== 1) return;
-              if (caja.pasar(u[0]!.id)) setT("");
+              if (e.key !== "Enter" || !t.trim()) return;
+              // un lector de códigos escribe el enlace y pulsa Enter: queda listo para el siguiente
+              if (caja.escanear(t)) {
+                setT("");
+                return;
+              }
+              const u = buscar(todos, t); // con un solo resultado, Enter lo pasa
+              if (u.length === 1 && caja.pasar(u[0]!.id)) setT("");
             }}
           />
         </label>
@@ -75,7 +82,9 @@ function Estante() {
           })}
         </ul>
       ) : (
-        <p className="v-nada">No hay productos con «{busca}». Prueba con otra palabra.</p>
+        <p className="v-nada">
+          {leido && "falta" in leido ? leido.falta : `No hay productos con «${busca}». Prueba con otra palabra.`}
+        </p>
       )}
     </section>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { soles, total, unidades } from "@motor/dinero";
+import { cuantos, soles, total, unidades } from "@motor/dinero";
 import type { Palanca } from "@motor/entrada";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
@@ -20,6 +20,7 @@ import {
   irATramo,
   conectar,
   darPista,
+  echar,
   dejarPista,
   elMundo,
   irACaja,
@@ -31,6 +32,7 @@ import {
   useTienda,
 } from "../tienda";
 import { desliza } from "@motor/ui/desliza";
+import { Escaneado } from "@motor/ui/Codigo";
 import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
@@ -51,12 +53,33 @@ import { Huerto } from "./Huerto";
 import { Marca } from "./Marca";
 import { Mostrador } from "./Mostrador";
 import { Brote, Cerrar } from "./iconos";
+import { Quedan, Retrato, useHay } from "./piezas";
 
+/** Quien escaneó un producto lo ve de inmediato: el 3D sigue cargando debajo. */
+function Llega({ id }: { id: string }) {
+  const p = producto(id),
+    lleva = useTienda((s) => cuantos(s.carro, id) > 0),
+    hay = useHay(id) > 0;
+  return (
+    <Escaneado
+      foto={<Retrato id={id} />}
+      nombre={p.nombre}
+      precio={p.precio}
+      intro={p.intro}
+      quedan={<Quedan id={id} />}
+      hay={hay}
+      lleva={lleva}
+      donde="la carretilla"
+      alEchar={() => echar(id)}
+    />
+  );
+}
 /** Mientras abre el vivero, un brote que crece con lo que ya cargó. */
 function Carga() {
   const fase = useTienda((s) => s.fase),
     motivo = useTienda((s) => s.motivo),
     cortada = useSyncExternalStore(sinRed.oir, sinRed.hay),
+    llega = useTienda((s) => s.escaneado),
     p = useTienda((s) => s.avance),
     n = Math.round(p * 100),
     hoja = (desde: number) => Math.max(0, Math.min(1, (p - desde) / 0.22));
@@ -72,7 +95,7 @@ function Carga() {
       aria-hidden={fase === "lista"}
       aria-label="Abriendo el vivero"
     >
-      <Aprenderas que={TITULO} tramos={tramos({}, [])} />
+      {llega ? <Llega id={llega} /> : <Aprenderas que={TITULO} tramos={tramos({}, [])} />}
       <svg viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
         <path
           d="M60 128C59 104 62 86 60 40"

@@ -1,3 +1,4 @@
+import { type IdTienda, type Lectura, leerCodigo } from "../codigo";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { cuantos, type Linea, poner, total } from "../dinero";
 import { impide, type Pago } from "../pagos";
@@ -25,6 +26,7 @@ export interface Reglas {
   alCobrar?(v: Venta): void;
 }
 export interface Caja {
+  tienda: IdTienda;
   reglas: Reglas;
   use: UseBoundStore<StoreApi<EstadoCaja>>;
   libro: Libro;
@@ -34,6 +36,10 @@ export interface Caja {
   tocaCobrar(): void;
   /** Pasa una unidad por el lector. Devuelve si había. */
   pasar(id: string): boolean;
+  /** Lo que dice un código escaneado; null si no es un código. */
+  codigo(texto: string): Lectura | null;
+  /** Pasa lo que diga el código. Devuelve si era un código. */
+  escanear(texto: string): boolean;
   poner(id: string, n: number): void;
   pon(x: Partial<Pick<EstadoCaja, "pago" | "recibido" | "cliente">>): void;
   suma(): number;
@@ -52,7 +58,7 @@ export function conQue(t: number): number[] {
   return [...new Set(L)].slice(0, 4).map((x) => x / 100);
 }
 const NUEVA = { lineas: [], pago: "", recibido: "", cliente: "", hecha: null, falta: "", paso: null } as const;
-export function crearCaja(libro: Libro): Caja {
+export function crearCaja(libro: Libro, tienda: IdTienda): Caja {
   const use = create<EstadoCaja>()(() => ({ seccion: "cobrar", ve: "productos", toca: 0, ...NUEVA, lineas: [] })),
     ve = use.getState,
     pon = use.setState,
@@ -60,6 +66,7 @@ export function crearCaja(libro: Libro): Caja {
   let cobrando = false,
     pasos = 0;
   const caja: Caja = {
+    tienda,
     use,
     libro,
     reglas: {},
@@ -83,6 +90,14 @@ export function crearCaja(libro: Libro): Caja {
       }
       caja.poner(id, n);
       pon({ paso: { id, n: ++pasos } });
+      return true;
+    },
+    codigo: (texto) => leerCodigo(texto, tienda, libro.catalogo.keys()),
+    escanear(texto) {
+      const x = caja.codigo(texto);
+      if (!x) return false;
+      if ("id" in x) caja.pasar(x.id);
+      else pon({ falta: x.falta });
       return true;
     },
     poner(id, n) {

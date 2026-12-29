@@ -19,6 +19,8 @@ import { encuadrarSol } from "@motor/sol";
 import { medidas, plano, ristra, siembra, unidades, type Unidad } from "../datos/plano";
 import { Canal } from "./canal";
 import { pintarRotulos } from "./rotulos";
+import { enlaceDe } from "@motor/codigo";
+import { placasQr } from "@motor/etiquetas";
 
 /** De cerca a lejos: lo que tapa se dibuja antes y ahorra trabajo a la tarjeta. */
 const ORDEN: Record<string, number> = {
@@ -55,6 +57,7 @@ export interface Recursos {
 
 /** El invernadero montado: edificio con su luz horneada, sol con sombra y todas las plantas en un solo lote. */
 export class Invernadero {
+  /** el QR de cada producto, junto a su precio */ readonly codigos: Mesh;
   readonly canal = new Canal();
   readonly lote: Lote;
   readonly sol: DirectionalLight;
@@ -116,7 +119,22 @@ export class Invernadero {
     rm.receiveShadow = true;
     rm.matrixAutoUpdate = false;
     rm.renderOrder = 1;
-    e.add(rm, this.canal.grupo);
+    const R = medidas.rotulos,
+      alto = Math.ceil(R.productos.length / 4) + Math.ceil(R.zonas.length / 2),
+      qr = placasQr(
+        rm.geometry,
+        R.productos.map((id, i) => ({
+          id,
+          x: (i % 4) / 4,
+          y: Math.floor(i / 4) / alto,
+          ancho: 1 / 4,
+          alto: 1 / alto,
+        })),
+        (id) => enlaceDe("tierra-suelta", id),
+        { punto: etapa.perfil.ligera ? 2 : 3, aniso: etapa.perfil.aniso, fondo: "#1f211f" },
+      );
+    this.codigos = qr;
+    e.add(rm, qr, this.canal.grupo);
     this.sol = new DirectionalLight(new Color(1, 0.945, 0.86), 5.2);
     this.sol.position.copy(sol).multiplyScalar(-14);
     this.sol.castShadow = true;

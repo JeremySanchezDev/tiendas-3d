@@ -28,6 +28,6 @@ export const ARTICULOS: Articulo[] = [
 /** El libro de ventas de Tornillo Suelto: suyo, aparte del de cualquier otra tienda. */
 export const libro = new LibroLocal("tornillo-suelto:libro", ARTICULOS);
 /** Lo que se cobra en el mostrador. */
-export const caja = crearCaja(libro);
+export const caja = crearCaja(libro, "tornillo-suelto");
 /** El armado se ve como lo que es: una computadora entera. */
 export const retrato = (id: string): string => `retratos/${id === SERVICIO ? "gabinete-m" : id}.webp`;

@@ -1048,7 +1048,117 @@
     max-width: 68rem;
   }
 }
-/* solo se imprime el recibo */
+/* ───────── etiquetas con QR */
+.v-etiquetas {
+  display: grid;
+  gap: 1rem;
+}
+.v-etiquetas-cabeza {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 1rem;
+}
+.v-etiquetas-cabeza > .enlace {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.v-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.v-etiquetas-cabeza h2 {
+  font-size: 1.3rem;
+}
+.v-etiquetas-cabeza > .principal {
+  grid-area: 2 / 2 / 4 / 3;
+}
+.v-etiquetas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 10px;
+}
+.v-etiqueta {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.4rem;
+  border-radius: var(--v-canto);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--borde);
+  color: #101214;
+  text-align: left;
+}
+.v-etiqueta > span {
+  display: grid;
+  gap: 0.15rem;
+}
+.v-etiqueta b {
+  line-height: 1.15;
+}
+.v-etiqueta strong {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.v-etiqueta[aria-pressed="false"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--linea);
+  opacity: 0.45;
+}
+.v-etiqueta[aria-pressed="false"] b {
+  text-decoration: line-through;
+}
+.v-hoja {
+  display: none;
+}
+@container sistema (max-width: 34rem) {
+  .v-etiquetas-cabeza {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-etiquetas-cabeza > .principal {
+    grid-area: auto;
+    margin-top: 0.5rem;
+  }
+}
+@media print {
+  :root:has(.v-hoja),
+  body:has(.v-hoja) {
+    position: static;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  body:has(.v-hoja) > :not(.v-hoja) {
+    display: none !important;
+  }
+  .v-hoja {
+    display: grid;
+    grid-template-columns: repeat(3, 60mm);
+    gap: 3mm;
+  }
+  .v-hoja .v-etiqueta {
+    grid-template-columns: 27mm minmax(0, 1fr);
+    gap: 1mm;
+    height: 31mm;
+    padding: 2mm;
+    border: 0.2mm dashed #888;
+    box-shadow: none;
+    break-inside: avoid;
+    font-size: 9.5pt;
+  }
+  .v-hoja strong {
+    font-size: 13pt;
+  }
+  .v-hoja small {
+    font-size: 7.5pt;
+    color: #444;
+  }
+}
+/* de una venta solo se imprime el recibo */
 @media print {
   body:has(.v-recibo) {
     overflow: visible;

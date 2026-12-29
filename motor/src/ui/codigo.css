@@ -1,0 +1,91 @@
+/* El código QR de cada producto: compartido por las dos webs. Toma los colores de cada una. */
+.dibujo-qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  fill: #101214;
+}
+.codigo {
+  display: grid;
+  grid-template-columns: calc(135 * var(--px)) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--linea);
+}
+.codigo > .dibujo-qr {
+  border-radius: var(--canto);
+  box-shadow: 0 0 0 1px var(--linea);
+}
+.codigo p {
+  text-wrap: pretty;
+}
+.con-puntero,
+.sin-puntero {
+  font-weight: 740;
+}
+.sin-puntero {
+  display: none;
+}
+@media (hover: none) {
+  .con-puntero {
+    display: none;
+  }
+  .sin-puntero {
+    display: inline;
+  }
+}
+.codigo .enlace {
+  margin-top: 0.3rem;
+}
+
+/* al llegar escaneando */
+.escaneado {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.2rem;
+  width: min(100%, 34rem);
+  padding: 1rem;
+  border-radius: calc(var(--canto) + 2px);
+  background: var(--papel);
+  color: var(--tinta, var(--savia));
+  box-shadow: var(--sombra);
+  text-align: left;
+}
+.escaneado .retrato {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 34vh;
+  object-fit: contain;
+}
+.escaneado h2 {
+  font-size: 1.5rem;
+  font-weight: 780;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.escaneado-precio {
+  margin: 0.3rem 0 0.5rem;
+  font-size: 1.35rem;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.escaneado-precio .quedan {
+  font-size: 1rem;
+}
+.escaneado .principal {
+  width: 100%;
+  margin-top: 0.9rem;
+}
+@media (max-width: 480px) and (min-height: 560px) {
+  .escaneado {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  .escaneado .retrato {
+    max-height: 26vh;
+  }
+}

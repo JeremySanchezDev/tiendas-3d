@@ -1,3 +1,4 @@
+import { escaneado } from "@motor/codigo";
 import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
@@ -61,6 +62,7 @@ export interface Estado {
   /** la chacra, mientras se está en ella */ chacra: EstadoChacra | null;
   /** hacia dónde va, detrás del fundido */ viaje: IdTierra | "tienda" | "caja" | "salon" | null;
   /** está detrás del mostrador, vendiendo */ mostrador: boolean;
+  /** llegó escaneando el código de este producto; se muestra mientras carga */ escaneado: string | null;
   /** pieza de la chacra que se está contando */ pieza: IdPieza | null;
   /** tiene la carretilla en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
@@ -161,6 +163,7 @@ export const useTienda = create<Estado>()(() => ({
   chacra: null,
   viaje: null,
   mostrador: false,
+  escaneado: null,
   pieza: null,
   lleva: false,
   lejos: false,
@@ -284,6 +287,27 @@ export function verDeCerca(id: string): void {
   abre(id);
   mundo?.abrir(id);
 }
+/** Si la página se abrió escaneando el código de un producto, lleva directo a él. */
+export function alEscanear(): void {
+  const id = escaneado(location.search, existe);
+  if (id === null) return;
+  history.replaceState(null, "", location.pathname + location.hash); // al recargar no vuelve a empezar por ahí
+  if (!id) {
+    const dice = (): void =>
+      avisar({ texto: "Ese código no es de esta tienda", detalle: "Busca el producto por su nombre en el catálogo." });
+    if (!espera(dice)) dice();
+    return;
+  }
+  if (ve().fase === "carga") pon({ escaneado: id });
+  verDeCerca(id);
+}
+// si al final no hay 3D, su ficha se abre igual
+useTienda.subscribe((s) => {
+  if (s.fase !== "plana" || !s.escaneado) return;
+  pendiente = null;
+  pon({ escaneado: null });
+  verDeCerca(s.escaneado);
+});
 /** Lo que no se vende en las mesas: hay que ir a cosecharlo, o pedirlo por el catálogo. */
 export const deChacra = (id: string): boolean => producto(id).zona === "chacra";
 export function cerrarFicha(): void {
@@ -680,6 +704,7 @@ export const avisosDelMundo = {
     if (avance >= 1) {
       pon({ avance: 1, fase: "lista" });
       loPendiente();
+      if (ve().escaneado) pon({ escaneado: null });
     } else pon({ avance: Math.max(avance, ve().avance) });
   },
   eligio: (id: string): void => {

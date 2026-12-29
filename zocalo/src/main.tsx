@@ -13,6 +13,7 @@ import { turno } from "./turno";
 cuidarFotos();
 document.documentElement.toggleAttribute("data-tele", esTele(navigator.userAgent));
 if (!hay3D()) acc.useTienda.setState({ fase: "plana", motivo: "navegador" });
+acc.alEscanear();
 createRoot(document.getElementById("raiz")!).render(
   <Resguardo
     fallo={(seguir) => (

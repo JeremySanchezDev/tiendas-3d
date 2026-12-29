@@ -6,6 +6,7 @@ import { cerrarFicha, echar, deChacra, elMundo, irASembrar, TOPE, useTienda, ver
 import { saber, seConoce } from "../datos/conocer";
 import { Cerrar, Girar, Gota, Huella, Regla, SignoLuz } from "./iconos";
 import { desliza } from "@motor/ui/desliza";
+import { Codigo } from "@motor/ui/Codigo";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { useVuelta } from "@motor/ui/foco";
 import { masCerca } from "@motor/ui/puntos";
@@ -89,6 +90,7 @@ const Texto = ({ p }: { p: Producto }) => (
     <p className="consejo">
       <b>Consejo:</b> {p.consejo[0]!.toLowerCase() + p.consejo.slice(1)}
     </p>
+    <Codigo key={p.id} tienda="tierra-suelta" id={p.id} nombre={p.nombre} />
   </>
 );
 

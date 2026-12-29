@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { soles, total, unidades } from "@motor/dinero";
+import { cuantos, soles, total, unidades } from "@motor/dinero";
 import type { Palanca } from "@motor/entrada";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { desliza } from "@motor/ui/desliza";
+import { Escaneado } from "@motor/ui/Codigo";
 import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
@@ -29,6 +30,7 @@ import {
   irATramo,
   cerrarPanel,
   deshacer,
+  echar,
   elMundo,
   equipoDe,
   esEquipo,
@@ -53,13 +55,33 @@ import { Armar, Cerrar } from "./iconos";
 import { Marca, Tornillo } from "./Marca";
 import { Mesa } from "./Mesa";
 import { Mostrador, Velo } from "./Mostrador";
-import { CORTO } from "./piezas";
+import { CORTO, Quedan, Retrato, useHay } from "./piezas";
 
+/** Quien escaneó un producto lo ve de inmediato: el 3D sigue cargando debajo. */
+function Llega({ id }: { id: string }) {
+  const p = producto(id),
+    lleva = useTienda((s) => cuantos(s.carro, id) > 0),
+    hay = useHay(id) > 0;
+  return (
+    <Escaneado
+      foto={<Retrato id={id} />}
+      nombre={p.nombre}
+      precio={p.precio}
+      intro={p.intro}
+      quedan={<Quedan id={id} />}
+      hay={hay}
+      lleva={lleva}
+      donde="el carrito"
+      alEchar={() => echar(id)}
+    />
+  );
+}
 /** Mientras abre la tienda se van llenando los contactos de un zócalo. */
 function Carga() {
   const fase = useTienda((s) => s.fase),
     motivo = useTienda((s) => s.motivo),
     cortada = useSyncExternalStore(sinRed.oir, sinRed.hay),
+    llega = useTienda((s) => s.escaneado),
     p = useTienda((s) => s.avance),
     n = Math.round(p * 100);
   useEffect(() => (fase === "carga" ? ensayarVentanas() : undefined), [fase]);
@@ -74,7 +96,7 @@ function Carga() {
       aria-hidden={fase === "lista"}
       aria-label="Abriendo la tienda"
     >
-      <Aprenderas que={TITULO} tramos={tramos(SIN_LOGROS)} />
+      {llega ? <Llega id={llega} /> : <Aprenderas que={TITULO} tramos={tramos(SIN_LOGROS)} />}
       <Tornillo avance={p} />
       <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo la tienda"}</p>
       <progress className="oculto" max={100} value={n} aria-label="Abriendo la tienda">

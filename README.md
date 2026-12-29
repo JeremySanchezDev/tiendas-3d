@@ -78,6 +78,7 @@ Está en `motor/src/ventas` y no sabe nada del 3D, ni de plantas, ni de computad
 
 - **Todo pasa por un libro.** Vender, reservar, entregar, anular y reponer son operaciones que se aplican enteras o no se aplican. Así no se vende lo que ya no queda y anular devuelve lo reservado.
 - **Cuatro partes:** cobrar, pedidos por preparar y entregar, productos con sus existencias, y ventas con lo vendido por día, lo que más sale y cómo pagan.
+- **Cada producto tiene su QR**, en el estante 3D, en su ficha y en una hoja de etiquetas para imprimir. Es un enlace: la cámara de cualquier celular abre ese producto con su foto, su precio y el botón de compra, sin esperar al 3D. En la caja, un lector de códigos lo pasa a la cuenta, aunque el teclado esté en español y cambie los signos del enlace.
 - **Los datos viven en el navegador**, con ventas de ejemplo para que nada empiece vacío. Lo que se hace en una pestaña aparece en las demás. El guardado está detrás de una interfaz pequeña, para poder cambiarlo por una base de datos sin tocar las pantallas.
 - **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa. En Tornillo Suelto nadie trae piezas que no encajan, y si recomiendas una que no va con su equipo, el cliente te dice por qué con las mismas reglas de la mesa de armado.
 

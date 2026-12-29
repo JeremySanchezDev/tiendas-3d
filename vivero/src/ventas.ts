@@ -13,4 +13,4 @@ export const ARTICULOS: Articulo[] = PRODUCTOS.map((p) => ({
 /** El libro de ventas de Tierra Suelta: suyo, aparte del de cualquier otra tienda. */
 export const libro = new LibroLocal("tierra-suelta:libro", ARTICULOS);
 /** Lo que se cobra en el mostrador. */
-export const caja = crearCaja(libro);
+export const caja = crearCaja(libro, "tierra-suelta");
