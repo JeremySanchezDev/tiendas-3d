@@ -10,7 +10,7 @@ import { caja } from "./ventas";
 
 createRoot(document.getElementById("raiz")!).render(
   <Sistema
-    tienda={{ nombre: "Tierra Suelta", caja, foto: (id) => `../retratos/${id}.webp` }}
+    tienda={{ nombre: "Tierra Suelta", caja, cosecha: true, foto: (id) => `../retratos/${id}.webp` }}
     marca={<Marca />}
     extra={
       <a className="enlace" href="../">

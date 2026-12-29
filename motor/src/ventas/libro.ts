@@ -11,6 +11,7 @@ export interface Articulo {
   precio: number;
   grupo: string;
   /** otras palabras con que se lo busca */ busca?: string;
+  /** se cobra pero no sale de ningún estante: no tiene stock */ servicio?: true;
 }
 /** mostrador: la cobró quien atiende. web: la pidió un cliente desde la tienda. */
 export type Canal = "mostrador" | "web";
@@ -83,6 +84,8 @@ export const POCO = 4;
 const VENTAS = 400,
   MOVIMIENTOS = 600,
   MAXIMO = 999;
+/** El stock con que empieza cada producto. Un servicio siempre se puede vender. */
+export const stockDe = (a: Articulo, n: number): number => (a.servicio ? MAXIMO : n);
 export const hay = (d: Datos, id: string): number => d.stock[id] ?? 0;
 export const SIGUE: Record<Estado, Estado | null> = {
   "por-preparar": "lista",
@@ -125,6 +128,7 @@ export function cumplir(
   const stock = { ...d.stock },
     M: Movimiento[] = [],
     mover = (id: string, n: number, motivo: Motivo, venta?: string): void => {
+      if (catalogo.get(id)?.servicio) return;
       stock[id] = (stock[id] ?? 0) + n;
       M.push({ cuando, id, n, motivo, ...(venta ? { venta } : {}) });
     },
@@ -178,6 +182,7 @@ export function cumplir(
   }
   if (o.t === "mover") {
     if (!catalogo.has(o.id) || !Number.isInteger(o.n) || !o.n) return no("Escribe una cantidad entera.");
+    if (catalogo.get(o.id)!.servicio) return no("Es un servicio: no lleva stock.");
     const queda = hay(d, o.id) + o.n;
     if (queda < 0) return no(`Solo hay ${hay(d, o.id)}.`);
     if (queda > MAXIMO) return no(`Lo más que se lleva en cuenta es ${MAXIMO}.`);
@@ -216,7 +221,7 @@ export function leer(t: string | null, catalogo: ReadonlyMap<string, Articulo>):
     const j = JSON.parse(t ?? "null") as Datos | null;
     if (j?.v !== 1 || typeof j.stock !== "object" || !Array.isArray(j.ventas)) return null;
     const stock: Record<string, number> = {};
-    for (const id of catalogo.keys()) stock[id] = Math.max(0, Math.floor(Number(j.stock[id])) || 0);
+    for (const [id, a] of catalogo) stock[id] = stockDe(a, Math.max(0, Math.floor(Number(j.stock[id])) || 0));
     return {
       v: 1,
       stock,

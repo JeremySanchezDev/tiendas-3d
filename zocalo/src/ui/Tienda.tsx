@@ -21,6 +21,7 @@ import { empezada } from "../mesa/clase";
 import {
   abrirAsesoria,
   abrirPanel,
+  atender,
   avisosDelMundo,
   callar,
   cerrarNota,
@@ -40,7 +41,7 @@ import {
   tapada,
   useTienda,
 } from "../tienda";
-import { Barra, Marca, PanelAjustes, Tornillo } from "./Barra";
+import { Barra, PanelAjustes } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarrito } from "./Carrito";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
@@ -49,7 +50,9 @@ import { Clase, PanelClase } from "./Clase";
 import { Ficha, FichaEquipo, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
 import { Armar, Cerrar } from "./iconos";
+import { Marca, Tornillo } from "./Marca";
 import { Mesa } from "./Mesa";
+import { Mostrador, Velo } from "./Mostrador";
 import { CORTO } from "./piezas";
 
 /** Mientras abre la tienda se van llenando los contactos de un zócalo. */
@@ -88,7 +91,7 @@ const useCamino = (): Tramo[] => {
   return tramos(l).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
 };
 function MiMeta() {
-  const lista = useTienda((s) => s.fase === "lista" && !s.charla),
+  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.mostrador),
     L = useCamino();
   return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
 }
@@ -161,6 +164,7 @@ function Pie() {
       charla,
       equipo,
       mesa,
+      mostrador,
       pista,
       enCaja,
       yendoACaja,
@@ -172,7 +176,7 @@ function Pie() {
       enClase,
     } = useTienda(),
     n = unidades(carro);
-  if (fase !== "lista" || ficha || nota || charla || equipo || mesa) return null;
+  if (fase !== "lista" || ficha || nota || charla || equipo || mesa || mostrador) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -190,8 +194,11 @@ function Pie() {
         </button>
       </div>
     ) : (
-      <div className="pie solo">
+      <div className="pie">
         <p>Aquí se paga. Tu carrito está vacío.</p>
+        <button type="button" className="enlace" onClick={() => void atender()}>
+          Atender yo la caja
+        </button>
       </div>
     );
   if (cercaMesa && !enClase) {
@@ -392,6 +399,7 @@ function Taller() {
       <Ficha />
       <FichaEquipo />
       {enClase ? <Clase /> : <Mesa />}
+      <Mostrador />
       <MiMeta />
       <Nota />
       <Charla />
@@ -448,6 +456,7 @@ export function Tienda() {
         <FichaPlana />
       ) : (
         <>
+          <Velo />
           <PanelCatalogo />
           <PanelAjustes />
           {cargando && <Muestras />}

@@ -53,8 +53,8 @@ export const medidas = medidasCrudas as unknown as {
   /** cómo se exhibe cada producto */ piezas: Record<string, { medida: [number, number, number]; partes: Parte[] }>;
   equipos: Record<IdEquipo, [number, number, number]>;
 };
-/** Ancho, alto y fondo de la caja de cada producto. */
-export const cajas = estantes.cajas as unknown as Record<string, [number, number, number]>;
+import { cajas } from "./tablero";
+export { cajas };
 const MODULO = new Map(plano.modulos.map((m) => [m.id, m]));
 export const moduloDe = (id: string): Modulo => MODULO.get(producto(id).categoria)!;
 

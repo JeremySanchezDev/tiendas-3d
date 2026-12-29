@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import type { Nivel } from "@motor/calidad";
-import { cuantos, leerCarro, type Linea, poner, unidades } from "@motor/dinero";
+import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
 import { cumplido } from "@motor/ui/Meta";
+import type { Seccion } from "@motor/ventas/caja";
+import { hay } from "@motor/ventas/libro";
 import { LAS_OCHO, type Logros, revivirLogros, SIN_LOGROS, tramos } from "./datos/meta";
 import { type Pc, revive } from "./asesor/pc";
 import { type Armada, dentroDe, gabineteDe, leerArmadas, sueltas, vigentes } from "./datos/armadas";
@@ -26,6 +28,8 @@ import {
   seguir,
   volver,
 } from "./mesa/clase";
+import { turno } from "./turno";
+import { caja, libro } from "./ventas";
 
 export const TOPE = 10;
 export type Panel = "meta" | "catalogo" | "guia" | "carrito" | "caja" | "clase";
@@ -73,6 +77,8 @@ export interface Estado {
   /** computadora de la isla que se está mirando */ equipo: IdEquipo | null;
   /** cómo va el armado, mientras se está en la mesa */ mesa: EstadoMesa | null;
   /** en la mesa, el tipo de pieza que se está eligiendo */ eligiendo: Categoria | null;
+  /** hacia dónde va, detrás del fundido */ viaje: "caja" | "salon" | null;
+  /** está detrás del mostrador, vendiendo */ mostrador: boolean;
   /** tiene el carrito en las manos; si no, camina suelto */ lleva: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
@@ -170,6 +176,8 @@ export const useTienda = create<Estado>()(() => ({
   equipo: null,
   mesa: null,
   eligiendo: null,
+  viaje: null,
+  mostrador: false,
   lleva: false,
   lejos: false,
   trayendo: false,
@@ -189,6 +197,7 @@ const pon = useTienda.setState,
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
   const { carro, armadas, ajustes, pc, clase, logros } = ve();
+  turno.parar();
   pon({ ...useTienda.getInitialState(), carro, armadas, ajustes, pc, clase, logros, fase: "plana" });
 }
 const DE_MUESTRA: Linea[] = [
@@ -294,7 +303,7 @@ useTienda.subscribe((s, a) => {
   }
   if (s.clase !== a.clase && fin(s.clase) && !s.logros.clase) lograr({ clase: true });
   if (s.mesa?.fase === "encendida" && !s.enClase && !s.logros.propia) lograr({ propia: true });
-  if (logrado && !s.ficha && !s.enClase && s.fase !== "carga") {
+  if (logrado && !s.ficha && !s.enClase && !s.mostrador && !s.viaje && s.fase !== "carga") {
     const l = logrado;
     logrado = null;
     queueMicrotask(() => avisar(l));
@@ -367,11 +376,21 @@ export const cerrarEquipo = (): void => {
 };
 
 // ───────── carrito
-/** Suma unidades y deja la línea al final: la mesa usa lo último que se eligió. */
+/** Cuántos se pueden llevar de un producto: el máximo por pedido, o los que quedan en la tienda. */
+export const cabe = (id: string): number => Math.min(TOPE, hay(libro.ver(), id));
+const noCabe = (id: string): Omit<Aviso, "n"> => ({
+  texto: !cabe(id)
+    ? `${producto(id).nombre}: agotado`
+    : cabe(id) < TOPE
+      ? `Ya llevas todo lo que queda de ${producto(id).nombre}`
+      : `Ya llevas ${TOPE}, el máximo por pedido`,
+});
+/** Suma las unidades que haya y deja la línea al final: la mesa usa lo último que se eligió. */
 function sumarLinea(L: Linea[], id: string, n: number): Linea[] {
-  const M = poner(L, id, cuantos(L, id) + n, TOPE),
-    l = M.find((x) => x.id === id)!;
-  return [...M.filter((x) => x !== l), l];
+  const habia = cuantos(L, id),
+    M = poner(L, id, Math.max(habia, Math.min(habia + n, cabe(id))), TOPE),
+    l = M.find((x) => x.id === id);
+  return l ? [...M.filter((x) => x !== l), l] : M;
 }
 /** Las otras del mismo tipo que lleva en cajas. Lo ya armado no se toca. */
 const hermanas = (id: string): string[] =>
@@ -386,6 +405,11 @@ const sinCajas = (L: Linea[], ids: readonly string[]): Linea[] =>
   });
 /** Desde la ficha: sus cajas vuelan al carrito. Con `cambia` dejan lo otro que llevaba de ese tipo. */
 export function echar(id: string, n = 1, cambia = false): void {
+  if (!cabe(id)) {
+    avisar(noCabe(id));
+    cerrarFicha();
+    return;
+  }
   const s = ve(),
     fuera = cambia ? hermanas(id) : [],
     base = sinCajas(s.carro, fuera),
@@ -394,7 +418,7 @@ export function echar(id: string, n = 1, cambia = false): void {
     van = cuantos(carro, id) - habia;
   pon({ carro, ficha: null });
   if (van < 1) {
-    avisar({ texto: `Ya llevas ${TOPE}, el máximo por pedido` });
+    avisar(noCabe(id));
     mundo?.cerrar();
     return;
   }
@@ -408,17 +432,24 @@ export function echar(id: string, n = 1, cambia = false): void {
 }
 /** Desde el catálogo o el carrito: cambia cuántas cajas lleva, sin moverse del sitio. */
 export function cambiar(id: string, n: number): void {
-  pon({ carro: poner(ve().carro, id, n + dentroDe(ve().armadas, id), TOPE) });
+  const van = dentroDe(ve().armadas, id);
+  pon({ carro: poner(ve().carro, id, n + van, Math.max(van, cabe(id))) });
   cuadrar([id]);
 }
 /** Desde la asesoría: suma las que falten, sin moverse ni cerrar nada. */
 export function sumar(ids: readonly string[]): void {
-  const nuevas = ids.filter((id) => !cuantos(ve().carro, id));
+  const nuevas = ids.filter((id) => !cuantos(ve().carro, id)),
+    sin = nuevas.find((id) => !cabe(id));
   pon({ carro: nuevas.reduce((L, id) => sumarLinea(L, id, 1), ve().carro) });
   cuadrar(nuevas);
+  if (sin) avisar(noCabe(sin));
 }
 /** Desde el catálogo: la pone en lugar de las otras de su tipo. En la mesa, además, vuelve a ella. */
 export function reemplazar(id: string): void {
+  if (!cabe(id)) {
+    avisar(noCabe(id));
+    return;
+  }
   const fuera = hermanas(id);
   pon({ carro: sumarLinea(sinCajas(ve().carro, fuera), id, 1) });
   cuadrar([...fuera, id]);
@@ -444,11 +475,27 @@ export function llevarTodo(ids: readonly string[], cambia: boolean, en?: IdEquip
     pon({ carro: base });
     cuadrar(habia);
   }
-  pon({ ...LIBRE, carro: ids.reduce((L, id) => sumarLinea(L, id, 1), base) });
-  if (en) mundo?.echarTodo(ids, en);
+  const van: string[] = [],
+    sin: string[] = [];
+  let carro = base;
+  for (const id of ids) {
+    const mas = sumarLinea(carro, id, 1);
+    (cuantos(mas, id) > cuantos(carro, id) ? van : sin).push(id);
+    carro = mas;
+  }
+  pon({ ...LIBRE, carro });
+  if (en) mundo?.echarTodo(van, en);
   else cuadrar([...habia, ...ids]);
   if (ve().mesa) {
     pon({ eligiendo: loQueFalta() }); // ya se ven llegar a la mesa
+    return;
+  }
+  if (sin.length) {
+    avisar({
+      texto: `${van.length} de ${ids.length} piezas, en tu carrito`,
+      detalle: `Por ahora no hay ${sin.map((id) => producto(id).nombre).join(" ni ")}.`,
+      accion: cambia && habia.length ? "deshacer" : "carrito",
+    });
     return;
   }
   avisar({
@@ -491,6 +538,7 @@ const loQueFalta = (): Categoria | null => {
 };
 /** En la mesa: toma esta pieza y, si ese sitio estaba vacío, pasa al siguiente tipo que falte. */
 export function elegirPieza(id: string): void {
+  if (!cabe(id)) return;
   const c = producto(id).categoria,
     habia = enCajas().some((l) => producto(l.id).categoria === c);
   reemplazar(id);
@@ -617,16 +665,63 @@ export function irAEquipo(e: IdEquipo): void {
 /** Toma el carrito, o lo deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
 export function tomarODejar(): void {
   const s = ve();
-  if (!mundo || s.ficha || s.mesa || s.fase !== "lista") return;
+  if (!mundo || s.ficha || s.mesa || s.mostrador || s.fase !== "lista") return;
   if (s.lleva) mundo.dejarCarro();
   else mundo.tomarCarro();
+}
+
+// ───────── atender la caja
+/** lo que tarda el fundido en cubrir la vista: el mismo que en estilos.css */
+const TAPA = 420;
+const tapar = (viaje: NonNullable<Estado["viaje"]>): Promise<void> => {
+  pon({ viaje });
+  return new Promise((r) => setTimeout(r, ve().ajustes.quieto ? 60 : TAPA));
+};
+/** Pasa detrás del mostrador: vienen clientes y quien visita les vende con el sistema de la tienda. */
+export async function atender(seccion: Seccion = "cobrar"): Promise<void> {
+  if (espera(() => void atender(seccion))) return;
+  const m = mundo;
+  if (!m) {
+    location.assign("./ventas/"); // sin 3D queda el sistema, que se usa igual
+    return;
+  }
+  if (ve().viaje || ve().mostrador) return;
+  pagado = false;
+  pon({ ...LIBRE });
+  await m.atender(tapar("caja"));
+  if (mundo !== m) return;
+  pon({ mostrador: true, junto: null, aviso: null });
+  turno.empezar({
+    clientes: () => m.clientes(),
+    llamar: (q, llego) => m.llamar(q, llego),
+    despedir: (q) => m.despacha(q),
+    mostrar: (L) => m.enMostrador(L),
+    pasados: (L) => m.pasados(L),
+    decir,
+    suena: (que) => (que === "pasa" ? m.sonido.lector() : que === "no" ? m.sonido.no() : m.sonido.cobra()),
+  });
+  caja.ir(seccion);
+  pon({ viaje: null });
+}
+export async function dejarDeAtender(): Promise<void> {
+  const m = mundo;
+  if (!m || !ve().mostrador || ve().viaje) return;
+  const { atendidos: n, vendido } = turno.use.getState();
+  await m.dejarDeAtender(tapar("salon"));
+  turno.parar();
+  pon({ mostrador: false, viaje: null, dice: null });
+  if (n)
+    avisar({
+      texto: `Atendiste a ${n === 1 ? "1 cliente" : `${n} clientes`}`,
+      detalle: `Por la caja pasaron ${soles(vendido)}.`,
+    });
 }
 
 // ───────── ajustes
 /** Pasa de mirar con los propios ojos a seguir a la persona desde atrás, y al revés. */
 export function cambiarVista(): void {
   const s = ve();
-  if (s.trayendo || s.mesa || s.fase !== "lista") return;
+  if (s.trayendo || s.mesa || s.mostrador || s.fase !== "lista") return;
   ajustar({ lejos: !s.lejos });
   void mundo?.verLejos(!s.lejos).then(() => {
     const { nota, equipo, charla } = ve();
@@ -692,6 +787,7 @@ export const avisosDelMundo = {
   /** El equipo soltó la gráfica: pasa al volver de otra app. Casi siempre la devuelve enseguida y la página se abre sola; si tarda, se ofrece seguir sin 3D. */
   perdido: (): void => {
     conectar(null);
+    turno.parar();
     pon({
       fase: "carga",
       avance: 0,
@@ -705,6 +801,8 @@ export const avisosDelMundo = {
       equipo: null,
       mesa: null,
       enClase: false,
+      viaje: null,
+      mostrador: false,
     });
     let queda = 8;
     const cuenta = setInterval(() => {
@@ -748,7 +846,7 @@ export const avisosDelMundo = {
   junto: (junto: IdPersona | null): void => pon({ junto }),
   saluda: (quien: IdPersona): void => {
     const s = ve();
-    if (s.panel || s.ficha || s.mesa || s.charla) return;
+    if (s.panel || s.ficha || s.mesa || s.charla || s.mostrador || s.viaje) return;
     decir(
       quien,
       quien === "asesora"
@@ -759,6 +857,8 @@ export const avisosDelMundo = {
     );
   },
   pideCarro: tomarODejar,
+  pasa: (id: string): void => void caja.pasar(id),
+  repite: (): void => turno.repetir(),
   lleva: (lleva: boolean): void => pon({ lleva }),
   pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),

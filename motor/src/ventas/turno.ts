@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { cuantos, type Linea, soles, total, unidades } from "../dinero";
-import { impide, type Pago } from "../pagos";
+import { impide, type Pago, POR_DIA } from "../pagos";
 import { type Caja, conQue, importe } from "./caja";
 import { hay, type Venta } from "./libro";
 import { porAtender } from "./resumen";
@@ -44,6 +44,7 @@ interface Opciones<Q extends string> {
   nombres: Record<Q, string>;
   consejos: readonly Consejo[];
   /** lo que un cliente puede traer hasta el mostrador */ trae(id: string): boolean;
+  /** si tiene sentido que alguien lleve todo eso a la vez */ juntos?(L: readonly Linea[]): boolean;
   azar?: () => number;
   /** para las pruebas */ espera?: (f: () => void, ms: number) => unknown;
 }
@@ -61,6 +62,9 @@ const MEDIO: Record<Pago, string> = {
   banco: "por transferencia",
   recibir: "en efectivo",
 };
+
+/** Con lo que de verdad se pagaría ese total: nadie saca de la cartera miles de soles. */
+const medio = (p: Pago, t: number): Pago => (impide(p, t) ? "tarjeta" : p === "recibir" && t > POR_DIA ? "banco" : p);
 
 /** El turno en la caja: llegan clientes de uno en uno, y cada quien paga lo que trae, pide consejo o recoge lo que pidió por la web. */
 export class Turno<Q extends string = string> {
@@ -188,9 +192,8 @@ export class Turno<Q extends string = string> {
     const vale = [...libro.catalogo.keys()].filter((id) => this.op.trae(id) && hay(d, id) > 0),
       paga = (t: number): Pick<Visita, "pago" | "da"> => {
         const p = this.azar(),
-          pago: Pago = p < 0.36 ? "recibir" : p < 0.68 ? "yape" : p < 0.84 ? "plin" : "tarjeta";
-        if (impide(pago, t)) return { pago: "tarjeta", da: 0 };
-        const B = conQue(t);
+          pago = medio(p < 0.36 ? "recibir" : p < 0.68 ? "yape" : p < 0.84 ? "plin" : "tarjeta", t),
+          B = conQue(t);
         return { pago, da: pago === "recibir" ? this.uno(B.length > 1 ? B.slice(1) : B)! : 0 };
       };
     if (this.van % 3 === 2) {
@@ -198,10 +201,12 @@ export class Turno<Q extends string = string> {
         consejo = this.uno(L);
       if (consejo) return { ...base, a: "consejo", consejo, ...paga(0) };
     }
-    const trae: Linea[] = [];
-    for (let k = 1 + Math.floor(this.azar() * 3); k > 0 && vale.length; k--) {
-      const [id] = vale.splice(Math.floor(this.azar() * vale.length), 1);
-      trae.push({ id: id!, n: Math.min(hay(d, id!), !trae.length && this.azar() < 0.4 ? 2 : 1) });
+    const trae: Linea[] = [],
+      van = (id: string, n: number): boolean => this.op.juntos?.([...trae, { id, n }]) ?? true;
+    for (let k = 1 + Math.floor(this.azar() * 3); k > 0; k--) {
+      const id = this.uno(vale.filter((x) => !cuantos(trae, x) && van(x, 1)));
+      if (!id) break;
+      trae.push({ id, n: !trae.length && this.azar() < 0.4 && hay(d, id) > 1 && van(id, 2) ? 2 : 1 });
     }
     return { ...base, a: "trae", trae, ...paga(total(trae, this.precio)) };
   }
@@ -242,7 +247,7 @@ export class Turno<Q extends string = string> {
       const trae = [{ id, n: 1 }],
         t = total(trae, this.precio);
       this.use.setState({
-        visita: { ...v, trae, pago: impide(v.pago, t) ? "tarjeta" : v.pago, da: conQue(t).at(1) ?? t },
+        visita: { ...v, trae, pago: medio(v.pago, t), da: conQue(t).at(1) ?? t },
       });
       this.e?.mostrar(trae);
       return "";
@@ -265,7 +270,7 @@ export class Turno<Q extends string = string> {
     if (listo && !this.listo) {
       this.caja.tocaCobrar();
       this.di(
-        (v.a === "consejo" ? "Perfecto, esa me llevo. " : "") +
+        (v.a === "consejo" ? "Perfecto, eso me llevo. " : "") +
           (v.pago === "recibir" ? `Pago en efectivo. Toma ${soles(v.da)}.` : COMO[v.pago]),
       );
     }

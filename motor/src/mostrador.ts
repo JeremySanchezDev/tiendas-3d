@@ -1,4 +1,4 @@
-import { type Box3, type Mesh, type Object3D, type Ray, Vector3 } from "three";
+import { Box3, type Mesh, type Object3D, type Ray, Vector3 } from "three";
 import type { Linea } from "./dinero";
 import { entraSale, lim, mezcla } from "./suave";
 
@@ -9,6 +9,7 @@ export interface Tablero {
   y: number;
   cliente: number;
   pasado: number;
+  /** son cajas: van derechas, con este aire entre una y otra, y la que no entra no se saca */ entre?: number;
 }
 interface Pieza {
   id: string;
@@ -24,7 +25,8 @@ interface Pieza {
 const DURA = 0.42,
   GUARDA = 0.75,
   _c = new Vector3(),
-  _p = new Vector3();
+  _p = new Vector3(),
+  _b = new Box3();
 
 /** Lo que el cliente deja sobre el mostrador. Se toca para pasarlo por el lector, y al pagar se lo lleva. */
 export class Mostrador {
@@ -36,20 +38,23 @@ export class Mostrador {
     private readonly tablero: Tablero,
     private readonly crea: (id: string, i: number) => Mesh | null,
   ) {}
-  /** Cuánto ocupa a lo ancho. Las hojas pueden rozarse; las macetas no. */
+  /** Cuánto ocupa a lo ancho: una caja, todo su ancho. Las hojas pueden rozarse; las macetas no. */
   private ancho(m: Mesh): number {
     const g = m.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     const b = g.boundingBox as Box3;
-    return lim((b.max.x - b.min.x) * 0.72, 0.16, 0.4);
+    return this.tablero.entre ? b.max.x - b.min.x + this.tablero.entre : lim((b.max.x - b.min.x) * 0.72, 0.16, 0.4);
   }
   poner(lineas: readonly Linea[]): void {
     this.vaciar();
     const T = this.tablero;
+    let queda = T.entre ? T.x1 - T.x0 : Infinity;
     for (const { id, n } of lineas)
       for (let i = 0; i < n; i++) {
         const m = this.crea(id, i);
         if (!m) continue;
+        queda -= this.ancho(m);
+        if (queda < -1e-6) return this.reparte();
         m.castShadow = m.receiveShadow = true;
         this.casa.add(m);
         this.L.push({
@@ -64,7 +69,12 @@ export class Mostrador {
           seVa: false,
         });
       }
-    const W = this.L.map((q) => this.ancho(q.m)),
+    this.reparte();
+  }
+  /** En fila y centradas. */
+  private reparte(): void {
+    const T = this.tablero,
+      W = this.L.map((q) => this.ancho(q.m)),
       total = W.reduce((a, b) => a + b, 0),
       k = Math.min(1, (T.x1 - T.x0) / (total || 1));
     let x = (T.x0 + T.x1) / 2 - (total * k) / 2;
@@ -72,7 +82,7 @@ export class Mostrador {
       x += (W[i]! * k) / 2;
       q.a.set(x, T.y, T.cliente + (i % 2 ? -0.04 : 0.04));
       q.de.copy(q.a).add(_c.set(0, 0.18, -0.34)); // sale de las manos del cliente
-      q.m.rotation.y = i * 2.1;
+      q.m.rotation.y = T.entre ? (i % 2 ? 0.05 : -0.04) : i * 2.1;
       this.pon(q);
       x += (W[i]! * k) / 2;
     });
@@ -136,6 +146,17 @@ export class Mostrador {
       if (q.pasada || q.seVa || q.t < 0) continue;
       const b = q.m.geometry.boundingBox!,
         alto = b.max.y - b.min.y;
+      if (this.tablero.entre) {
+        _b.copy(b)
+          .translate(q.m.position)
+          .expandByScalar(tactil ? 0.025 : 0.006);
+        const d = r.intersectBox(_b, _p) ? _p.distanceTo(r.origin) : Infinity;
+        if (d < menos) {
+          menos = d;
+          mejor = q.id;
+        }
+        continue;
+      }
       // tres esferas a lo alto se ajustan mejor a una planta que su caja
       for (const h of [0.18, 0.5, 0.82]) {
         _c.copy(q.m.position).setY(q.m.position.y + alto * h);

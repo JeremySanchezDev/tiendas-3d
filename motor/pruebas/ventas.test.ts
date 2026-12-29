@@ -38,6 +38,24 @@ const A: Articulo[] = [
   };
 
 describe("el libro de ventas", () => {
+  it("un servicio se cobra, pero no tiene stock que mover", () => {
+    const S = new Map([
+        ...C,
+        ["armado", { id: "armado", nombre: "Armado", precio: 90, grupo: "Servicios", servicio: true }],
+      ]),
+      d = deEjemplo([...S.values()], HOY),
+      antes = hay(d, "armado"),
+      v = cumplir(d, { t: "vender", pedido: pedido({ renglones: [{ id: "armado", n: 2 }] }) }, S, HOY);
+    expect(v.r).toMatchObject({ bien: true });
+    expect(v.d!.ventas.find((x) => x.numero === "M2812-AAA")!.total).toBe(180);
+    expect(hay(v.d!, "armado")).toBe(antes);
+    expect(v.d!.movimientos.some((m) => m.id === "armado")).toBe(false);
+    const a = cumplir(v.d!, { t: "anular", numero: "M2812-AAA" }, S, HOY);
+    expect(hay(a.d!, "armado")).toBe(antes);
+    expect(cumplir(d, { t: "mover", id: "armado", n: 5, motivo: "compra" }, S, HOY).r.bien).toBe(false);
+    expect(hay(leer(JSON.stringify(v.d), S)!, "armado")).toBe(antes);
+    expect(porReponer(v.d!, S).some((x) => x.id === "armado")).toBe(false);
+  });
   it("al vender baja el stock, anota el movimiento y suma sin decimales sueltos", () => {
     const antes = base(),
       d = bien(antes, { t: "vender", pedido: pedido() });

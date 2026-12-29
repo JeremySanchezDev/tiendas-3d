@@ -21,11 +21,12 @@ import {
   cerrarPanel,
   reemplazar,
   SIN_BUSQUEDA,
+  TOPE,
   useTienda,
   verDeCerca,
 } from "../tienda";
 import { Alerta, Lupa, Mas, Tipo } from "./iconos";
-import { Cantidad, Retrato, useEquipo, VARIAS } from "./piezas";
+import { Cantidad, Quedan, Retrato, useEquipo, useHay, VARIAS } from "./piezas";
 
 /** Lo que choca con lo que ya se lleva, si choca. */
 export const pega = (p: Producto, E: readonly Producto[]): string | null => {
@@ -44,7 +45,9 @@ function Articulo({ p, choca }: { p: Producto; choca: string | null }) {
               cuantos(s.carro, l.id) > dentroDe(s.armadas, l.id),
           )?.id,
     ),
-    enMesa = useTienda((s) => !!s.mesa);
+    enMesa = useTienda((s) => !!s.mesa),
+    armadas = useTienda((s) => dentroDe(s.armadas, p.id)),
+    quedan = Math.min(TOPE, useHay(p.id)) - armadas;
   // desde la mesa se viene por una pieza: al elegirla se vuelve a ella
   const pone = (): void => {
     if (otra) reemplazar(p.id);
@@ -70,6 +73,7 @@ function Articulo({ p, choca }: { p: Producto; choca: string | null }) {
                 <span key={t}>{t}</span>
               ))}
           </span>
+          <Quedan id={p.id} />
           {choca && (
             <em>
               <Alerta />
@@ -81,11 +85,12 @@ function Articulo({ p, choca }: { p: Producto; choca: string | null }) {
       <div className="articulo-pie">
         <strong>{soles(p.precio)}</strong>
         {n ? (
-          <Cantidad n={n} minimo={0} cambia={(k) => cambiar(p.id, k)} de={p.nombre} />
+          <Cantidad n={n} minimo={0} maximo={quedan} cambia={(k) => cambiar(p.id, k)} de={p.nombre} />
         ) : otra ? (
           <button
             type="button"
             className="agregar"
+            disabled={quedan < 1}
             onClick={pone}
             aria-label={`Cambiar ${producto(otra).nombre} por ${p.nombre}`}
             title={`En lugar de ${producto(otra).nombre}`}
@@ -93,7 +98,13 @@ function Articulo({ p, choca }: { p: Producto; choca: string | null }) {
             Cambiar
           </button>
         ) : (
-          <button type="button" className="agregar" onClick={pone} aria-label={`Agregar ${p.nombre} al carrito`}>
+          <button
+            type="button"
+            className="agregar"
+            disabled={quedan < 1}
+            onClick={pone}
+            aria-label={`Agregar ${p.nombre} al carrito`}
+          >
             <Mas />
             Agregar
           </button>

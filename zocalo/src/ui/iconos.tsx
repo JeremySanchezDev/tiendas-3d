@@ -35,6 +35,11 @@ export const Menos = () => (
     <path d="M5 12h14" />
   </Trazo>
 );
+export const Registradora = () => (
+  <Trazo>
+    <path d="M4 14h16v6H4zM6 14l1.400-6h9.200L18 14M10 8V4h7v4M10 17h4" />
+  </Trazo>
+);
 export const Lupa = () => (
   <Trazo>
     <circle cx="10.500" cy="10.500" r="6" />

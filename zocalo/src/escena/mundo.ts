@@ -23,6 +23,7 @@ import { Aparcado } from "@motor/aparcado";
 import { Bucle } from "@motor/bucle";
 import { Descarga } from "@motor/descarga";
 import { Llevar } from "@motor/llevar";
+import { Mostrador } from "@motor/mostrador";
 import { asomarse, type Parada, pose } from "@motor/encuadre";
 import { apartar, descubierto, previsto } from "@motor/recuadro";
 import { TexturasCerca } from "@motor/cerca";
@@ -75,6 +76,8 @@ import {
   type Unidad,
 } from "../datos/plano";
 import { type Categoria, producto } from "../datos/productos";
+import { TABLERO } from "../datos/tablero";
+import { cabeEnCaja } from "../turno";
 import { Carrito, forma } from "./carrito";
 import { local } from "./local";
 import { type EstadoMesa, Mesa, type OrdenMesa } from "./mesa";
@@ -94,6 +97,8 @@ export interface Avisos {
   /** pulsó la tecla para tomar o dejar el carrito */ pideCarro(): void;
   /** tiene o no el carrito en las manos */ lleva(si: boolean): void;
   /** tocó el mostrador */ tocoCaja(): void;
+  /** vendiendo: tocó un producto que falta pasar */ pasa(producto: string): void;
+  /** vendiendo: tocó al cliente */ repite(): void;
   /** la persona se movió por su cuenta */ seMovio(): void;
   palanca(p: Palanca | null): void;
   /** un producto, o `equipo:` y su nombre */ senala(q: string | null): void;
@@ -164,6 +169,8 @@ const ALTO = 1.66,
   MIRA_ESTANTE = -0.24,
   /** del centro del carrito a los ojos de la persona */ PERSONA = 0.54,
   /** del centro del carrito a quien se le habla */ CHARLA = 1.13;
+/** Detrás del mostrador se mira a los lados, no a la espalda. */
+const VENTA = { giro: 1, abajo: -0.95, arriba: 0.25 };
 /** Cuánta luz deja pasar el «ojo»: en la sala, de cara a un estante y en la ficha. */
 const LUZ = { sala: 1.25, estante: 1.6, mesa: 1.65, vitrina: 1.12 };
 /** Giro con el que cada clase de pieza enseña su mejor lado en la ficha. */
@@ -227,6 +234,11 @@ export class Mundo {
   private sombraLejos: SombraViva | null = null;
   private readonly muestras = new Map<string, Unidad>();
   private vivo = true;
+  /** lo que dejan los clientes, mientras quien visita atiende la caja */ private mostrador: Mostrador | null = null;
+  /** dónde estaba antes de pasar detrás del mostrador; null si no está ahí */ private venia:
+    (Punto & { giro: number; mira: number; lejos: boolean }) | null = null;
+  private tapaCaja = { x: 0, y: 0 };
+  private readonly corre = { x: 0, y: 0 };
   private ficha: Ficha | null = null;
   private despues: (() => void) | null = null;
   private readonly vacias = new Set<number>();
@@ -322,12 +334,13 @@ export class Mundo {
       k = lim((c.aspect - 0.5) / 0.75, 0, 1),
       J = this.jugador,
       igual = J.mira === J.op.inclina;
-    c.fov = mezcla(76, 62, k);
+    c.fov = mezcla(this.venia ? 86 : 76, 62, k);
     if (this.mesa) this.mesa.base = c.fov;
     c.updateProjectionMatrix();
     J.op.inclina = mezcla(-0.13, -0.2, k);
     if (igual) J.mira = J.op.inclina;
     this.firma = "";
+    if (this.venia) this.trasCaja();
     this.acomodar();
   };
 
@@ -598,6 +611,7 @@ export class Mundo {
     if (this.carro) this.carro.quieto = si;
     if (this.mesa) this.mesa.quieto = si;
     if (this.gente) this.gente.vecinos.quieto = si;
+    if (this.mostrador) this.mostrador.quieto = si;
   }
   /** Dónde pisa la persona: detrás del carrito. */
   private parado(): [number, number] {
@@ -789,7 +803,8 @@ export class Mundo {
       rayo = (x: number, y: number): Ray => rayoDe(e.camara, x, y, e.ancho, e.alto);
     this.entrada = new Entrada(this.lienzo, {
       tocar: (x, y, tactil) => {
-        if (h.activa) h.tocar(rayo(x, y));
+        if (this.venia) this.cobrarle(rayo(x, y), tactil);
+        else if (h.activa) h.tocar(rayo(x, y));
         else this.tocar(x, y, tactil);
       },
       agarrar: (x, y, tactil) => {
@@ -811,7 +826,7 @@ export class Mundo {
           return;
         }
         if (this.vitrina.activa) this.vitrina.lanzar(vx, vy);
-        else j.lanzar(vx, vy, e.alto, e.camara.fov);
+        else if (!this.venia) j.lanzar(vx, vy, e.alto, e.camara.fov);
       },
       arrastrar: (dx, dy, x, y) => {
         if (h.activa) {
@@ -821,6 +836,10 @@ export class Mundo {
         else {
           j.mirar(dx, dy, e.alto, e.camara.fov);
           this.asomaT = 9;
+          if (this.venia) {
+            j.giro = lim(j.giro, -VENTA.giro, VENTA.giro);
+            j.mira = lim(j.mira, VENTA.abajo, VENTA.arriba);
+          }
         }
       },
       desplazar: () => {
@@ -838,7 +857,7 @@ export class Mundo {
         if (h.activa) h.acercar(Math.exp(d * 0.001));
         else if (this.vitrina.activa) this.vitrina.acercar(Math.exp(-d * 0.0011));
         else if (this.vista.activa) this.vista.alejar(Math.exp(d * 0.0011));
-        else {
+        else if (!this.venia) {
           this.seFue();
           j.empujar(d);
         }
@@ -855,6 +874,7 @@ export class Mundo {
         } else this.av.pideCerrar();
       },
       tecla: (c, repite) => {
+        if (this.venia) return c === "KeyC" || c === "KeyV";
         if (c === "KeyC") {
           if (!repite) this.av.pideCarro();
           return true;
@@ -1263,6 +1283,133 @@ export class Mundo {
       this.jugador.ir(p, { giro: frenteCaja.giro, mira: -0.2 });
     });
   }
+  // ───────── detrás del mostrador
+  /** Pasa a atender la caja: Wilmer deja su sitio y los clientes vienen de uno en uno. `tapado`: cuándo el fundido ya cubre la vista. */
+  async atender(tapado: Promise<unknown>): Promise<void> {
+    this.salirDeMesa();
+    this.yendoMesa = false;
+    this.despedir();
+    await new Promise<void>((r) => this.alCerrar(r));
+    // en un equipo modesto los clientes no habían venido todavía
+    void this.gente?.traer(["cliente", "clienta"], this.op.recursos).then(() => this.etapa.aligerar());
+    await tapado;
+    while (this.vivo && (this.llevar.cambiando || this.mesa.k > 0.002)) await siguiente();
+    if (!this.vivo) return;
+    const j = this.jugador,
+      { quieto } = this.op,
+      g = this.gente;
+    if (this.llevar.si) {
+      j.quieto = true;
+      this.dejarCarro();
+      j.quieto = quieto;
+    }
+    // el carro se queda donde está, salvo que tape el sitio del cliente
+    const c = plano.caja,
+      a = this.aparcado.p;
+    if (Math.hypot(a.x - c.x, a.z - (c.z - c.fondo / 2 - 0.45)) < 1.5) {
+      this.llevar.guardar(NIDO);
+      this.fijo = false;
+    }
+    this.venia = { ...j.p, giro: j.giro, mira: j.mira, lejos: this.vista.activa };
+    if (this.vista.activa) await this.verLejos(false);
+    this.vista.t = 0;
+    j.parar();
+    j.v.x = j.v.z = 0;
+    j.sujeto = true;
+    this.encuadre();
+    this.entrada.caminar = false;
+    this.entrada.suelta();
+    this.dejarDeSenalar();
+    this.lienzo.style.cursor = "";
+    this.asomaT = 9;
+    if (g) g.fuera = "cajero";
+    this.cartel(false);
+    this.mostrador ??= new Mostrador(this.moviles, TABLERO, (id) =>
+      cabeEnCaja(id) ? new Mesh(this.geoCaja(id), this.taller.materialCaja) : null,
+    );
+    this.mostrador.quieto = quieto;
+    this.persona?.colocar(...this.parado(), j.cuerpo);
+    this.etapa.regulador.pausa(0.8);
+    this.cuadro(0, reloj.uT.value);
+  }
+  /** Vuelve a ser cliente, donde estaba. */
+  async dejarDeAtender(tapado: Promise<unknown>): Promise<void> {
+    await tapado;
+    const q = this.venia,
+      j = this.jugador;
+    if (!this.vivo || !q) return;
+    this.venia = null;
+    this.mostrador?.vaciar();
+    if (this.gente) this.gente.fuera = null;
+    this.cartel(true);
+    this.taparCaja(0, 0);
+    this.corre.x = this.corre.y = 0;
+    this.etapa.camara.clearViewOffset();
+    this.encuadre();
+    Object.assign(j.p, { x: q.x, z: q.z });
+    j.giro = j.cuerpo = q.giro;
+    j.mira = q.mira;
+    j.sujeto = false;
+    this.entrada.caminar = true;
+    this.entrada.suelta();
+    this.lienzo.style.cursor = "";
+    this.dejarDeSenalar();
+    if (q.lejos) await this.verLejos(true, true);
+    this.persona?.colocar(...this.parado(), j.cuerpo);
+    this.etapa.regulador.pausa(0.8);
+    this.cuadro(0, reloj.uT.value);
+  }
+  /** Su sitio al vender. En vertical se pega a la pared: caben el cliente y lo que trae. */
+  private trasCaja(): void {
+    const c = plano.caja,
+      j = this.jugador,
+      k = lim((this.etapa.camara.aspect - 0.5) / 0.75, 0, 1);
+    j.p.x = c.x - 0.02;
+    j.p.z = c.z + mezcla(0.96, 0.77, k);
+    j.giro = j.cuerpo = 0;
+    j.mira = mezcla(-0.22, -0.36, k);
+  }
+  /** El código para pagar está justo donde los clientes dejan sus cajas. */
+  private cartel(si: boolean): void {
+    if (this.taller.cartel) this.taller.cartel.visible = si;
+    this.taller.sombrear();
+  }
+  private cobrarle(r: Ray, tactil: boolean): void {
+    const id = this.mostrador?.bajo(r, tactil);
+    if (id) this.av.pasa(id);
+    else if (this.gente?.apunta(r, tactil)) this.av.repite();
+  }
+  /** Los clientes que ya llegaron a la tienda. */
+  clientes(): IdPersona[] {
+    return this.gente?.clientes() ?? [];
+  }
+  llamar(q: IdPersona, llego: () => void): void {
+    this.gente?.compra(q, llego);
+  }
+  despacha(q: IdPersona): void {
+    this.gente?.seVa(q);
+  }
+  /** Lo que el cliente deja sobre el mostrador; null: se lo lleva. */
+  enMostrador(L: readonly Linea[] | null): void {
+    if (L) this.mostrador?.poner(L);
+    else this.mostrador?.entregar();
+  }
+  pasados(L: readonly Linea[]): void {
+    this.mostrador?.pasados(L);
+  }
+  /** Cuánto tapa el sistema de ventas a la derecha y abajo: la imagen se corre para centrar lo que se ve. */
+  taparCaja(x: number, y: number): void {
+    this.tapaCaja = { x, y };
+  }
+  private correrVista(dt: number): void {
+    if (!this.venia) return;
+    const q = this.corre,
+      { camara: c, ancho: W, alto: H } = this.etapa,
+      k = hacia(0.12, dt);
+    q.x = mezcla(q.x, this.tapaCaja.x / 2, k);
+    q.y = mezcla(q.y, this.tapaCaja.y / 2, k);
+    c.setViewOffset(W, H, q.x, q.y, W, H);
+  }
   verEquipo(id: IdEquipo): void {
     this.salirDeMesa();
     this.alCerrar(() => this.ponerse(this.anteEquipo(id), () => this.av.equipo(id)));
@@ -1474,6 +1621,12 @@ export class Mundo {
       if (id) this.ponerEtiqueta(_v);
       return;
     }
+    if (this.venia) {
+      const r = q && !this.entrada.pulsando ? rayoDe(c, q.x, q.y, e.ancho, e.alto) : null,
+        id = r && this.mostrador?.bajo(r);
+      this.lienzo.style.cursor = id || (r && this.gente?.apunta(r, false)) ? "pointer" : "";
+      return;
+    }
     if (!q || this.vitrina.activa || this.entrada.pulsando) {
       if (this.senalada || this.aroMeta) this.dejarDeSenalar();
       return;
@@ -1567,7 +1720,7 @@ export class Mundo {
     const e = this.etapa,
       m = Math.min(150, e.ancho / 2 - 12),
       X = (_v.x * 0.5 + 0.5) * e.ancho,
-      Y = lim((0.5 - _v.y * 0.5) * e.alto, 150, e.alto - 40),
+      Y = lim((0.5 - _v.y * 0.5) * e.alto, this.venia ? 84 : 150, e.alto - 40),
       cx = lim(X, m + 8, e.ancho - m - 8);
     G.style.transform = `translate(-50%, -100%) translate(${cx.toFixed(1)}px, ${Y.toFixed(1)}px)`;
     G.style.setProperty("--pico", `${lim(X - cx, -m + 24, m - 24).toFixed(1)}px`);
@@ -1593,12 +1746,14 @@ export class Mundo {
     this.asomar(dt);
     const h = this.mesa;
     h.vista(c, dt);
+    this.correrVista(dt);
     c.updateMatrixWorld();
     this.acostumbrar(dt);
     const arma = h.paso(dt, c);
     let cambio = this.carro.paso(dt, this.llevar.lo) || arma;
     this.fijarCarro(cambio);
     if (this.seguir(dt)) cambio = true;
+    if (this.mostrador?.paso(dt)) cambio = true;
     if (this.sueltos && this.moverSueltas(dt)) cambio = true;
     this.convivir(dt);
     this.situarPuntos();
@@ -1707,8 +1862,8 @@ export class Mundo {
         a = 0.28 * this.llevar.e;
       this.sombraLejos.dibujar(r, this.moviles, p.x + Math.sin(g) * a, 0.72, p.z + Math.cos(g) * a);
     } else {
-      const c = this.carro.grupo.position;
-      this.sombraViva.dibujar(r, this.moviles, c.x, 0.55, c.z);
+      const c = this.venia ? plano.caja : this.carro.grupo.position;
+      this.sombraViva.dibujar(r, this.moviles, c.x, this.venia ? 1.1 : 0.55, c.z);
     }
     q?.enSombra(false);
   }
@@ -1805,7 +1960,7 @@ export class Mundo {
       this.av.cerca(n);
     }
     if (this.gente) {
-      const q = this.mesa.activa ? null : this.gente.junto(p, this.jugador.cuerpo);
+      const q = this.mesa.activa || this.venia ? null : this.gente.junto(p, this.jugador.cuerpo);
       if (q !== this.vecino) {
         this.vecino = q;
         this.av.junto(q);

@@ -13,7 +13,7 @@ Se recorren caminando y funcionan de principio a fin, en computadora y en celula
 
 **Tornillo Suelto** es una tienda de computadoras para aprender a armar una PC. Las piezas son modelos reales, con las cifras de la ficha de su fabricante. Conoces qué hace cada una, tomas una clase de diez pasos y armas la tuya en la mesa: te avisa si algo no encaja y, si todo está bien, enciende. La asesoría reconoce la PC que ya tienes y dice qué conviene cambiar primero.
 
-**Se compra y se vende.** Tierra Suelta tiene su propio [sistema de ventas](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/ventas/), y se puede estar a los dos lados del mostrador. Como cliente, el pedido descuenta lo que queda de cada planta y llega al sistema. Con «Vender» pasas detrás de la caja: vienen clientes, tocas lo que traen para sumarlo, aconsejas a quien no sabe qué llevar, cobras, das vuelto y entregas los pedidos de la web, incluido el tuyo.
+**Se compra y se vende.** Cada tienda tiene su propio sistema de ventas ([Tierra Suelta](https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/ventas/), [Tornillo Suelto](https://jeremysanchezdev.github.io/tiendas-3d/tornillo-suelto/ventas/)), y se puede estar a los dos lados del mostrador. Como cliente, el pedido descuenta lo que queda de cada producto y llega al sistema. Con «Vender» pasas detrás de la caja: vienen clientes, tocas lo que traen para sumarlo, aconsejas a quien no sabe qué llevar, cobras, das vuelto y entregas los pedidos de la web, incluido el tuyo.
 
 El carrito y la carretilla solo hacen falta si quieres comprar: sin ellos se pasea con las manos libres. Los pagos son de práctica: nada se cobra y tus datos no salen del navegador. Los precios son de referencia en Perú, de diciembre de 2026: unos salen de lo que mostraban tiendas peruanas y otros son estimados. Cambian con el tiempo; para ponerlos al día se edita un solo archivo por tienda, `src/datos/precios.ts`. Es un proyecto sin relación con las marcas que aparecen; las formas 3D de sus piezas son aproximadas.
 
@@ -74,12 +74,12 @@ En «Ajustes» se cambian la calidad de imagen, el sonido y el movimiento. Donde
 
 ### El sistema de ventas
 
-Está en `motor/src/ventas` y no sabe nada del 3D ni de plantas: cada tienda le pasa sus productos y sus colores. Por eso la misma interfaz se usa dentro de la caja 3D y en su propia página, `/ventas/`.
+Está en `motor/src/ventas` y no sabe nada del 3D, ni de plantas, ni de computadoras: cada tienda le pasa sus productos y sus colores, y guarda sus ventas aparte. Por eso la misma interfaz se usa dentro de la caja 3D y en su propia página, `/ventas/`.
 
 - **Todo pasa por un libro.** Vender, reservar, entregar, anular y reponer son operaciones que se aplican enteras o no se aplican. Así no se vende lo que ya no queda y anular devuelve lo reservado.
 - **Cuatro partes:** cobrar, pedidos por preparar y entregar, productos con sus existencias, y ventas con lo vendido por día, lo que más sale y cómo pagan.
 - **Los datos viven en el navegador**, con ventas de ejemplo para que nada empiece vacío. Lo que se hace en una pestaña aparece en las demás. El guardado está detrás de una interfaz pequeña, para poder cambiarlo por una base de datos sin tocar las pantallas.
-- **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa.
+- **El turno en la caja** es otra pieza aparte (`turno.ts`): decide quién viene, qué trae y qué pide, y el 3D solo lo representa. En Tornillo Suelto nadie trae piezas que no encajan, y si recomiendas una que no va con su equipo, el cliente te dice por qué con las mismas reglas de la mesa de armado.
 
 ### Por qué va fluido
 

@@ -6,13 +6,14 @@ import { useVuelta } from "@motor/ui/foco";
 import type { Hueco } from "@motor/vitrina";
 import { enTuPc } from "../asesor/equivale";
 import { interpreta } from "../asesor/pc";
+import { dentroDe } from "../datos/armadas";
 import { costo } from "../datos/compat";
 import { equipoDe, type IdEquipo, INTRO, piezasDe } from "../datos/equipos";
 import { CATEGORIAS, datos, producto, type Producto } from "../datos/productos";
 import { resultado } from "../mesa/armado";
 import { cerrarEquipo, cerrarFicha, echar, elMundo, TOPE, useTienda, verDeCerca } from "../tienda";
 import { Cerrar, Equipo, Girar } from "./iconos";
-import { Cantidad, CORTO, ella, Encaje, LlevarTodo, Precio, Retrato, useCajas } from "./piezas";
+import { Cantidad, CORTO, ella, Encaje, LlevarTodo, Precio, Quedan, Retrato, useCajas, useHay } from "./piezas";
 
 function Comprar({ p }: { p: Producto }) {
   const carro = useCajas(),
@@ -22,7 +23,9 @@ function Comprar({ p }: { p: Producto }) {
     otra = carro.find((l) => l.id !== p.id && producto(l.id).categoria === p.categoria),
     varias = CATEGORIAS[p.categoria].tope > 1,
     cambia = !varias && !!otra && !llevas,
-    a = ella(p.categoria);
+    a = ella(p.categoria),
+    hay = useHay(p.id),
+    quedan = Math.min(TOPE, hay) - llevas - useTienda((s) => dentroDe(s.armadas, p.id));
   return (
     <div className="comprar">
       {llevas > 0 ? (
@@ -31,17 +34,21 @@ function Comprar({ p }: { p: Producto }) {
         cambia && <p className="menor">Ahora llevas {producto(otra.id).nombre}.</p>
       )}
       <div className="comprar-fila">
-        {varias && <Cantidad n={n} cambia={(k) => setN(Math.min(k, Math.max(1, TOPE - llevas)))} de={p.nombre} />}
-        <button type="button" className="principal" onClick={() => echar(p.id, n, cambia)}>
-          {cambia
-            ? `Cambiar por est${a ? "a" : "e"}`
-            : llevas && !varias
-              ? `Llevar otr${a ? "a" : "o"}`
-              : "Poner en el carrito"}
+        {varias && (
+          <Cantidad n={n} cambia={(k) => setN(Math.min(k, Math.max(1, quedan)))} maximo={quedan} de={p.nombre} />
+        )}
+        <button type="button" className="principal" disabled={quedan < 1} onClick={() => echar(p.id, n, cambia)}>
+          {!hay
+            ? "Agotado"
+            : cambia
+              ? `Cambiar por est${a ? "a" : "e"}`
+              : llevas && !varias
+                ? `Llevar otr${a ? "a" : "o"}`
+                : "Poner en el carrito"}
           {n > 1 && <span className="importe">{soles(p.precio * n)}</span>}
         </button>
       </div>
-      {cambia ? (
+      {cambia && hay > 0 ? (
         <button type="button" className="secundario" onClick={() => echar(p.id)}>
           Llevar {a ? "las" : "los"} dos
         </button>
@@ -332,6 +339,7 @@ export function FichaPlana() {
           </div>
           <div>
             <Precio de={p.precio} />
+            <Quedan id={p.id} />
             <Texto p={p} />
           </div>
         </div>

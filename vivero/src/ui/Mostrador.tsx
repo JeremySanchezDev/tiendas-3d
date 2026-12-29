@@ -1,12 +1,18 @@
 import { useEffect, useRef } from "react";
 import { alaEscena, useVuelta } from "@motor/ui/foco";
 import { Cliente, MiTurno } from "@motor/ventas/ui/Atender";
+import type { Tienda as DeVentas } from "@motor/ventas/ui/comun";
 import { Sistema } from "@motor/ventas/ui/Sistema";
 import { dejarDeAtender, elMundo, useTienda } from "../tienda";
 import { turno } from "../turno";
 import { caja } from "../ventas";
 
-const TIENDA = { nombre: "Tierra Suelta", caja, foto: (id: string): string => `./retratos/${id}.webp` };
+const TIENDA: DeVentas = {
+  nombre: "Tierra Suelta",
+  caja,
+  cosecha: true,
+  foto: (id) => `./retratos/${id}.webp`,
+};
 /** Detrás del mostrador: la tienda a un lado y su sistema de ventas al otro. */
 export function Mostrador() {
   const abierto = useTienda((s) => s.mostrador),

@@ -11,7 +11,7 @@ const MOTIVOS = [
 ] as const;
 /** Entra o sale mercadería, siempre con su motivo. */
 function Mover({ a, cerrar }: { a: Articulo; cerrar(): void }) {
-  const { caja } = useTiendaDe(),
+  const { caja, cosecha } = useTiendaDe(),
     [n, setN] = useState("10"),
     [m, setM] = useState<(typeof MOTIVOS)[number][0]>("compra"),
     [falta, setFalta] = useState(""),
@@ -39,7 +39,7 @@ function Mover({ a, cerrar }: { a: Articulo; cerrar(): void }) {
       <label>
         Motivo
         <select value={m} onChange={(e) => setM(e.target.value as typeof m)}>
-          {MOTIVOS.map(([k, t]) => (
+          {MOTIVOS.filter(([k]) => cosecha || k !== "cosecha").map(([k, t]) => (
             <option key={k} value={k}>
               {t}
             </option>
@@ -134,14 +134,16 @@ export function Productos() {
                     <Quedan id={a.id} />
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="enlace"
-                      aria-label={`Cambiar el stock de ${a.nombre}`}
-                      onClick={() => setAbre(a.id)}
-                    >
-                      Cambiar stock
-                    </button>
+                    {!a.servicio && (
+                      <button
+                        type="button"
+                        className="enlace"
+                        aria-label={`Cambiar el stock de ${a.nombre}`}
+                        onClick={() => setAbre(a.id)}
+                      >
+                        Cambiar stock
+                      </button>
+                    )}
                   </td>
                 </tr>
               ),

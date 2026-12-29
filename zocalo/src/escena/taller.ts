@@ -104,6 +104,7 @@ export class Taller {
   readonly materialCaja: Material;
   readonly materialVidrio: Material;
   /** vidrio de cada gabinete, por producto o por equipo */ readonly vidrios = new Map<string, Mesh>();
+  /** el código para pagar, de pie en el mostrador */ cartel: Mesh | null = null;
   readonly luzEquipo = new Color(1.15, 1.13, 1.08);
   private constructor(
     readonly etapa: Etapa,
@@ -301,7 +302,9 @@ export class Taller {
         etapa.perfil.aniso,
       );
     etapa.escena.add(apoyar(qr, M.x - 0.06, M.alto, M.z - 0.16, Math.PI - 0.16));
-    return new Taller(etapa, { piezas, cajas, entorno, carrito, tex }, rotulos);
+    const T = new Taller(etapa, { piezas, cajas, entorno, carrito, tex }, rotulos);
+    T.cartel = qr;
+    return T;
   }
   /** Recalcula la sombra del sol en el próximo fotograma (solo cuando algo cambia de sitio). */
   sombrear(): void {

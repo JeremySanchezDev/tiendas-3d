@@ -7,7 +7,7 @@ import type { Consejo } from "../mesa/armado";
 import { abrirAsesoria, elegir, elegirPieza, siguienteTipo, useTienda } from "../tienda";
 import { pega } from "./Catalogo";
 import { Alerta, Bien, Cerrar, Tipo } from "./iconos";
-import { CORTO, ella, Retrato, useEquipo } from "./piezas";
+import { CORTO, ella, Quedan, Retrato, useEquipo, useHay } from "./piezas";
 
 /** Qué hace cada pieza y en qué fijarse, en dos frases: lo que alguien necesita para decidir la primera vez. */
 const AYUDA: Record<Categoria, [que: string, mira: string]> = {
@@ -22,13 +22,22 @@ const AYUDA: Record<Categoria, [que: string, mira: string]> = {
 };
 
 function Opcion({ p, lleva, choca }: { p: Producto; lleva: boolean; choca: string | null }) {
+  const quedan = useHay(p.id);
   return (
     <li>
-      <button type="button" className="opcion" aria-pressed={lleva} onClick={() => elegirPieza(p.id)}>
+      <button
+        type="button"
+        className="opcion"
+        aria-pressed={lleva}
+        disabled={!lleva && !quedan}
+        onClick={() => elegirPieza(p.id)}
+      >
         <Retrato id={p.id} ancho={120} />
         <span className="opcion-texto">
           <b>{p.nombre}</b>
-          <small>{resumen(p)}</small>
+          <small>
+            {resumen(p)} <Quedan id={p.id} />
+          </small>
           {choca ? (
             <em>
               <Alerta />

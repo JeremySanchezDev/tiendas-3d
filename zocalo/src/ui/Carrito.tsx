@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Linea, soles, total, unidades } from "@motor/dinero";
-import { type Armada, gabineteDe, sueltas } from "../datos/armadas";
+import { type Armada, dentroDe, gabineteDe, sueltas } from "../datos/armadas";
 import { precioDe } from "../datos/pedido";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { consumo, faltan, revisar, una } from "../datos/compat";
@@ -16,11 +16,18 @@ import {
   loQueLleva,
   quitarArmada,
   reponer,
+  TOPE,
   useTienda,
   verOpciones,
 } from "../tienda";
 import { Alerta, Armar, Bien, Papelera, Tipo } from "./iconos";
-import { Cantidad, CORTO, Retrato, useEquipo, VARIAS } from "./piezas";
+import { Cantidad, CORTO, Quedan, Retrato, useEquipo, useHay, VARIAS } from "./piezas";
+
+/** Hasta dónde se puede subir: lo que hay en la tienda, sin contar lo que ya va armado. */
+function Cuantas({ id, ...x }: { id: string; n: number; cambia(n: number): void; de: string }) {
+  const armadas = useTienda((s) => dentroDe(s.armadas, id));
+  return <Cantidad {...x} maximo={Math.min(TOPE, useHay(id)) - armadas} />;
+}
 
 /** Cómo va la computadora que saldría de este carrito. Solo opina si parece que se está armando una. */
 function Revision() {
@@ -221,9 +228,11 @@ export function PanelCarrito() {
                       {CORTO[p.categoria]}
                       {n > 1 && `, ${soles(p.precio)} cada uno`}
                     </small>
+                    <Quedan id={id} />
                   </div>
                   <strong className="linea-importe">{soles(p.precio * n)}</strong>
-                  <Cantidad
+                  <Cuantas
+                    id={id}
                     n={n}
                     cambia={(k) => {
                       setQuitada(null);

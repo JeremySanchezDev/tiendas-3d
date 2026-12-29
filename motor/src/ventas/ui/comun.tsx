@@ -9,6 +9,7 @@ export interface Tienda {
   nombre: string;
   caja: Caja;
   foto(id: string): string;
+  /** parte de lo que vende sale de su propia tierra */ cosecha?: true;
 }
 const Contexto = createContext<Tienda | null>(null);
 export const DeTienda = Contexto.Provider;
@@ -108,6 +109,7 @@ export function Foto({ id }: { id: string }) {
 /** Cuántos quedan. Con pocos o ninguno lo dice también con un dibujo, no solo con color. */
 export function Quedan({ id }: { id: string }) {
   const n = hay(useDatos(), id);
+  if (useTiendaDe().caja.libro.catalogo.get(id)?.servicio) return <span className="v-quedan">Servicio</span>;
   return (
     <span className="v-quedan" data-poco={n <= POCO} data-nada={!n}>
       {n <= POCO && Icono.alerta}

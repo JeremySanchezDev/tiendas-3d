@@ -11,7 +11,6 @@ import {
   GRATIS_DESDE,
   limpiar,
   mensaje,
-  numeroPedido,
   SIN_DATOS,
   validar,
 } from "../src/datos/pedido";
@@ -89,10 +88,6 @@ describe("pedido", () => {
         ),
       ).length,
     ).toBeLessThan(4000);
-  });
-  it("número de pedido legible", () => {
-    expect(numeroPedido(new Date(2026, 11, 5), () => 0)).toBe("Z0512-AAA");
-    expect(numeroPedido(new Date(2026, 0, 31), () => 0.9999)).toMatch(/^Z3101-[A-Z]{3}$/);
   });
 });
 describe("lo que pasa del carrito a la mesa", () => {

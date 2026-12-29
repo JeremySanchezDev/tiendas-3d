@@ -3749,3 +3749,90 @@ kbd {
     height: 100%;
   }
 }
+
+/* ───────── detrás del mostrador */
+.barra[data-vende="true"] {
+  display: none;
+}
+.mostrador {
+  position: fixed;
+  z-index: 6;
+  inset: 0 0 0 auto;
+  width: clamp(24rem, 34vw, 31rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--papel);
+  box-shadow: var(--sombra);
+}
+.quedan {
+  font-size: 0.93rem;
+  font-weight: 700;
+  color: var(--error);
+  white-space: nowrap;
+}
+.agregar:disabled {
+  background: var(--panel);
+  color: var(--tinta-2);
+  cursor: not-allowed;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .mostrador {
+    inset: auto 0 0;
+    width: auto;
+    height: 56dvh;
+    border-radius: 6px 6px 0 0;
+    overflow: clip;
+  }
+  .mostrador .v-cliente {
+    min-height: 4.4rem;
+    padding-block: 0.55rem;
+  }
+  /* lo que dice ya se lee en la caja, justo debajo de su cara */
+  :root:has(.mostrador) .globo {
+    display: none;
+  }
+}
+.opcion:disabled {
+  cursor: not-allowed;
+}
+.opcion:disabled :is(.retrato, strong) {
+  opacity: 0.5;
+}
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--tinta);
+  color: #fff;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s 0.4s;
+}
+.velo[data-cubre="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.4s ease;
+}
+.velo[data-quieto="true"] {
+  transition-duration: 0.05s;
+}
+.velo p {
+  font-size: clamp(1.6rem, 4.6vw, 2.4rem);
+  font-weight: 780;
+  letter-spacing: -0.014em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.velo span {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}

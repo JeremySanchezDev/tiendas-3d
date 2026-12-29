@@ -1,6 +1,6 @@
 import { total } from "../dinero";
-import { type Pago, PAGOS } from "../pagos";
-import { type Articulo, type Datos, type Estado, numeroLibre, VACIO, type Venta } from "./libro";
+import { impide, type Pago, PAGOS } from "../pagos";
+import { type Articulo, type Datos, type Estado, numeroLibre, stockDe, VACIO, type Venta } from "./libro";
 
 const NOMBRES = [
     "Rosa Quispe",
@@ -48,7 +48,9 @@ export function deEjemplo(catalogo: readonly Articulo[], ahora: number): Datos {
           return { id, n: precio < 60 ? ent(1, 3) : 1, precio };
         }),
         web = az() < 0.35,
-        pago = uno(FORMAS),
+        suma = total(renglones, (id) => renglones.find((r) => r.id === id)!.precio),
+        medio = uno(FORMAS),
+        pago = impide(medio, suma) ? "tarjeta" : medio,
         estado: Estado = "entregada";
       if (cuando > ahora) continue;
       ventas.push({
@@ -58,7 +60,7 @@ export function deEjemplo(catalogo: readonly Articulo[], ahora: number): Datos {
         cliente: uno(NOMBRES),
         renglones,
         envio: 0,
-        total: total(renglones, (id) => renglones.find((r) => r.id === id)!.precio),
+        total: suma,
         pago,
         detalle: pago === "recibir" ? "Efectivo" : PAGOS[pago].nombre,
         cobrada: true,
@@ -76,7 +78,7 @@ export function deEjemplo(catalogo: readonly Articulo[], ahora: number): Datos {
   });
   return {
     v: 1,
-    stock: Object.fromEntries(catalogo.map((a, i) => [a.id, i % 9 === 4 ? ent(2, 4) : ent(8, 24)])),
+    stock: Object.fromEntries(catalogo.map((a, i) => [a.id, stockDe(a, i % 9 === 4 ? ent(2, 4) : ent(8, 24))])),
     ventas,
     movimientos: [],
   };
