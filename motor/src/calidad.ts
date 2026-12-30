@@ -12,6 +12,20 @@ export interface Perfil {
   nombre: Exclude<Nivel, "auto">;
 }
 
+/** Brillos, bruma, reflejos y contraluz: se ven si la persona los quiere y el equipo no va en calidad baja. */
+export const efectos = { value: 1 };
+const fx = { quiere: true, equipo: true };
+export function ponerEfectos(x: Partial<typeof fx>): void {
+  Object.assign(fx, x);
+  efectos.value = fx.quiere && fx.equipo ? 1 : 0;
+}
+
+/** Cuántos cuadros por segundo se dibujan como mucho: 60 de serie; 30 ahorra batería y calor. */
+export const ritmo = { tope: 60 };
+/** Gráficas de celular de hace años, que con la calidad media se arrastran. */
+export const graficaCorta = (nombre: string): boolean =>
+  /mali-(4|t[0-9])|adreno \(tm\) [345]\d\d|powervr (sgx|rogue g[e6])|videocore/i.test(nombre);
+
 /** ¿Puede este navegador con la tienda en 3D? */
 export function hay3D(): boolean {
   if (!("DecompressionStream" in globalThis) || typeof WebAssembly !== "object") return false;
@@ -34,13 +48,20 @@ export function esTactil(): boolean {
   return matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 }
 
-export function elegirPerfil(nivel: Nivel, sinTarjeta = false): Perfil {
+export function elegirPerfil(nivel: Nivel, sinTarjeta = false, corta = false): Perfil {
   const nav = navigator as Navigator & { deviceMemory?: number },
     // Brave responde una cifra al azar para que no se reconozca el equipo: no sirve para elegir
     mem = "brave" in nav ? 8 : (nav.deviceMemory ?? 8),
     tactil = esTactil(),
+    nucleos = nav.hardwareConcurrency || 8,
     n: Perfil["nombre"] =
-      nivel !== "auto" ? nivel : sinTarjeta || mem <= 2 ? "baja" : tactil || mem <= 4 ? "media" : "alta";
+      nivel !== "auto"
+        ? nivel
+        : sinTarjeta || mem <= 2 || nucleos <= 2 || (tactil && corta)
+          ? "baja"
+          : tactil || corta || mem <= 4 || nucleos <= 4
+            ? "media"
+            : "alta";
   const base = { tactil, nombre: n, ligera: n !== "alta" || tactil };
   if (n === "alta")
     return {

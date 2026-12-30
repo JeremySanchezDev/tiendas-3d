@@ -4,7 +4,7 @@ import type { Punto } from "@motor/choques";
 import type { Selector } from "@motor/seleccion";
 import type { IdNota } from "../datos/notas";
 import type { IdPersona } from "../datos/personas";
-import { CABALLITO, plano, type Mesa, type Unidad } from "../datos/plano";
+import { CABALLITO, plano, PORTADA, esMuestra, type Mesa, type Tomable } from "../datos/plano";
 
 /** Muebles que tapan el piso y las plantas de detrás. */
 interface Bloque {
@@ -19,15 +19,18 @@ interface Bloque {
   nota?: IdNota;
 }
 export type Bajo =
-  | { que: "planta"; unidad: Unidad }
-  | { que: "mesa"; mesa: Mesa; x: number }
+  | { que: "planta"; unidad: Tomable }
+  | { que: "mesa"; mesa: Mesa; x: number; z: number }
   | { que: "caja" }
   | { que: "persona"; quien: IdPersona }
   | { que: "carro" }
+  /** algo que ya va en la carretilla */ | { que: "llevada"; producto: string }
   | { que: "huerto"; z: number }
   | { que: "nota"; nota: IdNota }
   | { que: "piso"; p: Punto }
   | { que: "nada" };
+/** Lo apuntado y a cuántos metros de la cámara le da el rayo. */
+export type Apuntado = Bajo & { t: number };
 
 const bloque = (
   q: { x: number; z: number; ancho: number; fondo: number; alto: number },
@@ -42,31 +45,19 @@ const bloque = (
   que,
   ...(mesa ? { mesa } : {}),
 });
-const C = plano.canal,
-  K = plano.decoracion.find((d) => d.planta === "clarin")!,
+const K = plano.decoracion.find((d) => d.planta === "clarin")!,
   J = plano.jardin,
   H = CABALLITO,
   TK = plano.decoracion.find((d) => d.planta === "tela_kene")!,
   TI = plano.decoracion.find((d) => d.planta === "tinaja")!,
   TO = plano.decoracion.find((d) => d.planta === "totora")!,
-  A = plano.andenes,
-  S = plano.sala,
-  HUERTO = A.bancal.z + 0.12;
+  S = plano.sala;
 const BLOQUES: Bloque[] = [
   ...plano.mesas.map((m) => bloque(m, "mesa", m)),
   bloque(plano.caja, "caja"),
   bloque(plano.trasplante, "otro"),
   { x0: J.x0, x1: J.x1, y1: 1.1, z0: J.z0, z1: J.z1, que: "otro" },
-  ...A.gradas.map((g): Bloque => ({ x0: g.x, x1: S.x1, y1: g.alto + 0.5, z0: -A.z, z1: A.z, que: "otro" })),
-  /* el bancal se toca también en sus matas */ {
-    x0: A.gradas[0]!.x - 0.06,
-    x1: A.gradas[1]!.x,
-    y1: 1.15,
-    z0: -HUERTO,
-    z1: HUERTO,
-    que: "huerto",
-  },
-  { x0: C.x0 - 0.04, x1: C.x1 + 0.1, y1: C.alto + 0.16, z0: C.z0, z1: C.z1, que: "nota", nota: "canal" },
+  ...PORTADA.esquinas.map(({ x0, x1, z0, z1 }): Bloque => ({ x0, x1, z0, z1, y1: 0.78, que: "otro" })),
   /* el clarín cuelga con su caja y su flauta detrás del mostrador */ {
     x0: K.x - 1.75,
     x1: K.x + 1.75,
@@ -151,11 +142,11 @@ function choca(r: Ray, b: Bloque): number {
 export function apuntar(
   r: Ray,
   sel: Selector,
-  unidades: readonly Unidad[],
+  unidades: readonly Tomable[],
   tactil: boolean,
   gente: { quien: IdPersona; t: number } | null = null,
   carro: Aparcado | null = null,
-): Bajo {
+): Apuntado {
   const a = sel.lanza(r, tactil ? 0.02 : 0, 16);
   let t = Infinity,
     b: Bloque | null = null;
@@ -167,15 +158,19 @@ export function apuntar(
     }
   }
   const piso = r.direction.y < -0.02 ? -r.origin.y / r.direction.y : Infinity;
-  if (gente && gente.t < Math.min(t, piso, a?.t ?? Infinity)) return { que: "persona", quien: gente.quien };
-  if (a && (a.exacto || a.t < t + 0.25)) return { que: "planta", unidad: unidades[a.id]! };
-  if (b && t < piso) {
-    if (b.que === "caja" || b.que === "carro") return { que: b.que };
-    if (b.que === "huerto") return { que: "huerto", z: r.origin.z + r.direction.z * t };
-    if (b.nota) return { que: "nota", nota: b.nota };
-    return b.mesa ? { que: "mesa", mesa: b.mesa, x: r.origin.x + r.direction.x * t } : { que: "nada" };
+  if (gente && gente.t < Math.min(t, piso, a?.t ?? Infinity)) return { que: "persona", quien: gente.quien, t: gente.t };
+  if (a) {
+    const u = unidades[a.id]!;
+    /* las sembradas tienen hojas anchas: solo cuentan si se señala una, y no a través de una pieza del recorrido */
+    if (esMuestra(u) ? (a.exacto || tactil) && !(b?.nota && a.t > t + 0.6) : a.exacto || a.t < t + 0.25) return { que: "planta", unidad: u, t: a.t };
   }
-  if (piso > 32) return { que: "nada" };
+  if (b && t < piso) {
+    if (b.que === "caja" || b.que === "carro") return { que: b.que, t };
+    if (b.que === "huerto") return { que: "huerto", z: r.origin.z + r.direction.z * t, t };
+    if (b.nota) return { que: "nota", nota: b.nota, t };
+    return b.mesa ? { que: "mesa", mesa: b.mesa, x: r.origin.x + r.direction.x * t, z: r.origin.z + r.direction.z * t, t } : { que: "nada", t };
+  }
+  if (piso > 32) return { que: "nada", t: Infinity };
   const p = { x: r.origin.x + r.direction.x * piso, z: r.origin.z + r.direction.z * piso };
-  return p.x > S.x0 && p.x < S.x1 && p.z > S.z0 && p.z < S.z1 ? { que: "piso", p } : { que: "nada" };
+  return p.x > S.x0 && p.x < S.x1 && p.z > S.z0 && p.z < S.z1 ? { que: "piso", p, t: piso } : { que: "nada", t: piso };
 }

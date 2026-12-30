@@ -53,6 +53,17 @@ export class Campo {
     this.base = this.alto.slice();
     this.sucio = [0, 0, na - 1, nb - 1];
   }
+  /** Le da otra forma: vuelve a su nivel de siempre, sin agua ni nada cavado. */
+  rehacer(perfil: (a: number, b: number) => number): void {
+    const { na, nb } = this;
+    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) this.base[j * na + i] = perfil(i * this.da, j * this.db);
+    this.alto.set(this.base);
+    this.agua.fill(this.ambiente);
+    this.suelta.fill(0);
+    this.techo.fill(1);
+    this.viva = [];
+    this.sucio = [0, 0, na - 1, nb - 1];
+  }
   /** 0 en el borde del terreno y 1 a cinco centímetros: el borde no sube ni baja, y así no se abre un hueco con la tierra de al lado. */
   private orilla(i: number, j: number): number {
     return Math.min(1, Math.min(i, this.na - 1 - i) * this.da * 20, Math.min(j, this.nb - 1 - j) * this.db * 20);
@@ -262,7 +273,7 @@ export class Campo {
 
   /** Avanza el tiempo: la tierra empinada se desliza (la mojada aguanta más) y el agua se va secando. */
   paso(dt: number, secado = 1): void {
-    const { na, nb, alto, agua } = this;
+    const { na, nb, alto, agua, base } = this;
     for (const v of this.viva) {
       v.t -= dt;
       let movio = 0;
@@ -275,29 +286,31 @@ export class Campo {
           for (let i = i0; i <= i1; i++) {
             const k = j * na + i,
               tal = 0.84 + 0.4 * agua[k]!,
-              h = alto[k]!;
-            let e = h - alto[k + 1]! - tal * this.da;
+              h = alto[k]!,
+              /* una cuesta o un muro que ya estaba no se derrumba solo */
+              q = base[k]!;
+            let e = h - alto[k + 1]! - Math.max(tal * this.da, q - base[k + 1]!);
             if (e > 0) {
               e *= 0.24;
               alto[k]! -= e;
               alto[k + 1]! += e;
               movio += e;
             }
-            e = h - alto[k - 1]! - tal * this.da;
+            e = h - alto[k - 1]! - Math.max(tal * this.da, q - base[k - 1]!);
             if (e > 0) {
               e *= 0.24;
               alto[k]! -= e;
               alto[k - 1]! += e;
               movio += e;
             }
-            e = h - alto[k + na]! - tal * this.db;
+            e = h - alto[k + na]! - Math.max(tal * this.db, q - base[k + na]!);
             if (e > 0) {
               e *= 0.24;
               alto[k]! -= e;
               alto[k + na]! += e;
               movio += e;
             }
-            e = h - alto[k - na]! - tal * this.db;
+            e = h - alto[k - na]! - Math.max(tal * this.db, q - base[k - na]!);
             if (e > 0) {
               e *= 0.24;
               alto[k]! -= e;
@@ -500,7 +513,7 @@ export class Tierra {
     g.setIndex(this.grueso);
     g.boundingSphere = new Sphere(
       new Vector3(op.x + c.fondo / 2, op.y, op.z + c.largo / 2),
-      Math.hypot(c.largo, c.fondo) / 2 + 0.15,
+      Math.hypot(c.largo, c.fondo) / 2 + 0.4,
     );
     this.malla = new Mesh(g, materialTierra(op, this.aro));
     this.malla.receiveShadow = true;

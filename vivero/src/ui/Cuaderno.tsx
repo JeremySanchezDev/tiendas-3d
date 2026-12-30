@@ -9,7 +9,7 @@ import {
   seConoce,
 } from "../datos/conocer";
 import type { Cultivo } from "../huerto/parcela";
-import { cerrarPanel, conocer, darPista, irASembrar, useTienda } from "../tienda";
+import { abrirPanel, cerrarPanel, conocer, darPista, irASembrar, useTienda } from "../tienda";
 import { Dialogo } from "@motor/ui/Dialogo";
 import { Retrato } from "./piezas";
 
@@ -96,6 +96,11 @@ export function PanelCuaderno() {
         {!plana && quedan && (
           <button type="button" className="secundario" onClick={darPista}>
             Buscar con una pista
+          </button>
+        )}
+        {!plana && (
+          <button type="button" className="enlace" onClick={() => abrirPanel("meta")}>
+            Ver mi meta
           </button>
         )}
       </div>

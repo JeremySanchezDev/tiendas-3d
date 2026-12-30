@@ -63,7 +63,7 @@ const CONCEPTOS: Dato[] = [
   d("riego", "regar cada dias cuando agua frecuencia dedo", TRUCO),
   d(
     "hojas amarillas",
-    "planta enferma caidas tristes amarillean problema",
+    "planta enferma caen caidas amarillas tristes amarillean problema",
     "Lo más común es agua de más. Toca la tierra: si está mojada, deja de regar, vacía el plato y corta las hojas amarillas, que ya no reverdecen.",
   ),
   d(
@@ -179,21 +179,45 @@ export const VOCES: Record<IdPersona, Voz> = {
     cansa: "Uf, regué todo el vivero y estoy molida. Te respondo cortito.",
   },
   cajero: {
-    soy: "Soy Saúl y estoy en la caja: soy un personaje de este vivero. Te cuento de precios, pagos y envíos.",
+    soy: "Soy el cajero, un personaje de este vivero. Te cuento de precios, pagos y envíos.",
     vida: "Tranquilo y bromista. Eres hincha del fútbol, tomas emoliente por las mañanas y tu suculenta de la caja se llama Vuelto.",
     nose: `Ahí no te puedo ayudar. Pregúntame ${TEMAS}.`,
     cansa: "Perdona, vengo de cargar macetas y ando corto de aire. Voy al grano.",
   },
   cliente: {
-    soy: "Soy Adrián, un personaje de este vivero. Busco mi primera planta y algo he aprendido.",
+    soy: "Soy un cliente, un personaje de este vivero. Busco mi primera planta y algo he aprendido.",
     vida: "Curioso y algo despistado. Te acabas de mudar solo, cocinas a medias y ya se te murió un cactus por regarlo de más.",
     nose: `Uy, de eso no sé. Si es ${TEMAS}, quizá sí.`,
     cansa: "Ya me mareé de tanto mirar plantas. Te digo lo que recuerdo.",
   },
   clienta: {
-    soy: "Soy Julia, un personaje de este vivero. Tengo el balcón lleno de macetas.",
+    soy: "Soy una clienta, un personaje de este vivero. Tengo el balcón lleno de macetas.",
     vida: "Conversadora y detallista. Pasas las tardes en tu balcón con música criolla y tu gata Canela, que duerme entre las macetas.",
     nose: `De eso no sabría decirte. Pregúntame ${TEMAS}.`,
     cansa: "Me quedé pensando en mis macetas y me distraje. Te cuento lo que sé.",
+  },
+  senor: {
+    soy: "Soy un cliente, un personaje de este vivero. Estoy arreglando mi patio con mis propias manos.",
+    vida: "Práctico y de pocas palabras, con humor seco. Eres jubilado, arreglas todo tú mismo y los domingos preparas parrilla en el patio que estás plantando.",
+    nose: `De eso no sé, para qué le voy a mentir. Pregúnteme ${TEMAS}.`,
+    cansa: "Déjeme tomar aire, que vengo de cargar tierra. Le digo lo que sé.",
+  },
+  senora: {
+    soy: "Soy una clienta, un personaje de este vivero. Busco un regalo para mi hija, que recién se muda.",
+    vida: "Risueña y observadora. Tienes tres nietos, te gusta regalar cosas que duren y siempre encuentras con quién conversar.",
+    nose: `Ay, eso no lo sé. Si me preguntas ${TEMAS}, conversamos.`,
+    cansa: "Se me fue el hilo pensando en el regalo. Te cuento lo que recuerdo.",
+  },
+  senorita: {
+    soy: "Soy un personaje: trabajo en Al Cubo, la tienda de computadoras, y vengo por una planta para mi escritorio.",
+    vida: "Despierta y bromista. Asesoras en una tienda de computadoras, juegas en línea por las noches y quieres llenar de verde tu escritorio.",
+    nose: `Uy, eso no lo sé. Aquí pregúntame ${TEMAS}.`,
+    cansa: "Se me colgó el sistema un ratito. Te digo lo que tengo en memoria.",
+  },
+  joven: {
+    soy: "Soy un personaje: armo computadoras en Al Cubo y busco una planta que aguante mi escritorio.",
+    vida: "Sereno y curioso. Armas computadoras, vives solo, estás aprendiendo a cocinar y te gusta entender cómo funciona cada cosa.",
+    nose: `Ahí sí me agarraste. Pregúntame ${TEMAS}.`,
+    cansa: "Vengo de armar tres equipos seguidos y estoy lento. Te cuento lo que sé.",
   },
 };

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { cuantos, soles } from "@motor/dinero";
+import { TECLAS } from "../acciones";
+import { Tecla } from "./Accion";
 import { LUCES, MASCOTAS, producto, type Producto } from "../datos/productos";
 import { altoCm } from "../datos/plano";
 import { type Cultivo, CULTIVOS } from "../huerto/parcela";
-import { cerrarFicha, echar, deChacra, elMundo, irASembrar, TOPE, useTienda, verParte } from "../tienda";
+import { atajo, cerrarFicha, devolver, echar, deChacra, elMundo, irASembrar, TOPE, useTienda, verParte } from "../tienda";
 import { saber, seConoce } from "../datos/conocer";
 import { Cerrar, Girar, Gota, Huella, Regla, SignoLuz } from "./iconos";
 import { desliza } from "@motor/ui/desliza";
@@ -68,17 +70,26 @@ function Comprar({ p }: { p: Producto }) {
     quedan = Math.min(TOPE, hay) - llevas;
   return (
     <div className="ficha-pie comprar">
-      {llevas > 0 && <p className="menor">Ya llevas {llevas} en la carretilla.</p>}
+      {llevas > 0 && (
+        <p className="menor">
+          Ya llevas {llevas} en la carretilla.{" "}
+          <button type="button" className="enlace" onClick={() => devolver(p.id)}>
+            {llevas > 1 ? `Devolver ${p.luz ? "una" : "uno"}` : "Devolver"}
+          </button>
+        </p>
+      )}
       <div className="comprar-fila">
         <Cantidad n={n} cambia={(k) => setN(Math.min(k, Math.max(1, quedan)))} maximo={quedan} de={p.nombre} />
         <button type="button" className="principal" disabled={quedan < 1} onClick={() => echar(p.id, n)}>
           {hay ? "Poner en la carretilla" : "Agotado"}
           {n > 1 && <span className="importe">{soles(p.precio * n)}</span>}
+          {!plana && !deChacra(p.id) && <Tecla k="E" />}
         </button>
       </div>
       {!plana && (
         <button type="button" className="secundario" onClick={cerrarFicha}>
-          {deChacra(p.id) ? "Ahora no" : "Dejar en la mesa"}
+          {deChacra(p.id) ? "Ahora no" : "Dejar en su sitio"}
+          {!deChacra(p.id) && <Tecla k={TECLAS.salir} />}
         </button>
       )}
     </div>
@@ -245,6 +256,14 @@ export function Ficha() {
         data-teclado
         inert={!abierta}
         aria-labelledby="ficha-nombre"
+        onKeyDown={(e) => {
+          if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^Key[EX]$/.test(e.code)) return;
+          if ((e.target as HTMLElement).matches("input, textarea, select")) return;
+          const f = atajo(e.code);
+          if (!f) return;
+          e.preventDefault();
+          f();
+        }}
         style={franja(p)}
       >
         <button type="button" className="redondo" onClick={cerrarFicha} aria-label="Cerrar la ficha">

@@ -205,6 +205,173 @@ h2:focus {
   font-weight: 800;
   margin-left: 0.35rem;
 }
+/* con el ratón preso: el punto del centro es el cursor, y crece sobre lo que se puede usar */
+.punto {
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background: var(--papel);
+  box-shadow: 0 0 0 1.5px rgb(18 41 28 / 0.75);
+  pointer-events: none;
+  transition:
+    scale 0.14s var(--sale),
+    background 0.14s;
+}
+/* la escena ya dice qué se puede tocar con el cursor de su lienzo */
+.lienzo:has(canvas[style*="pointer"]) ~ .punto {
+  scale: 2;
+  background: #ffd977;
+}
+/* sale de donde se hizo clic y llega al centro: se ve volver, no saltar */
+:where([data-quieto="false"]) .punto {
+  animation: punto-vuelve 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes punto-vuelve {
+  from {
+    translate: var(--de-x, 0) var(--de-y, 0);
+  }
+}
+/* el cursor es el punto del centro: el otro no se ve, y nada de la página le quita la mirada al lienzo */
+[data-raton="preso"],
+[data-raton="preso"] * {
+  cursor: none !important;
+}
+[data-raton="preso"] body :not(.lienzo, .lienzo *, :has(.lienzo)) {
+  pointer-events: none;
+}
+/* una tecla dibujada, igual en todas partes */
+.tecla {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.32rem;
+  border: 1.5px solid currentColor;
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1;
+}
+/* bajo el punto: qué hace el clic y qué hace la E */
+/* abajo al centro: el punto y lo que se mira quedan libres */
+.mira {
+  position: fixed;
+  z-index: 3;
+  bottom: calc(var(--margen) + 6px + var(--seg-b));
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 0.3rem;
+  width: max-content;
+  max-width: calc(100vw - var(--margen) * 2);
+  pointer-events: none;
+}
+/* si abajo ya hay una frase, el aviso va encima */
+:root:has(.pie) .mira {
+  bottom: calc(var(--margen) + 5.4rem + var(--seg-b));
+}
+/* en una zona, al lado de la bandeja; si no cabe, encima */
+:root:has(.bandeja.chacra) .mira {
+  bottom: calc(var(--margen) + 12.5rem + var(--seg-b));
+}
+@media (min-width: 1200px) and (min-height: 561px) {
+  :root:has(.bandeja.chacra) .mira {
+    bottom: calc(var(--margen) + 6px + var(--seg-b));
+    left: calc((100vw + 35rem) / 2 + var(--margen));
+  }
+}
+@media (min-width: 1700px) and (min-height: 561px) {
+  :root:has(.bandeja.chacra) .mira {
+    left: 50%;
+  }
+}
+.mira-fila {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.8rem 0.4rem 0.55rem;
+  background: rgb(18 41 28 / 0.88);
+  color: var(--papel);
+  border-radius: var(--canto);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.mira-fila small {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.mira-fila b {
+  font-weight: 800;
+  color: #ffd977;
+  font-variant-numeric: tabular-nums;
+}
+.tecla-raton {
+  flex: none;
+  width: 1.05rem;
+  height: 1.4rem;
+}
+/* un consejo suelto: entra suave y se va solo */
+.mira-consejo {
+  font-weight: 500;
+  animation: sube 0.35s var(--sale) backwards;
+}
+.mira-consejo .teclas {
+  display: flex;
+  gap: 3px;
+}
+/* en la barra, mientras se mira con el ratón, cada dibujo cede su sitio a su tecla */
+.barra :is(button, .mi-carretilla) .tecla,
+.redondo .tecla {
+  display: none;
+}
+[data-raton="preso"] :is(.barra-botones, .redondo) svg {
+  display: none;
+}
+[data-raton="preso"] :is(.barra button, .redondo) .tecla {
+  display: inline-grid;
+}
+/* al tomar el ratón, el navegador muestra unos segundos su «Para mostrar el cursor, presiona Esc» arriba al centro.
+   No se puede mover ni quitar: los botones, que mientras tanto no se tocan, le dejan el sitio y vuelven con sus teclas */
+[data-raton="preso"] .barra-botones {
+  animation: cede-sitio 5.6s linear;
+}
+@keyframes cede-sitio {
+  0%,
+  94% {
+    opacity: 0;
+  }
+}
+[data-raton="preso"] .aviso {
+  top: calc(var(--margen) * 2 + 4.6rem + var(--seg-t));
+}
+/* fuera de ahí, junto a la palabra */
+:is(.principal, .secundario, .enlace) > .tecla {
+  margin-left: 0.15rem;
+}
+.enlace > .tecla {
+  margin-left: 0.45rem;
+  vertical-align: 0.05em;
+}
+/* con el cursor suelto se tocan: las teclas solo ocuparían sitio */
+[data-raton="libre"] :is(.sobres, .utiles) .tecla {
+  display: none;
+}
+.sobres .tecla {
+  margin-left: auto;
+}
+.utiles .tecla {
+  margin-left: 0.2rem;
+}
 .palanca {
   position: fixed;
   top: 0;
@@ -951,7 +1118,7 @@ h2:focus {
   border-radius: 6px;
   text-wrap: pretty;
 }
-/* de pie sobra poco alto: «Dejar en la mesa» ya lo hace la X o tocar fuera */
+/* de pie sobra poco alto: «Dejar en su sitio» ya lo hace la X o tocar fuera */
 @media (max-width: 759px) and (orientation: portrait) {
   .ficha .comprar > .secundario {
     display: none;
@@ -1829,27 +1996,16 @@ h2:focus {
   top: calc(var(--margen) * 2 + 2.8235rem + var(--seg-t));
   left: calc(var(--margen) + var(--seg-l));
   display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 1rem 0.6rem;
   background: var(--papel);
   border-radius: 6px;
   box-shadow: var(--sombra);
 }
-.tierras button {
-  min-height: 2.7059rem;
-  padding: 0.3rem 1rem 0.4rem;
-  font-weight: 700;
-}
-.tierras button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-.tierras button:last-child {
-  border-radius: 0 6px 6px 0;
-}
-.tierras button + button {
-  border-left: 1px solid var(--linea);
-}
-.tierras [aria-pressed="true"] {
-  background: var(--savia);
-  color: var(--papel);
+.tierras span {
+  color: var(--savia-2);
 }
 /* con sitio al costado, el centro queda libre para ver las manos y la tierra */
 @media (min-width: 1200px) and (min-height: 561px) {
@@ -1860,7 +2016,23 @@ h2:focus {
   }
   .bandeja.chacra .hacer {
     position: fixed;
-    inset: auto 0 calc(var(--margen) + 6px + var(--seg-b));
+    inset: auto 0 calc(var(--margen) + 6px + var(--seg-b)) calc(30rem + var(--margen) * 2);
+  }
+  /* mirando con el ratón la bandeja muestra sus teclas y es más ancha: el aviso se corre lo mismo */
+  [data-raton="preso"] .bandeja.chacra {
+    width: 35rem;
+  }
+  [data-raton="preso"] .bandeja.chacra .hacer {
+    left: calc(35rem + var(--margen) * 2);
+  }
+}
+/* con pantalla de sobra, justo en el centro */
+@media (min-width: 1700px) and (min-height: 561px) {
+  .bandeja.chacra .hacer {
+    left: 0;
+  }
+  [data-raton="preso"] .bandeja.chacra .hacer {
+    left: 0;
   }
 }
 .hacer {
@@ -1875,14 +2047,6 @@ h2:focus {
   padding-inline: 1.4rem;
   box-shadow: var(--sombra);
   pointer-events: auto;
-}
-.hacer kbd {
-  margin-left: 0.6rem;
-  padding: 0 0.45rem 0.05rem;
-  border: 1.5px solid currentColor;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.95rem;
 }
 .chacra .andar svg {
   flex: none;
@@ -2652,6 +2816,9 @@ h2:focus {
   grid-column: 1 / -1;
   grid-row: 2;
 }
+.cuaderno-cuenta > .enlace {
+  justify-self: start;
+}
 .cuaderno h2 {
   margin: 1.7rem 0 0.6rem;
   font-size: 1.32rem;
@@ -2811,17 +2978,24 @@ h2:focus {
 .quitar {
   grid-area: quitar;
   justify-self: end;
-  width: 2.5882rem;
-  height: 2.5882rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
+  min-height: 2.5882rem;
+  padding: 0 0.75rem 0 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  font-weight: 700;
   color: var(--savia-2);
+}
+.devolver-todo {
+  justify-self: center;
+  min-height: 2.4rem;
 }
 @media (hover: hover) {
   .quitar:hover {
     background: var(--vidrio);
-    color: var(--error);
+    color: var(--savia);
   }
 }
 .quitada {
@@ -3192,6 +3366,7 @@ h2:focus {
   .articulo,
   .pie,
   .aviso-caja,
+  .mira-fila,
   .barra-botones {
     border: 1px solid;
   }
@@ -3245,4 +3420,149 @@ h2:focus {
 /* en el sistema de ventas la marca baja un poco: el brote cabe entero */
 .v-cabeza .marca {
   margin-top: 0.5rem;
+}
+
+/* el pedido que abre una zona */
+.pedido-zona {
+  position: fixed;
+  top: 148px;
+  left: 16px;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border-left: 4px solid #c9772f;
+  background: #fff;
+  color: #1c2b22;
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+/* en la tienda no hay pestañas de tierra encima: sube a su sitio */
+:root:not(:has(.tierras)) .pedido-zona {
+  top: 80px;
+}
+
+/* elegir qué llevar de cada tierra */
+.elegir {
+  display: grid;
+  gap: 14px;
+  padding: 4px 1.25rem 1.25rem;
+}
+.elegir p {
+  margin: 0 0 6px;
+}
+.elegir progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--hoja);
+}
+.elegir-tierras {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.elegir-tierras button {
+  min-height: 44px;
+  border: 1px solid var(--borde);
+  border-bottom: 4px solid var(--tono);
+  border-radius: var(--canto);
+  background: var(--papel);
+  color: var(--savia);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.elegir-tierras [data-tierra="costa"] {
+  --tono: #c9772f;
+}
+.elegir-tierras [data-tierra="sierra"] {
+  --tono: #3b6a94;
+}
+.elegir-tierras [data-tierra="selva"] {
+  --tono: #2f7d46;
+}
+.elegir-tierras button[aria-pressed="true"] {
+  background: var(--savia);
+  border-color: var(--savia);
+  border-bottom-color: var(--tono);
+  color: var(--papel);
+}
+.elegir h3 {
+  margin: 6px 0 -8px;
+  font-size: 1rem;
+  color: var(--savia-2);
+}
+.elegir ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  column-gap: 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.elegir li small {
+  color: var(--savia-2);
+}
+.elegir li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linea);
+}
+.elegir li .retrato {
+  width: 64px;
+  height: 72px;
+  object-fit: contain;
+}
+.elegir li > span {
+  flex: 1 1 110px;
+  display: grid;
+}
+.elegir li > div {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ante una entrada cerrada */
+.ante-reja {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + var(--seg-b));
+  translate: -50% 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--canto);
+  background: var(--papel);
+  color: var(--savia);
+  box-shadow: var(--sombra);
+}
+
+/* bienvenida: a qué se viene, mientras abre */
+.bienvenida {
+  width: min(32rem, 100%);
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+}
+.bienvenida h2 {
+  margin: 0;
+  font-size: clamp(1.9rem, 6vw, 2.9rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.bienvenida p {
+  margin: 0.75rem 0 0;
+  font-size: 1.1rem;
 }

@@ -39,5 +39,10 @@ for (const [n, l] of [
   });
   t(n + "_nra", n + "_nra", "datos", l > 512 && !["ladrillo", "madera", "roca"].includes(n) ? 1024 : 512, { rdo: 2 });
 }
+// los muros de las zonas: el alfa es la altura, para el relieve
+for (const n of ["adobe", "inca", "cana"]) {
+  t(`muro_${n}_albedo`, `muro_${n}_albedo`, "colorA", 2048, { calidad: 215 });
+  t(`muro_${n}_nra`, `muro_${n}_nra`, "datos", 1024, { rdo: 2 });
+}
 fs.writeFileSync(`${T}/ktx_vivero.json`, JSON.stringify(J));
 console.log(J.length);

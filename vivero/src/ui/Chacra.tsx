@@ -2,26 +2,24 @@ import { type CSSProperties, type RefObject, useEffect, useRef } from "react";
 import { soles, total, unidades } from "@motor/dinero";
 import { desliza } from "@motor/ui/desliza";
 import { alaEscena, useVuelta } from "@motor/ui/foco";
-import { PIEZAS, tierra, TIERRAS } from "../datos/chacra";
+import { PIEZAS, tierra } from "../datos/chacra";
 import { producto } from "../datos/productos";
 import { type Cultivo, CULTIVOS } from "../huerto/parcela";
-import { cerrarNota, elMundo, irACaja, irAChacra, irAPieza, otraPieza, useTienda, volverDeChacra } from "../tienda";
+import { cerrarNota, elMundo, irACaja, irAPieza, otraPieza, useTienda, verDeZona, volverDeChacra } from "../tienda";
+import { TECLAS } from "../acciones";
+import { Tecla } from "./Accion";
 import { ACCION, COLOR } from "./Huerto";
 import { Cerrar, Flecha, Gotas, Persona } from "./iconos";
 
-/** El fundido al ir y volver: dice a dónde se va mientras se prepara. */
+/** El fundido al pasar detrás del mostrador y al volver. A las zonas se va caminando, sin él. */
 export function Velo() {
   const v = useTienda((s) => s.viaje),
     quieto = useTienda((s) => s.ajustes.quieto),
-    en: Record<"tienda" | "caja" | "salon", [string, string]> = {
-      tienda: ["De vuelta en la tienda", "Con tu cosecha en la carretilla"],
+    en: Record<"caja" | "salon", [string, string]> = {
       caja: ["Pasas detrás del mostrador", "Ahora atiendes tú"],
-      salon: ["De vuelta como cliente", "La caja queda con Saúl"],
+      salon: ["De vuelta como cliente", "La caja queda con el cajero"],
     },
-    [lugar, dice] =
-      !v || v === "tienda" || v === "caja" || v === "salon"
-        ? en[v || "tienda"]
-        : [`Camino a ${tierra(v).lugar}`, tierra(v).nombre];
+    [lugar, dice] = en[v ?? "salon"];
   return (
     <div className="velo" data-cubre={!!v} data-quieto={quieto} role="status">
       {v && (
@@ -72,19 +70,11 @@ export function Chacra() {
   };
   return (
     <>
-      <div className="tierras" role="group" aria-label="En qué tierra trabajar">
-        {TIERRAS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={t.id === c.tierra}
-            title={t.lugar}
-            onClick={() => void irAChacra(t.id)}
-          >
-            {t.nombre}
-          </button>
-        ))}
-      </div>
+      {/* solo dónde se está: las otras dos zonas siguen cerradas */}
+      <p className="tierras">
+        <b>{tierra(c.tierra).nombre}</b>
+        <span>{tierra(c.tierra).lugar}</span>
+      </p>
       {!pieza &&
         c.pide.map((m) => {
           const q = ACCION[m.etapa];
@@ -109,19 +99,20 @@ export function Chacra() {
         })}
       {!pieza && (
         <section ref={ref} className="bandeja chacra" aria-label="Chacra">
-          {(c.pieza || c.accion) && (
+          {(c.pieza || c.venta || c.accion) && (
             <div className="hacer">
               <button
                 type="button"
                 className="principal"
                 onClick={() => {
                   if (c.pieza) irAPieza(c.pieza);
+                  else if (c.venta) return verDeZona(c.tierra);
                   else elMundo()?.actuarEnChacra();
                   alaEscena();
                 }}
               >
-                {c.pieza ? `Conocer ${PIEZAS[c.pieza].corto}` : c.accion}
-                {!c.pieza && <kbd className="con-raton">E</kbd>}
+                {c.pieza ? `Conocer ${PIEZAS[c.pieza].corto}` : c.venta ? `Llevar plantas de la ${tierra(c.tierra).nombre}` : c.accion}
+                <Tecla k="E" />
               </button>
             </div>
           )}
@@ -129,7 +120,7 @@ export function Chacra() {
             <p role="status">
               {a ? (
                 <>
-                  <b>{a.texto}.</b> {a.detalle}
+                  <b>{/[.!?]$/.test(a.texto) ? a.texto : `${a.texto}.`}</b> {a.detalle}
                 </>
               ) : (
                 c.pista
@@ -140,8 +131,9 @@ export function Chacra() {
             <button type="button" className="andar" aria-pressed={!c.semilla} onClick={() => sembrar(null)}>
               <Persona />
               <span>Solo caminar</span>
+              <Tecla k="0" />
             </button>
-            {tierra(c.tierra).cultivos.map((q) => (
+            {tierra(c.tierra).cultivos.map((q, i) => (
               <button
                 key={q}
                 type="button"
@@ -154,6 +146,7 @@ export function Chacra() {
                   <span className="oculto">Sembrar </span>
                   {CULTIVOS[q].nombre}
                 </span>
+                <Tecla k={String(i + 1)} />
               </button>
             ))}
           </div>
@@ -161,14 +154,17 @@ export function Chacra() {
             <button type="button" disabled={c.riega} onClick={() => elMundo()?.abrirAgua()}>
               <Gotas />
               <span>{c.riega ? "Regando" : "Regar todo"}</span>
+              <Tecla k="R" />
             </button>
             <button type="button" onClick={() => void volverDeChacra()}>
               <Flecha />
               <span>Volver</span>
-              <span className="oculto"> a la tienda</span>
+              <span className="oculto"> al vivero</span>
+              <Tecla k={TECLAS.salir} />
             </button>
             <button type="button" className="pagar" disabled={!n} onClick={irACaja}>
               <span>Pagar</span>
+              <Tecla k={TECLAS.aviso} />
               {n > 0 && <b>{soles(total(carro, (id) => producto(id).precio))}</b>}
             </button>
           </div>

@@ -143,6 +143,9 @@ describe("el libro de ventas", () => {
     const d = bien(base(), { t: "vender", pedido: pedido() });
     expect(leer(JSON.stringify(d), C)).toEqual(d);
     for (const t of [null, "", "{", "[]", '{"v":2}', '{"v":1,"stock":{}}']) expect(leer(t, C)).toBeNull();
+    const conNuevo = new Map([...C, ["areca", { id: "areca", nombre: "Areca", precio: 45, grupo: "x", nuevo: 12 }]]);
+    expect(leer(JSON.stringify(d), conNuevo)!.stock.areca).toBe(12);
+    expect(leer(JSON.stringify({ ...d, stock: { ...d.stock, areca: 0 } }), conNuevo)!.stock.areca).toBe(0);
     const roto = { ...d, stock: { romero: "x", ajeno: 3 }, ventas: [...d.ventas, { numero: 1 }, null] };
     expect(leer(JSON.stringify(roto), C)).toMatchObject({ stock: { romero: 0, sabila: 0 }, ventas: d.ventas });
   });

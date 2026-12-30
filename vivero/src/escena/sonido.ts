@@ -109,6 +109,21 @@ export class SonidoVivero extends Sonido {
     this.rio.g.gain.setTargetAtTime(k * 0.5, c.currentTime, 0.25);
     this.rio.p.pan.setTargetAtTime(lim(pan, -1, 1) * 0.7, c.currentTime, 0.25);
   }
+  /** Hierro que gira en su bisagra: un quejido que sube al abrir y baja al cerrar. */
+  reja(abre: boolean, pan: number): void {
+    if (abre) this.pestillo(pan);
+    for (let i = 0; i < 5; i++) {
+      const f = (abre ? 430 + i * 45 : 640 - i * 45) + Math.random() * 40;
+      this.soplo({ f, hasta: f * (abre ? 1.25 : 0.8), q: 22, dura: 0.2, gana: 0.05 + Math.random() * 0.03, ataque: 0.06, cuando: 0.1 + i * 0.16 + Math.random() * 0.04, pan });
+    }
+    this.soplo({ tipo: "lowpass", f: 240, dura: 1, gana: 0.03, ataque: 0.3, pan });
+  }
+  /** El pestillo de la reja. */
+  pestillo(pan: number): void {
+    this.tonos([[1480, 0.03, 0.09], [2310, 0.02, 0.07], [3720, 0.01, 0.04]], 0, "sine", 0.96, pan);
+    this.tonos([[190, 0.07, 0.08]], 0, "sine", 0.6, pan);
+    this.soplo({ f: 2100, q: 1.2, dura: 0.03, gana: 0.05, pan });
+  }
   campana(): void {
     this.tonos([
       [1318, 0.07, 1.3],

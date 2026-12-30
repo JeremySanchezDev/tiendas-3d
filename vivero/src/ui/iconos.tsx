@@ -200,6 +200,12 @@ export const Flecha = () => (
     <path d="M14.500 5.500L8 12l6.500 6.500" />
   </Trazo>
 );
+/** De vuelta a la mesa. */
+export const Devolver = () => (
+  <Trazo>
+    <path d="M9 5 4.8 9.2 9 13.4M5 9.2h9.2a4.8 4.8 0 0 1 0 9.6H8" />
+  </Trazo>
+);
 export const Papelera = () => (
   <Trazo>
     <path d="M5 7h14M10 7V4.8h4V7M7 7l.8 12.2h8.4L17 7M10.4 10.6v5.2M13.6 10.6v5.2" />

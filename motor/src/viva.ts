@@ -8,7 +8,7 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from "three";
-import { gente, viva } from "./materiales";
+import { gente, LADO, viva } from "./materiales";
 import { mapaSombra } from "./sol";
 const SESGO = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -69,7 +69,7 @@ export class SombraViva {
   }
 }
 
-/** Sombra del sol de la gente: un mapa de cuatro cuadros, uno por persona, que siguen a cada una. */
+/** Sombra del sol de la gente: un mapa partido en cuadros, uno por persona, que siguen a cada una. */
 export class SombraGente {
   private readonly rt: WebGLRenderTarget;
   private readonly cam: OrthographicCamera;
@@ -84,7 +84,7 @@ export class SombraGente {
     const R = radio,
       c = (this.cam = new OrthographicCamera(-R, R, R, -R, 0.01, R * 4)),
       S = sol.clone().normalize();
-    this.rt = mapaSombra(lado);
+    this.rt = mapaSombra((lado / 2) * LADO);
     this.rt.scissorTest = true;
     c.lookAt(S);
     c.updateMatrixWorld();
@@ -94,7 +94,7 @@ export class SombraGente {
     );
     gente.uGenteM.value.copy(this.giro);
     gente.uGenteK.value.set(1 / (2 * R), 1 / (2 * R), 1 / (R * 4 - 0.01));
-    gente.uGentePx.value = 1 / lado;
+    gente.uGentePx.value = 2 / (lado * LADO);
     gente.uGenteMapa.value = this.rt.depthTexture;
   }
   /** Vuelve a dibujar la sombra de la persona `i`, que está en (x, z). `casa` contiene solo lo suyo. */
@@ -123,8 +123,8 @@ export class SombraGente {
       n = gente.uGenteN.value,
       v = viva.uViva.value,
       mapa = gente.uGenteMapa.value,
-      X = (i & 1) * h,
-      Y = (i >> 1) * h;
+      X = (i % LADO) * h,
+      Y = Math.floor(i / LADO) * h;
     q.viewport.set(X, Y, h, h);
     q.scissor.set(X, Y, h, h);
     r.shadowMap.needsUpdate = false;

@@ -12,6 +12,7 @@ export interface Articulo {
   grupo: string;
   /** otras palabras con que se lo busca */ busca?: string;
   /** se cobra pero no sale de ningún estante: no tiene stock */ servicio?: true;
+  /** llegó después de abrir: con cuántos entra en un libro que todavía no lo conoce */ nuevo?: number;
 }
 /** mostrador: la cobró quien atiende. web: la pidió un cliente desde la tienda. */
 export type Canal = "mostrador" | "web";
@@ -91,6 +92,8 @@ export const POCO = 4;
 const VENTAS = 400,
   MOVIMIENTOS = 600,
   MAXIMO = 999;
+/** El stock de lo que llegó después, para un libro que todavía no lo anota. */
+export const recienLlegados = (C: ReadonlyMap<string, Articulo>): Record<string, number> => Object.fromEntries([...C].flatMap(([id, a]) => (a.nuevo ? [[id, a.nuevo]] : [])));
 /** El stock con que empieza cada producto. Un servicio siempre se puede vender. */
 export const stockDe = (a: Articulo, n: number): number => (a.servicio ? MAXIMO : n);
 export const hay = (d: Datos, id: string): number => d.stock[id] ?? 0;
@@ -231,7 +234,7 @@ export function leer(t: string | null, catalogo: ReadonlyMap<string, Articulo>):
     const j = JSON.parse(t ?? "null") as Datos | null;
     if (j?.v !== 1 || typeof j.stock !== "object" || !Array.isArray(j.ventas)) return null;
     const stock: Record<string, number> = {};
-    for (const [id, a] of catalogo) stock[id] = stockDe(a, Math.max(0, Math.floor(Number(j.stock[id])) || 0));
+    for (const [id, a] of catalogo) stock[id] = stockDe(a, Math.max(0, Math.floor(Number(j.stock[id] ?? a.nuevo)) || 0));
     return {
       v: 1,
       stock,

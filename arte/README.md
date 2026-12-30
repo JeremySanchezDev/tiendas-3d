@@ -10,6 +10,8 @@ uv pip install --python entorno bpy==5.2.6 numpy scipy pillow
 uv pip install --target humanos anny==0.6.2     # solo para las personas
 ```
 
+En Windows, para no instalar nada en el sistema, todo cabe en `.blender/` (git no la mira): `uv` suelto en `.blender/uv` y, con `UV_PYTHON_INSTALL_DIR` y `UV_CACHE_DIR` apuntando ahí, el entorno en `.blender/entorno`.
+
 Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proyecto (ocupa unos 4 GB). Las variables `HILOS` y `PROCESOS` dicen cuántos núcleos usar.
 
 `plano.json`, en `src/datos` de cada tienda, es el plano: lo leen el arte y la web. Si mueves una mesa ahí, hay que volver a hornear la luz de la sala.
@@ -19,8 +21,10 @@ Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proy
 | Paso                               | Orden                                                                                                                                                                                                                                                                     |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Texturas que se repiten            | `python arte/comun/tejas.py T/tex`<br>`python arte/comun/grano.py T/tex/grano.png`<br>`python arte/comun/escanear_tierra.py T/tex maceta`, y lo mismo con `huerto` y `pirca`<br>`python arte/vivero/tela.py T/tex`<br>`python arte/vivero/exterior.py T/tex/exterior.png` |
+| Muros de las tres zonas            | `LADO=2048 python arte/vivero/muros.py T/tex [adobe\|inca\|cana]`: adobe con base de canto rodado, piedra labrada y caña amarrada                                                                                                                                           |
 | Hojas, flores y tierra             | `python arte/vivero/atlas_plantas.py T/tex`                                                                                                                                                                                                                               |
 | Plantas                            | `python arte/vivero/hornear_plantas.py T/plantas [planta…]`                                                                                                                                                                                                               |
+| Frutales, medicinales y decorativas del Perú | `python arte/vivero/peru.py T/peru [planta…]`, y después `node herramientas/empacar-peru.mjs T/peru`: traen su maceta y salen a `recursos/peru.bin` |
 | Lo que se ve de cerca              | `python arte/vivero/cerca.py T/plantas T/tex T/cerca [planta…]`                                                                                                                                                                                                           |
 | Cómo se marchitan y qué se explica | `python arte/vivero/esqueleto.py T/plantas T/esqueleto [planta…]`                                                                                                                                                                                                         |
 | Carretilla y manta                 | `python arte/vivero/carretilla.py T/carretilla.glb T/tex`<br>`python arte/vivero/manta.py T/entorno/manta.npy 4.2 1.1 0.78`                                                                                                                                               |
@@ -28,6 +32,16 @@ Abajo, `python` es el de ese entorno y `T` una carpeta de trabajo fuera del proy
 | Retratos del catálogo              | `python arte/vivero/retratos.py T/plantas T/tex T/retratos [planta…]`                                                                                                                                                                                                     |
 
 La chacra se hace aparte, porque solo se baja al ir a ella: `python arte/vivero/hornear_plantas.py T/chacra [pieza…]`, con las formas de `chacra.py`, da el cobertizo, el cerco, las matas y las piezas de cada tierra, y `python arte/vivero/panorama.py` pinta el paisaje de costa, sierra y selva. `node herramientas/empacar-chacra.mjs T/chacra` lleva las mallas a la web.
+
+El plano de la sala, con sus mesas, sus medidas y su piso, está en `vivero/plano.svg`; el que manda es `vivero/src/datos/plano.ts`.
+
+La luz del pueblo que se ve por la entrada también sale de Blender. Las casas las levanta la web con `vivero/src/escena/pueblo.ts`; si las cambias, vuelve a hornear (medio minuto):
+
+```sh
+node herramientas/pueblo.mjs sacar T
+python arte/vivero/pueblo.py T
+node herramientas/pueblo.mjs guardar T
+```
 
 De ahí a la web:
 
@@ -87,6 +101,8 @@ node herramientas/empacar-gente.mjs T zocalo asesora cajero cliente clienta
 node herramientas/empacar-gente.mjs T vivero viverista=asesora cobrador=cajero vecino=cliente vecina=clienta
 node herramientas/ktx.mjs T/ktx_gente_zocalo.json      # y ktx_gente_vivero.json
 ```
+
+Los otros cuatro visitantes del vivero (`senor`, `senora`, `senorita` y `joven`) son los de la tienda, copiados con otro nombre: `cliente`, `clienta`, `asesora` y `cajero`. Si cambias esos cuerpos, copia de nuevo su `.bin` y sus texturas.
 
 Quien visita lleva manos aparte (`comun/manos.py`), con un hueso por falange, porque en primera persona se ven a un palmo: al andar asoma la que va hacia delante, y al bajar la vista aparece el cuerpo, sin la cabeza (`motor/src/manos.ts` y `Persona.partes`). `motor/pruebas/manos.test.ts` comprueba que cuelguen, asomen de una en una y queden derechas.
 

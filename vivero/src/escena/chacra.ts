@@ -1,4 +1,5 @@
 import {
+  Box3,
   type BufferGeometry,
   Color,
   Group,
@@ -12,26 +13,28 @@ import {
   RingGeometry,
   Scene,
   type Texture,
+  Vector2,
   Vector3,
 } from "three";
+import { Aparcado } from "@motor/aparcado";
 import { circ, type Punto, rect, Suelo } from "@motor/choques";
 import { Cultivo as Matas } from "@motor/cultivo";
 import type { Etapa } from "@motor/etapa";
 import type { Pose } from "@motor/fisica";
 import { Jugador } from "@motor/jugador";
-import { VistaLejos } from "@motor/lejos";
-import type { Guia } from "@motor/llevar";
-import { gente, materialPlanta, viva } from "@motor/materiales";
+import { type Tope, VistaLejos } from "@motor/lejos";
+import { type Guia, Llevar } from "@motor/llevar";
+import { materialPlanta, viva } from "@motor/materiales";
 import type { Malla } from "@motor/paquete";
 import { Gotas, type Terreno, terron, Terrones } from "@motor/particulas";
 import type { Manija, Mano, Persona } from "@motor/persona";
-import { Propio } from "@motor/propio";
+import type { Propio } from "@motor/propio";
 import { Rejilla } from "@motor/ruta";
 import { entraSale, giro as difGiro, hacia, lim, mezcla, salida, suave } from "@motor/suave";
 import { Campo, Tierra } from "@motor/tierra";
 import { SombraViva } from "@motor/viva";
 import { type IdPieza, type IdTierra, tierra } from "../datos/chacra";
-import { CUERPO, medidas, plano } from "../datos/plano";
+import { ATRAS, CUERPO, medidas, PARQUEO, PERSONA, plano, RADIO, ZONAS } from "../datos/plano";
 import { contar, FORMA, SEMILLA } from "../huerto/formas";
 import { type Cultivo, CULTIVOS, type Etapa as EtapaMata, type Falta, type Mata, Parcela } from "../huerto/parcela";
 import type { Carretilla } from "./carretilla";
@@ -46,15 +49,19 @@ import {
   loma,
   lomo,
   type Muestra,
+  enVentaAqui,
   MUESTRAS,
   obstaculosDe,
   Paraje,
+  perfil,
+  regable,
+  sembrable,
   sembrador,
-  surcos,
   SURCOS,
   TESELA,
   topesDe,
 } from "./paraje";
+import { MEDIA_ZONA } from "../datos/plano";
 import type { SonidoVivero } from "./sonido";
 
 /** Lo que la página necesita saber mientras se está en la chacra. */
@@ -65,6 +72,7 @@ export interface EstadoChacra {
   /** lo que se puede hacer con lo que se tiene delante */ accion: string | null;
   /** las matas cercanas que piden algo */ pide: { id: number; etapa: EtapaMata; cultivo: Cultivo | null }[];
   /** pieza que cuenta algo, a un paso */ pieza: IdPieza | null;
+  /** frente a las plantas que se venden en la zona */ venta: boolean;
   /** el agua está corriendo por los surcos */ riega: boolean;
   /** alguna mata tiene sed */ sed: boolean;
 }
@@ -72,11 +80,23 @@ export interface AvisosChacra {
   cambio(e: EstadoChacra): void;
   cosecho(c: Cultivo, desde: Pose): boolean;
   falta(f: Falta): void;
+  /** se quiso usar algo que todavía no se alcanza */ lejos(): void;
   /** ya está frente a una pieza */ pieza(p: IdPieza): void;
+  /** quiere ver lo que se vende en esta zona */ venta(): void;
+  /** lo cosechado se quedó en el suelo: la carretilla no está en la zona */ quedo(c: Cultivo): void;
+  /** se quiso usar la carretilla y no está aquí */ sinCarro(): void;
 }
 export interface Prestado {
   etapa: Etapa;
   sonido: SonidoVivero;
+  /** se mira con el ratón: solo se usa lo que se alcanza */ preso(): boolean;
+  /** lo que se hace justo antes de dibujar, con la cámara ya en el vivero: la vida de la tienda sigue */ antes(c: PerspectiveCamera, dt: number): void;
+  /** la persona, si ya llegó: es la misma dentro y fuera, y vive en las medidas del vivero */ persona(): Persona | null;
+  propio: Propio;
+  /** lo que se mueve en el vivero */ moviles: Scene;
+  /** aparta las hojas al paso */ roce(x: number, z: number, dt: number): void;
+  /** la carretilla sigue a quien la lleva, o a su sitio */ moverCarro(dt: number): void;
+  /** se tomó o se dejó la carretilla */ ocupa(): void;
   carro: Carretilla;
   rec: { huerto: Map<string, Malla>; plantas: Map<string, Malla>; tex: Record<string, Texture> };
 }
@@ -112,14 +132,14 @@ interface Cesta {
   frutos: { malla: Mesh; t: number; de: Pose; a: Pose; dentro: boolean }[];
   t: number;
   /** segundos desde que se llenó */ llena: number;
+  /** se quedó en el suelo, esperando la carretilla */ suelo: boolean;
 }
-type Que = { que: "pieza"; m: Muestra } | { que: "mata"; m: Mata } | { que: "tierra" | "piso"; x: number; z: number };
+type Que = { que: "pieza"; m: Muestra } | { que: "venta"; x: number; z: number } | { que: "mata"; m: Mata } | { que: "canasta"; q: Cesta } | { que: "carro"; x: number; z: number } | { que: "tierra" | "piso"; x: number; z: number };
 
 const HOYO = 0.115,
   HONDO = 0.1,
   /** cuánto se recuesta la lampa hacia la mano derecha */ LADEA = 0.36,
   INICIO = { x: -5.1, z: 0 },
-  CARRO = { x: -4.55, z: 1.75, giro: -2.2 },
   CLAVADA = { x: -4.15, z: -1.15 },
   ESCALA_REGADERA = 1.55,
   ARRIBA = new Vector3(0, 1, 0),
@@ -136,15 +156,15 @@ const HOYO = 0.115,
   manija = (): Manija => ({ p: new Vector3(), d: new Vector3(0, -1, 0) });
 
 /**
- * La chacra: un terreno de siete por diez metros que se pisa, se cava, se siembra, se riega por surcos y se cosecha. Tiene su propia escena, con el
- * cielo de cada región, y mientras se está en ella la tienda no se dibuja. La carretilla viene y se lleva lo cosechado.
+ * La chacra: un terreno de siete por diez metros que se pisa, se cava, se siembra, se riega por surcos y se cosecha. Está dentro del vivero, detrás
+ * de su puerta: se entra y se sale caminando, y la carretilla pasa solo si alguien la empuja. Lo que se cosecha sin ella espera en el suelo.
  */
 export class Chacra {
   activa = false;
   quieto = false;
   readonly jugador: Jugador;
   readonly vista: VistaLejos;
-  readonly etiquetas = new Map<number, HTMLElement>();
+  etiquetas = new Map<number, HTMLElement>();
   private readonly escena = new Scene();
   private readonly moviles = new Scene();
   private readonly campo: Campo;
@@ -153,7 +173,6 @@ export class Chacra {
   private readonly parcelas = new Map<IdTierra, Parcela>();
   private parcela!: Parcela;
   private id: IdTierra = "costa";
-  private readonly propio = new Propio();
   private readonly sombra: SombraViva;
   private readonly planta: Material;
   private readonly materiales: Material[] = [];
@@ -165,8 +184,13 @@ export class Chacra {
   private readonly regadera: Mesh;
   private readonly marca: Mesh<RingGeometry, MeshBasicMaterial>;
   private marcaT = 1;
-  private persona: Persona | null = null;
+  private get persona(): Persona | null {
+    return this.de.persona();
+  }
   private suelo: Suelo;
+  /** la carretilla parada, en las medidas de la zona; puede estar fuera de ella */ readonly aparcado = new Aparcado(PARQUEO, { x: 900, z: 900, giro: 0 }, ATRAS);
+  llevar!: Llevar;
+  /** a dónde se quiso ir más allá de la puerta */ sigue: Punto | null = null;
   private gesto: Gesto | null = null;
   /** lo que se hará al terminar lo que tiene entre manos */ private luego: (() => void) | null = null;
   private yendo = false;
@@ -181,19 +205,16 @@ export class Chacra {
   private readonly dos: [Manija, Manija] = [manija(), manija()];
   private readonly manos: [Mano, Mano] = [mano(), mano()];
   private agarra = false;
-  private readonly guia: Guia = {
-    p: { x: CARRO.x, z: CARRO.z },
-    v: { x: 0, z: 0 },
-    cuerpo: CARRO.giro,
-    rapidez: 0,
-    w: 0,
-  };
+  /** las mismas, en las medidas del vivero */ private readonly dosF: [Manija, Manija] = [manija(), manija()];
+  private readonly manosF: [Mano, Mano] = [mano(), mano()];
+  private readonly focoF = new Vector3();
+  /** la cámara, en las medidas de la zona */ private readonly ojo = new Vector3();
   private mira: Punto | null = null;
   private apunta: Que | null = null;
   private lee: IdPieza | null = null;
-  private enTienda = 0;
   /** píxeles que tapa un panel a la izquierda y abajo: la imagen se corre la mitad */ tapa = { x: 0, y: 0 };
   private corre = { x: 0, y: 0 };
+  private corrida = false;
   private n = 0;
   private firma = "";
   private copa = "";
@@ -225,8 +246,9 @@ export class Chacra {
       map = rec.tex.suelo_huerto_albedo!,
       nra = rec.tex.suelo_huerto_nra!,
       hojas = { map: rec.tex.plantas_albedo!, nra: rec.tex.plantas_nra! };
-    this.planta = materialPlanta(hojas);
-    this.campo = new Campo(ligera ? 156 : 268, ligera ? 108 : 188, LARGO, FONDO, surcos, 0.1, 12);
+    /* las hojas se aprietan contra los muros de la zona en vez de pasarlos */
+    this.planta = materialPlanta({ ...hojas, muro: new Vector2(6.02, MEDIA_ZONA - 0.03) });
+    this.campo = new Campo(ligera ? 156 : 268, ligera ? 108 : 188, LARGO, FONDO, () => 0, 0.1, 12);
     this.tierra = new Tierra(this.campo, {
       map,
       nra,
@@ -298,17 +320,90 @@ export class Chacra {
     return m.geo;
   }
   private piso(x: number, z: number): number {
-    return enCampo(x, z) ? this.campo.altura(z - CAMPO.z0, x - CAMPO.x0) : loma(x, z);
+    return enCampo(x, z) ? this.campo.altura(z - CAMPO.z0, x - CAMPO.x0) : loma(this.id, x, z);
   }
 
   // ───────── entrar y salir
   /** Deja lista una de las tres tierras. Lo sembrado en cada una se conserva. */
-  async montar(id: IdTierra, pano: Texture): Promise<void> {
+  /** El vivero que la contiene, y cómo pasar de sus medidas a las de él. */
+  private casa: Scene | null = null;
+  readonly base = new Matrix4();
+  private inversa = new Matrix4();
+  colocar(casa: Scene, x: number, z: number, giro: number): void {
+    this.casa = casa;
+    this.escena.position.set(x, 0, z);
+    this.escena.rotation.y = giro;
+    this.escena.updateMatrix();
+    this.base.copy(this.escena.matrix);
+    this.inversa.copy(this.base).invert();
+    casa.add(this.escena);
+    /* lo suelto de la zona da sombra junto con la persona y la carretilla */
+    this.moviles.position.copy(this.escena.position);
+    this.moviles.rotation.copy(this.escena.rotation);
+    this.de.moviles.add(this.moviles);
+  }
+  /** Cuánto está girada dentro del vivero. */
+  get giro(): number {
+    return this.escena.rotation.y;
+  }
+  /** Quedó entera detrás de algo, o vuelve a asomar. */
+  asomar(si: boolean): void {
+    this.escena.visible = this.moviles.visible = si;
+  }
+  /** Lo que ocupa, en las medidas del vivero. */
+  get caja(): Box3 {
+    return new Box3(new Vector3(-6.6, -1.3, -5.7), new Vector3(6.4, 4.2, 5.7)).applyMatrix4(this.base);
+  }
+  /** Un punto del vivero, en las medidas de la zona. */
+  desde(x: number, z: number): { x: number; z: number } {
+    return new Vector3(x, 0, z).applyMatrix4(this.inversa);
+  }
+  /** Y al revés: un punto de la zona, en las del vivero. */
+  fuera(x: number, z: number): Punto {
+    const p = new Vector3(x, 0, z).applyMatrix4(this.base);
+    return { x: p.x, z: p.z };
+  }
+  /** Lo que sigue la carretilla, en las medidas del vivero. */
+  get guia(): Guia {
+    const g = this.llevar.lo,
+      p = this.fuera(g.p.x, g.p.z),
+      q = this.fuera(g.p.x + g.v.x, g.p.z + g.v.z);
+    return { p, v: { x: q.x - p.x, z: q.z - p.z }, cuerpo: g.cuerpo + this.giro, rapidez: g.rapidez, w: g.w };
+  }
+  /** ¿Está la carretilla de la puerta para adentro? */
+  get conCarro(): boolean {
+    if (this.llevar.si) return true;
+    const { p, esta } = this.aparcado;
+    return esta && p.x > -7.2 && p.x < 6.4 && Math.abs(p.z) < MEDIA_ZONA;
+  }
+  /** Dónde pisa la persona: detrás de la carretilla, si la lleva. */
+  private parado(): [number, number] {
+    const j = this.jugador;
+    return [j.p.x + Math.sin(j.cuerpo) * this.vista.atras, j.p.z + Math.cos(j.cuerpo) * this.vista.atras];
+  }
+  /** Altura del suelo para quien camina o rueda: al nivel del vivero en la puerta, y de ahí a la de la tierra sin escalón. */
+  alto(x: number, z: number): number {
+    return x < -6.2 ? 0 : this.piso(x, z) * suave(-6.2, -5.2, x);
+  }
+  private readonly pisoFuera = (x: number, z: number): number => {
+    const p = this.desde(x, z);
+    return this.alto(p.x, p.z);
+  };
+  private readonly pisaFuera = (f: number, x: number, z: number, g: number): void => {
+    const p = this.desde(x, z);
+    this.pisa(f, p.x, p.z, g - this.giro);
+  };
+  private aqui(r: Ray): Ray {
+    return r.clone().applyMatrix4(this.inversa);
+  }
+  /** `topes`: lo que tapa la cámara fuera de la zona, en las medidas de ella. */
+  async montar(id: IdTierra, pano: Texture, topes: readonly Tope[] = []): Promise<void> {
     const { etapa, rec } = this.de;
     this.soltar();
     this.id = id;
     this.paraje?.destruir();
-    this.paraje = new Paraje(id, etapa, this.escena, this.cosas.chacra, rec.tex, pano, this.planta);
+    this.paraje = new Paraje(id, etapa, this.escena, this.cosas.chacra, rec.tex, pano, this.planta, !!this.casa, rec.plantas);
+    /* los árboles con todas sus hojas aunque aún se miren desde la tienda */ if (this.casa) this.paraje.paso(new Vector3(-4, 1.6, 0));
     const mt = this.tierra.malla.material;
     mt.lightMap = this.paraje.luz;
     mt.color.copy(this.paraje.tinte);
@@ -340,12 +435,9 @@ export class Chacra {
     }
     this.parcela = P;
     this.semilla = cultivos[0]!;
-    // la tierra vuelve a sus surcos, con un montoncito al pie de cada mata
+    // la tierra toma la forma de su región, con un montoncito al pie de cada mata
     const C = this.campo;
-    C.alto.set(C.base);
-    C.agua.fill(C.ambiente);
-    C.suelta.fill(0);
-    C.techo.fill(1);
+    C.rehacer(perfil(id));
     for (const m of P.matas)
       if (m.etapa !== "hoyo") {
         C.tapar(m.a, m.b, 0.13, 1, 0.02);
@@ -357,15 +449,27 @@ export class Chacra {
     this.dibujarMatas();
     this.sombrearMatas();
     this.tierra.subir();
-    this.suelo = new Suelo(
-      LINDE,
-      [...obstaculosDe(id), rect(CARRO.x, CARRO.z, 0.95, 1.05), circ(CLAVADA.x, CLAVADA.z, 0.05)],
-      CUERPO,
+    /* pasada la puerta queda un trecho que es también del vivero: ahí se cambia de uno a otro sin que nada salte */
+    const limites = { ...LINDE, x0: -8.2, z0: -MEDIA_ZONA + 0.1, z1: MEDIA_ZONA - 0.1 },
+      paso = ZONAS.find((q) => q.id === id)!.puerta.ancho / 2,
+      fijos = [
+        ...obstaculosDe(id),
+        circ(CLAVADA.x, CLAVADA.z, 0.05),
+        ...[-1, 1].map((l) => rect(-8.2, l * (paso + 3), 2.4, 6)),
+      ],
+      j = this.jugador;
+    this.suelo = new Suelo(limites, [...fijos, ...this.aparcado.obs], CUERPO);
+    /* la rueda no entra a la tierra trabajada: la carretilla espera en el camino */
+    const con = new Suelo({ ...limites, x1: CAMPO.x0 }, fijos, RADIO);
+    Object.assign(this.vista, new VistaLejos({ ...AIRE, x0: -10.6, x1: 5.7, z0: -MEDIA_ZONA + 0.15, z1: MEDIA_ZONA - 0.15 }, [...topesDe(id), ...topes]), { activa: this.vista.activa, t: this.vista.t });
+    this.llevar = new Llevar(
+      j,
+      this.vista,
+      { suelo: this.suelo, rejilla: new Rejilla(this.suelo) },
+      { suelo: con, rejilla: new Rejilla(con) },
+      this.aparcado,
+      { persona: PERSONA, atras: ATRAS },
     );
-    const j = this.jugador;
-    j.suelo = this.suelo;
-    j.rejilla = new Rejilla(this.suelo);
-    Object.assign(this.vista, new VistaLejos(AIRE, topesDe(id)), { activa: this.vista.activa, t: this.vista.t });
     j.parar();
     j.p.x = INICIO.x;
     j.p.z = INICIO.z;
@@ -391,9 +495,9 @@ export class Chacra {
       for (let q = 0; q < (n as number); q++) {
         const a = ((k as number) + 0.5) * ENTRE + (azar() - 0.5) * 0.06,
           b =
-            (b0 as number) + q * (c === "yuca" || c === "pina" || c === "camote" ? 0.86 : 0.66) + (azar() - 0.5) * 0.12,
+            (b0 as number) + (this.id === "costa" ? 0.45 : 0) + q * (c === "yuca" || c === "pina" || c === "camote" ? 0.86 : 0.66) + (azar() - 0.5) * 0.12,
           vida = etapa === "madura" ? 1 : etapa === "sed" ? 0.5 : 0.55 + azar() * 0.25;
-        if (b < FONDO - 0.4) P.plantar(c, a, b, etapa as EtapaMata, vida);
+        if (b < FONDO - 0.4 && sembrable(this.id, a, b)) P.plantar(c, a, b, etapa as EtapaMata, vida);
       }
     });
   }
@@ -405,48 +509,34 @@ export class Chacra {
       antes = L.map((m) => m.visible);
     for (const m of L) m.visible = true;
     try {
-      await r.compileAsync(this.escena, etapa.camara);
+      await r.compileAsync(this.casa ?? this.escena, etapa.camara);
     } catch {
       /* se compilará al dibujar */
     }
     r.shadowMap.needsUpdate = true;
-    etapa.ensayar(this.escena);
+    etapa.ensayar(this.casa ?? this.escena);
+    this.sombrear();
+    this.de.carro.sucia = true;
     L.forEach((m, i) => (m.visible = antes[i]!));
   }
-  entrar(persona: Persona | null, lejos: boolean): void {
-    const { carro } = this.de;
+  /** Cruza la puerta caminando: sigue el mismo paso, la misma mirada y lo que trae en las manos. */
+  entrar(j: Jugador, llevar: Llevar, vista: VistaLejos): void {
     this.activa = true;
-    this.persona = persona;
-    if (persona) {
-      this.moviles.add(persona.grupo);
-      persona.piso = (x, z) => this.piso(x, z);
-      persona.alPisar = (f, x, z, g) => this.pisa(f, x, z, g);
-      persona.colocar(this.jugador.p.x, this.jugador.p.z, this.jugador.cuerpo);
-    }
-    this.vista.activa = this.jugador.lejos = lejos && !!persona;
-    this.vista.t = this.vista.activa ? 1 : 0;
-    this.escena.add(carro.grupo);
-    carro.fijar(true);
-    carro.lejos = 0;
-    carro.giro = CARRO.giro;
-    carro.sucia = true;
-    this.debeSol = true;
-    this.jugador.quieto = this.quieto;
+    this.jugador.seguirA(j, (x, z) => this.desde(x, z), -this.giro);
+    this.llevar.pasar(llevar.si);
+    this.vista.tomar(vista);
+    this.h = this.agacha = this.quiereAgacha = 0;
+    this.sigue = null;
+    this.firma = "";
     this.contar();
   }
-  /** Devuelve lo prestado: la persona y la carretilla vuelven a la tienda. */
+  /** Ya cruzó hacia fuera. Lo que quedó en el suelo se queda, y la carretilla también, si no la llevaba. */
   salir(): void {
     if (!this.activa) return;
     this.soltar();
     this.activa = false;
-    gente.uGenteN.value = this.enTienda;
-    this.de.etapa.camara.clearViewOffset();
-    this.corre = { x: 0, y: 0 };
     this.de.sonido.agua(false);
     if (this.persona) this.persona.piso = null;
-    this.persona = null;
-    this.de.carro.fijar(false);
-    this.de.carro.sucia = true;
     for (const e of this.etiquetas.values()) e.style.visibility = "hidden";
   }
   /** Termina de golpe lo que estuviera a medias. */
@@ -461,10 +551,12 @@ export class Chacra {
     this.quiereAgacha = this.agacha = 0;
     this.lampa.visible = this.regadera.visible = false;
     for (const q of this.cestas) {
-      this.moviles.remove(q.grupo);
-      if (this.activa) this.av.cosecho(q.c, { p: q.grupo.position.clone(), q: new Quaternion() });
+      if (q.suelo) continue;
+      for (const f of q.frutos) this.guardarFruto(q, f);
+      if (!q.frutos.length) this.moviles.remove(q.grupo);
+      else if (!this.conCarro || !this.cargar(q)) this.posar(q);
     }
-    this.cestas = [];
+    this.cestas = this.cestas.filter((q) => q.suelo);
     this.cierra = [];
     this.agua = { si: false, t: 0 };
     if (this.paraje) this.paraje.riego.visible = false;
@@ -492,24 +584,127 @@ export class Chacra {
   }
   /** Lo que haya delante: cosechar, regar o sembrar. */
   actuar(): void {
+    this.quehacer()?.hacer();
+  }
+  /** Lo que hará la E: es lo mismo que se lee en el botón. */
+  private quehacer(): { texto: string; hacer: () => void } | null {
+    if (this.gesto || this.llevar.cambiando) return null;
+    const de = (c: Cultivo | null): string => (c ? CULTIVOS[c].nombre.toLowerCase() : ""),
+      q = this.canastaCerca();
+    if (q) return { texto: `Cargar la canasta de ${de(q.c)}`, hacer: () => void this.cargar(q) };
     const m = this.delante();
-    if (m) {
-      this.atender(m);
+    if (m)
+      return {
+        texto: m.etapa === "madura" ? `Cosechar ${de(m.cultivo)}` : m.etapa === "hoyo" ? "Sembrar el hoyo" : `Regar ${de(m.cultivo)}`,
+        hacer: () => this.atender(m),
+      };
+    if (this.carroCerca()) return { texto: "Tomar la carretilla", hacer: () => this.tomarCarro() };
+    const s = this.enfrente(),
+      c = this.semilla;
+    return s && c && !this.jugador.andando ? { texto: `Sembrar ${de(c)} aquí`, hacer: () => this.sembrarEn(s.x, s.z) } : null;
+  }
+  /** Algo a un paso de quien visita, y hacia donde mira. */
+  private aUnPaso(p: Punto, lejos: number): number {
+    const [x, z] = this.parado(),
+      g = this.jugador.giro,
+      d = Math.hypot(p.x - x, p.z - z);
+    return d < lejos && (d < 0.35 || (-(p.x - x) * Math.sin(g) - (p.z - z) * Math.cos(g)) / d > 0.55) ? d : Infinity;
+  }
+  /** La canasta que espera a un paso, si hay dónde cargarla. */
+  private canastaCerca(): Cesta | null {
+    if (!this.conCarro) return null;
+    let mejor: Cesta | null = null,
+      n = 1.7;
+    for (const q of this.cestas) {
+      const d = q.suelo ? this.aUnPaso(q.grupo.position, 1.7) : Infinity;
+      if (d < n) {
+        n = d;
+        mejor = q;
+      }
+    }
+    return mejor;
+  }
+  private carroCerca(): boolean {
+    return this.llevar.guardado && this.aparcado.esta && this.aUnPaso(this.aparcado.p, 1.9) < 1.9;
+  }
+
+  /** Camina hasta la puerta; al cruzarla, el vivero sigue el paso. */
+  irse(): void {
+    this.trasGesto(() => {
+      this.lee = null;
+      this.yendo = false;
+      this.jugador.ir({ x: -6.9, z: 0 });
+    });
+  }
+
+  // ───────── la carretilla
+  tomarCarro(): void {
+    const { llevar, aparcado: a, jugador: j } = this;
+    if (llevar.si || llevar.cambiando) return;
+    /* al otro lado de la puerta hay que ir a buscarla */
+    if (a.p.x < -8 || !this.conCarro) {
+      this.av.sinCarro();
       return;
     }
-    const q = this.enfrente();
-    if (q && this.semilla) this.sembrarEn(q.x, q.z);
+    this.trasGesto(() => {
+      this.lee = null;
+      this.yendo = false;
+      this.marcar(a.asidero.x, a.asidero.z);
+      j.ir(a.asidero, { giro: a.giro }, () => {
+        if (llevar.tomar()) this.de.ocupa();
+      });
+    });
+  }
+  dejarCarro(): void {
+    if (this.llevar.dejar({ giro: this.de.carro.giro - this.giro })) this.de.ocupa();
+  }
+  /** La canasta pasa a la carretilla. Devuelve si cupo en el pedido. */
+  private cargar(q: Cesta): boolean {
+    const g = q.grupo,
+      si = this.av.cosecho(q.c, { p: g.position.clone().applyMatrix4(this.base), q: this.escena.quaternion.clone() });
+    if (!si) return false;
+    this.moviles.remove(g);
+    this.cestas = this.cestas.filter((x) => x !== q);
+    this.debeSol = true;
+    this.firma = "";
+    return true;
+  }
+  /** Se queda donde se cosechó, con su sombra, hasta que se venga por ella. */
+  private posar(q: Cesta): void {
+    q.suelo = true;
+    q.grupo.scale.setScalar(1);
+    q.grupo.traverse((o) => (o.castShadow = true));
+    this.debeSol = true;
+    this.firma = "";
+  }
+  private guardarFruto(q: Cesta, f: Cesta["frutos"][number]): void {
+    if (f.dentro) return;
+    f.dentro = true;
+    q.grupo.add(f.malla);
+    f.malla.position.copy(f.a.p);
+    f.malla.quaternion.copy(f.a.q);
   }
   /** Se mueve por su cuenta: suelta la idea de ir a algún sitio. */
   seMovio(): void {
+    this.sigue = null;
     this.yendo = false;
     this.luego = null;
     this.lee = null;
   }
+  /** La pieza que se tiene delante, si hay una a un paso. */
+  private piezaCerca(): Muestra | undefined {
+    const j = this.jugador;
+    return MUESTRAS[this.id].find((q) => Math.hypot(q.desde.x - j.p.x, q.desde.z - j.p.z) < 0.85 && Math.abs(difGiro(j.cuerpo, q.giro)) < 1.1);
+  }
+  /** Ante las plantas en venta, mirando hacia ellas. */
+  private ventaCerca(): boolean {
+    const { p, cuerpo } = this.jugador;
+    return !!this.casa && p.x < -4.9 && Math.abs(p.z) > 1.7 && Math.sin(cuerpo) > 0.45 && !this.piezaCerca();
+  }
   verPieza(id: IdPieza): void {
     const m = MUESTRAS[this.id].find((x) => x.id === id);
     if (!m) return;
-    this.trasGesto(() => {
+    this.conManos(() => {
       this.yendo = false;
       this.jugador.ir(m.desde, { giro: m.giro, mira: m.mira }, () => {
         this.lee = id;
@@ -518,12 +713,17 @@ export class Chacra {
     });
   }
   private trasGesto(f: () => void): void {
-    if (this.gesto) this.luego = f;
+    if (this.gesto || this.llevar.cambiando) this.luego = f;
     else f();
+  }
+  /** Para trabajar la tierra hacen falta las dos manos: primero deja la carretilla ahí mismo. */
+  private conManos(f: () => void): void {
+    if (this.llevar.si && !this.llevar.cambiando) this.dejarCarro();
+    this.trasGesto(f);
   }
   /** Se para donde alcanza ese punto, por el lado del que viene, y ahí hace lo suyo. */
   private ponerse(x: number, z: number, lejos: number, hacer: () => void): void {
-    this.trasGesto(() => {
+    this.conManos(() => {
       const j = this.jugador,
         w0 = Math.atan2(j.p.z - z, j.p.x - x),
         S = this.suelo;
@@ -570,7 +770,7 @@ export class Chacra {
     for (const d of [0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36]) {
       const q = P.sitio(l, b + d);
       if (typeof q === "string") falta = q;
-      else if (Math.abs(q.a - l) < 0.06) return q;
+      else if (Math.abs(q.a - l) < 0.06 && sembrable(this.id, q.a, q.b)) return q;
     }
     return falta;
   }
@@ -598,6 +798,28 @@ export class Chacra {
         mejor = { que: "pieza", m };
       }
     }
+    if (this.casa)
+      for (const q of enVentaAqui(this.id)) {
+        _v.set(q.x, 0.02, q.z);
+        _w.set(q.x, 0.6, q.z);
+        const d = Math.sqrt(r.distanceSqToSegment(_v, _w, _x)),
+          t = _x.distanceTo(r.origin);
+        if (d < 0.17 && t < menos) {
+          menos = t;
+          mejor = { que: "venta", x: q.x, z: q.z };
+        }
+      }
+    const redondo = (x: number, y: number, z: number, ancho: number, q: Que): void => {
+      const t = _v.set(x, y, z).distanceTo(r.origin);
+      if (r.distanceToPoint(_v) > ancho || t >= menos) return;
+      menos = t;
+      mejor = q;
+    };
+    for (const q of this.cestas) if (q.suelo) redondo(q.grupo.position.x, q.grupo.position.y + 0.12, q.grupo.position.z, 0.27, { que: "canasta", q });
+    if (this.llevar.guardado && this.conCarro) {
+      const { x, z } = this.aparcado.p;
+      redondo(x, this.alto(x, z) + 0.45, z, 0.5, { que: "carro", x, z });
+    }
     for (const m of this.parcela.matas) {
       if (m.etapa === "sale" || !m.cultivo) continue;
       const f = FORMA[m.cultivo];
@@ -615,7 +837,7 @@ export class Chacra {
         x = 0,
         z = 0,
         t = 0;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 7; i++) {
         t = (y - r.origin.y) / r.direction.y;
         x = r.origin.x + r.direction.x * t;
         z = r.origin.z + r.direction.z * t;
@@ -625,26 +847,52 @@ export class Chacra {
     }
     return mejor;
   }
-  tocar(r: Ray): void {
-    const q = this.bajo(r);
+  /** Con el dedo o el cursor, tocar lleva hasta ahí; mirando con el ratón hay que estar al alcance. */
+  private alcanza(q: Que): boolean {
+    if (!this.de.preso()) return true;
+    const { x, z } = this.jugador.p;
+    if (q.que === "pieza") {
+      const { p, desde } = q.m;
+      return Math.hypot(p.x - x, p.z - z) < Math.max(2.4, Math.hypot(p.x - desde.x, p.z - desde.z) + 0.5);
+    }
+    if (q.que === "venta" || q.que === "carro") return Math.hypot(q.x - x, q.z - z) < 3;
+    if (q.que === "canasta") return Math.hypot(q.q.grupo.position.x - x, q.q.grupo.position.z - z) < 2.4;
+    return q.que === "mata" ? Math.hypot(CAMPO.x0 + q.m.b - x, CAMPO.z0 + q.m.a - z) < 2.2 : Math.hypot(q.x - x, q.z - z) < 2.2;
+  }
+  tocar(rayo: Ray): void {
+    const q = this.bajo(this.aqui(rayo));
     if (!q) return;
+    const suelo = q.que === "tierra" || q.que === "piso";
+    if (!this.alcanza(q)) {
+      if (!suelo || this.semilla) this.av.lejos();
+      return;
+    }
+    /* con las teclas se camina: un clic al suelo solo siembra */
+    if (suelo && this.de.preso() && !(q.que === "tierra" && this.semilla && this.siembraEn(q.x, q.z))) return;
     this.de.sonido.clic();
     if (q.que === "pieza") this.verPieza(q.m.id);
-    else if (q.que === "mata") {
+    else if (q.que === "venta") this.av.venta();
+    else if (q.que === "carro") this.tomarCarro();
+    else if (q.que === "canasta") {
+      if (this.conCarro) this.cargar(q.q);
+      else this.av.sinCarro();
+    } else if (q.que === "mata") {
       if (q.m.etapa === "crece" && this.semilla) this.sembrarEn(CAMPO.x0 + q.m.b, CAMPO.z0 + q.m.a);
       else this.atender(q.m);
-    } else if (q.que === "tierra" && this.semilla) this.sembrarEn(q.x, q.z);
+    } else if (q.que === "tierra" && this.semilla && this.siembraEn(q.x, q.z)) this.sembrarEn(q.x, q.z);
     else this.caminar(q.x, q.z);
   }
   private caminar(x: number, z: number): void {
-    const p = { x: lim(x, LINDE.x0 + 0.33, LINDE.x1 - 0.33), z: lim(z, LINDE.z0 + 0.33, LINDE.z1 - 0.33) },
-      R = this.jugador.rejilla,
-      d = this.suelo.holgura(p.x, p.z) >= 0.004 ? p : R.punto(R.cercana(p.x, p.z));
-    this.marcar(d.x, d.z);
+    const { rejilla: R, suelo: S } = this.jugador,
+      /* más allá de la puerta: sale por ella y sigue andando hasta ahí */ sale = x < -6.9,
+      p = sale ? { x: -6.9, z: 0 } : { x: lim(x, LINDE.x0 + 0.33, S.lim.x1 - S.radio), z: lim(z, S.lim.z0 + S.radio, S.lim.z1 - S.radio) },
+      d = S.holgura(p.x, p.z) >= 0.004 ? p : R.punto(R.cercana(p.x, p.z));
+    this.marcar(sale ? x : d.x, sale ? z : d.z);
     this.trasGesto(() => {
       this.lee = null;
       this.yendo = false;
       this.jugador.ir(d);
+      this.sigue = sale ? { x, z } : null;
     });
   }
   private marcar(x: number, z: number): void {
@@ -653,14 +901,17 @@ export class Chacra {
   }
   /** El ratón pasa por encima: devuelve qué cursor toca. */
   pasar(r: Ray | null): string {
-    this.apunta = r ? this.bajo(r) : null;
+    const b = r ? this.bajo(this.aqui(r)) : null;
+    this.apunta = b && this.alcanza(b) ? b : null;
     const q = this.apunta;
     this.mira = q && (q.que === "tierra" || q.que === "piso") ? { x: q.x, z: q.z } : null;
-    return q?.que === "pieza" || (q?.que === "mata" && q.m.etapa !== "crece") ? "pointer" : "";
+    return q?.que === "pieza" || q?.que === "venta" || q?.que === "canasta" || q?.que === "carro" || (q?.que === "mata" && q.m.etapa !== "crece") ? "pointer" : "";
   }
   tecla(c: string, repite: boolean): boolean {
     if (c === "KeyE" || c === "Enter" || c === "Space") {
-      if (!repite) this.actuar();
+      /* lo mismo que ofrece el botón: primero la pieza que se tiene delante */
+      const p = this.piezaCerca();
+      if (!repite) p ? this.verPieza(p.id) : this.ventaCerca() ? this.av.venta() : this.actuar();
       return true;
     }
     if (c === "KeyR") {
@@ -681,7 +932,11 @@ export class Chacra {
     const j = this.jugador,
       x = j.p.x - Math.sin(j.cuerpo) * 0.74,
       z = j.p.z - Math.cos(j.cuerpo) * 0.74;
-    return enCampo(x, z) && x < CAMPO.x1 - 0.3 && x > CAMPO.x0 + 0.3 ? { x, z } : null;
+    return enCampo(x, z) && x < CAMPO.x1 - 0.3 && x > CAMPO.x0 + 0.3 && this.siembraEn(x, z) ? { x, z } : null;
+  }
+  /** ¿Ese punto cae en un lomo que se puede sembrar? */
+  private siembraEn(x: number, z: number): boolean {
+    return sembrable(this.id, lomo(z - CAMPO.z0), x - CAMPO.x0);
   }
   private delante(): Mata | null {
     const j = this.jugador,
@@ -995,7 +1250,7 @@ export class Chacra {
     grupo.position.set(p.x, this.piso(p.x, p.z) + 0.006, p.z);
     grupo.scale.setScalar(0.001);
     this.moviles.add(grupo);
-    const q: Cesta = { c, grupo, frutos: [], t: 0, llena: -1 };
+    const q: Cesta = { c, grupo, frutos: [], t: 0, llena: -1, suelo: false };
     this.cestas.push(q);
     return q;
   }
@@ -1023,39 +1278,36 @@ export class Chacra {
     }
   }
   private llenar(dt: number): void {
-    for (const q of this.cestas) {
+    for (const q of [...this.cestas]) {
+      if (q.suelo) continue;
       q.t += dt;
       const e = Math.min(1, q.t / 0.3);
       q.grupo.scale.setScalar(Math.max(0.001, salida(e) * (1 + 0.1 * Math.sin(e * Math.PI))));
       if (!q.frutos.length) continue;
-      q.grupo.updateMatrixWorld();
+      q.grupo.updateMatrix(); // todo esto cuelga de lo mismo: van en las medidas de la zona
       let faltan = 0;
       for (const f of q.frutos) {
         if (f.dentro) continue;
         faltan++;
         f.t += dt;
         const k = lim(f.t / 0.62, 0, 1);
-        _v.copy(f.a.p).applyMatrix4(q.grupo.matrixWorld);
+        _v.copy(f.a.p).applyMatrix4(q.grupo.matrix);
         f.malla.position.lerpVectors(f.de.p, _v, mezcla(k, entraSale(k), 0.5));
         f.malla.position.y += Math.sin(Math.PI * k) * 0.42;
         f.malla.quaternion.slerpQuaternions(f.de.q, f.a.q, k);
         if (k >= 1) {
-          f.dentro = true;
-          q.grupo.add(f.malla);
-          f.malla.position.copy(f.a.p);
-          f.malla.quaternion.copy(f.a.q);
+          this.guardarFruto(q, f);
           this.de.sonido.cae();
         }
       }
       if (faltan) continue;
       q.llena = q.llena < 0 ? 0 : q.llena + dt;
-      if (q.llena > 0.4) {
-        this.moviles.remove(q.grupo);
-        this.av.cosecho(q.c, { p: q.grupo.position.clone(), q: new Quaternion() });
-        this.debeSol = true;
-      }
+      if (q.llena <= 0.4) continue;
+      const con = this.conCarro;
+      if (con && this.cargar(q)) continue;
+      this.posar(q);
+      if (!con) this.av.quedo(q.c);
     }
-    if (this.cestas.some((q) => q.llena > 0.4)) this.cestas = this.cestas.filter((q) => q.llena <= 0.4);
   }
   /** Los pies dejan huella en la tierra suelta. */
   private pisa(f: number, x: number, z: number, g: number): void {
@@ -1144,7 +1396,7 @@ export class Chacra {
     if (w.t < 7.5)
       for (let k = 1; k < SURCOS; k++) {
         const b = lim(frente - CAMPO.x0 + Math.random() * 1.2, 0.3, FONDO - 0.3);
-        this.campo.mojar(k * ENTRE, b, 0.34, 0.5 * Math.min(1, dt * 14));
+        if (regable(this.id, k * ENTRE, b)) this.campo.mojar(k * ENTRE, b, 0.34, 0.5 * Math.min(1, dt * 14));
       }
     if (w.t < LLEGA + 1.2)
       for (const m of this.parcela.matas)
@@ -1159,16 +1411,12 @@ export class Chacra {
 
   // ───────── cada fotograma
   cuadro(dt: number, ejes: [number, number, number, boolean]): void {
-    const { etapa, carro } = this.de,
+    const { etapa, carro, propio } = this.de,
       j = this.jugador,
       c = etapa.camara,
       P = this.parcela,
       paraje = this.paraje!;
     this.n++;
-    if (gente.uGenteN.value) {
-      this.enTienda = gente.uGenteN.value; // la gente se quedó en la tienda: aquí no da sombra
-      gente.uGenteN.value = 0;
-    }
     // ── el tiempo de las matas
     let crece = P.moviendo;
     for (const s of P.paso(dt)) {
@@ -1215,8 +1463,16 @@ export class Chacra {
     this.gotas.paso(dt);
     this.campo.paso(dt, 0.8);
     // ── quien visita
-    j.paso(dt, ejes);
-    this.h = mezcla(this.h, this.piso(j.p.x, j.p.z), hacia(0.12, dt));
+    if (!this.llevar.paso(dt)) {
+      if (this.luego && !this.gesto) {
+        const f = this.luego;
+        this.luego = null;
+        f();
+      }
+      if (!this.llevar.cambiando) j.paso(dt, ejes);
+    }
+    const [px, pz] = this.parado();
+    this.h = mezcla(this.h, this.alto(px, pz), hacia(0.12, dt));
     j.compas = this.persona?.grupo.visible ? this.persona.compas : null;
     j.camara(c);
     const s = Math.sin(j.cuerpo),
@@ -1225,16 +1481,17 @@ export class Chacra {
     c.position.y += this.h - 0.4 * k;
     c.position.x -= s * 0.17 * k;
     c.position.z -= o * 0.17 * k;
-    this.propio.paso(c, j, j.p.x, j.p.z, dt, true, !this.lee);
-    this.vista.paso(c, j, j.p.x, j.p.z, dt);
-    const q = this.corre;
-    q.x = mezcla(q.x, this.tapa.x / 2, hacia(0.15, dt));
-    q.y = mezcla(q.y, this.tapa.y / 2, hacia(0.15, dt));
-    if (q.x > 0.5 || q.y > 0.5) c.setViewOffset(etapa.ancho, etapa.alto, -q.x, q.y, etapa.ancho, etapa.alto);
-    else if (c.view?.enabled) c.clearViewOffset();
+    propio.paso(c, j, px, pz, dt, this.llevar.guardado || !j.andando, !this.lee);
+    this.vista.paso(c, j, px, pz, dt);
+    this.ojo.copy(c.position);
+    /* hasta aquí, en las medidas de la zona; la persona, la carretilla y la cámara son del vivero */
+    c.position.applyMatrix4(this.base);
+    c.quaternion.premultiply(this.escena.quaternion);
+    this.centrar(dt);
     c.updateMatrixWorld();
+    carro.lejos = this.vista.t;
+    this.de.moverCarro(dt);
     this.vestir(dt, c);
-    if (carro.paso(dt, this.guia)) this.debeSol = true;
     // ── aros
     this.marcaT = Math.min(1, this.marcaT + dt / 0.8);
     this.marca.visible = this.marcaT < 1;
@@ -1255,56 +1512,108 @@ export class Chacra {
       this.debeSol = false;
       etapa.r.shadowMap.needsUpdate = true;
     }
-    paraje.paso(c.position);
+    paraje.paso(this.ojo);
     this.sombrear();
     if (this.n % 12 === 0) this.contar();
     this.etiquetar(c);
     etapa.r.info.reset();
-    etapa.r.render(this.escena, c);
+    this.de.antes(c, dt);
+    etapa.pintar(this.casa ?? this.escena, c);
+  }
+  /** Corre la imagen mientras un panel tapa parte de ella, y la devuelve a su sitio al salir. */
+  centrar(dt: number): void {
+    const q = this.corre,
+      { ancho: W, alto: H, camara: c } = this.de.etapa,
+      { x, y } = this.activa ? this.tapa : { x: 0, y: 0 };
+    q.x = mezcla(q.x, x / 2, hacia(0.15, dt));
+    q.y = mezcla(q.y, y / 2, hacia(0.15, dt));
+    const si = q.x > 0.5 || q.y > 0.5;
+    if (si) c.setViewOffset(W, H, -q.x, q.y, W, H);
+    else if (this.corrida) c.clearViewOffset();
+    this.corrida = si;
+  }
+  private susurro = 0;
+  /** Entre maíz o yuca se pasa, pero cuesta: los tallos empujan de vuelta y suenan. */
+  private rozarMatas(dt: number): void {
+    const j = this.jugador;
+    this.susurro -= dt;
+    if (j.sujeto || j.andando || j.rapidez < 0.3) return;
+    for (const m of this.parcela.matas) {
+      if (!m.cultivo || m.etapa === "sale" || this.altura(m) < 0.45) continue;
+      const dx = j.p.x - CAMPO.x0 - m.b,
+        dz = j.p.z - CAMPO.z0 - m.a,
+        d = Math.hypot(dx, dz);
+      if (d > 0.42 || d < 1e-3) continue;
+      const e = ((0.42 - d) * 4.5) / d;
+      this.suelo.mover(j.p, { x: dx * e, z: dz * e }, dt);
+      if (this.susurro <= 0) {
+        this.susurro = 0.55;
+        this.de.sonido.hojas();
+      }
+    }
   }
   private vestir(dt: number, c: PerspectiveCamera): void {
     const p = this.persona,
       j = this.jugador,
-      v = this.vista;
+      v = this.vista,
+      { propio, carro } = this.de,
+      [px, pz] = this.parado(),
+      aqui = this.fuera(px, pz);
+    this.de.roce(aqui.x, aqui.z, dt);
+    this.rozarMatas(dt);
     if (!p) return;
+    p.piso = this.pisoFuera;
+    p.alPisar = this.pisaFuera;
     const yo = v.t < 0.12,
-      propia = yo ? this.propio.ve * (1 - suave(0, 0.1, v.t)) : 0,
+      propia = yo ? propio.ve * (1 - suave(0, 0.1, v.t)) : 0,
       ve = v.visible || propia > 0.01,
-      x = yo ? this.propio.x : j.p.x,
-      z = yo ? this.propio.z : j.p.z,
+      { x, z } = yo ? this.fuera(propio.x, propio.z) : aqui,
       u = viva.uPersona.value;
     p.grupo.visible = ve;
     u.set(x, z, ve ? 1 : 0);
     if (!ve) return;
     p.opacidad = yo ? propia : v.opacidad;
-    const usa = this.manos[0].k > 0;
+    const usa = this.manos[0].k > 0,
+      { empuja } = this.llevar,
+      llevo = <T extends Manija | Mano>(de: T, a: T): void => {
+        a.p.copy(de.p).applyMatrix4(this.base);
+        a.d.copy(de.d).transformDirection(this.base);
+        if ("u" in de && "u" in a) {
+          a.u.copy(de.u).transformDirection(this.base);
+          a.k = de.k;
+        }
+      };
+    for (const i of [0, 1] as const) {
+      llevo(this.dos[i], this.dosF[i]);
+      llevo(this.manos[i], this.manosF[i]);
+    }
     p.paso(dt, {
       x,
       z,
-      giro: j.cuerpo,
-      mira: j.giro,
+      giro: j.cuerpo + this.giro,
+      mira: j.giro + this.giro,
       cabeceo: this.gesto ? -0.8 : j.mira,
       ojos: yo ? c : undefined,
       agacha: this.agacha,
-      ...(this.agarra ? { manijas: this.dos, empuja: true } : {}),
-      ...(usa ? { manos: this.manos, foco: this.foco } : {}),
+      ...(empuja ? { manijas: carro.asas(), empuja: j.rapidez > 0.06 || Math.abs(j.w) > 0.12 || carro.levantada > 0.3 } : {}),
+      ...(this.agarra ? { manijas: this.dosF, empuja: true } : {}),
+      ...(usa ? { manos: this.manosF, foco: this.focoF.copy(this.foco).applyMatrix4(this.base) } : {}),
     });
   }
   private sombrear(): void {
     const j = this.jugador,
       p = this.persona?.grupo.visible ? this.persona : null,
-      s = Math.sin(j.cuerpo),
-      o = Math.cos(j.cuerpo);
+      a = mezcla(-0.3, 0.28, this.llevar.e),
+      foco = this.fuera(j.p.x + Math.sin(j.cuerpo) * a, j.p.z + Math.cos(j.cuerpo) * a);
     p?.enSombra(true);
-    this.sombra.dibujar(this.de.etapa.r, this.moviles, j.p.x - s * 0.3, 0.72, j.p.z - o * 0.3);
+    this.sombra.dibujar(this.de.etapa.r, this.de.moviles, foco.x, 0.72, foco.z);
     p?.enSombra(false);
-    viva.uCarro.value.set(CARRO.x, CARRO.z, Math.sin(CARRO.giro), Math.cos(CARRO.giro));
   }
   /** El aro sobre la tierra: dónde quedará lo que se siembre. */
   private apuntar(dt: number): void {
     const u = this.tierra.aro.value,
       m = this.mira,
-      si = !!m && !!this.semilla && !this.gesto && enCampo(m.x, m.z);
+      si = !!m && !!this.semilla && !this.gesto && enCampo(m.x, m.z) && this.siembraEn(m.x, m.z);
     if (si) u.set(lomo(m.z - CAMPO.z0), lim(m.x - CAMPO.x0, 0.4, FONDO - 0.4), HOYO, u.w);
     u.w = mezcla(u.w, si ? 0.6 : 0, hacia(0.07, dt));
   }
@@ -1312,24 +1621,10 @@ export class Chacra {
   private contar(): void {
     const { matas } = this.parcela,
       j = this.jugador,
-      c = this.de.etapa.camara,
       fx = -Math.sin(j.giro),
       fz = -Math.cos(j.giro),
-      ojo = c.position,
-      m = this.gesto ? null : this.delante(),
-      de = (x: Mata): string => (x.cultivo ? CULTIVOS[x.cultivo].nombre.toLowerCase() : ""),
-      sitio = this.enfrente(),
-      accion = this.gesto
-        ? null
-        : m
-          ? m.etapa === "madura"
-            ? `Cosechar ${de(m)}`
-            : m.etapa === "hoyo"
-              ? "Sembrar el hoyo"
-              : `Regar ${de(m)}`
-          : sitio && this.semilla && !j.andando
-            ? `Sembrar ${CULTIVOS[this.semilla].nombre.toLowerCase()} aquí`
-            : null,
+      { ojo } = this,
+      accion = this.quehacer()?.texto ?? null,
       pide = matas
         .filter((x) => (x.etapa === "madura" || x.etapa === "sed" || x.etapa === "semilla") && x !== this.gesto?.mata)
         .map((x) => {
@@ -1343,14 +1638,20 @@ export class Chacra {
         .slice(0, 6)
         .map(({ x }) => ({ id: x.id, etapa: x.etapa, cultivo: x.cultivo }))
         .sort((p, q) => p.id - q.id),
-      cerca = MUESTRAS[this.id].find(
-        (q) => Math.hypot(q.desde.x - j.p.x, q.desde.z - j.p.z) < 0.85 && Math.abs(difGiro(j.cuerpo, q.giro)) < 1.1,
-      ),
+      cerca = this.piezaCerca(),
       sed = matas.some((x) => x.etapa === "sed" || x.etapa === "semilla"),
       madura = matas.find((x) => x.etapa === "madura"),
       H = this.hizo,
+      con = this.conCarro,
+      espera = this.cestas.find((q) => q.suelo),
       pista = this.agua.si
         ? "El agua corre por los surcos y llega a todas las matas."
+        : espera
+          ? con
+            ? `La canasta de ${CULTIVOS[espera.c].nombre.toLowerCase()} espera en el suelo: acércate y cárgala.`
+            : "Lo que cosechaste espera en el suelo. Trae la carretilla para llevarlo."
+        : madura && !con
+          ? "Hay matas listas. Sin la carretilla, lo que coseches se queda en el suelo."
         : madura && !H.cosecha
           ? `${CULTIVOS[madura.cultivo!].el} ya está a punto. Toca una mata con la canasta para cosecharla.`
           : !H.siembra
@@ -1369,6 +1670,7 @@ export class Chacra {
         accion,
         pide,
         pieza: cerca?.id ?? null,
+        venta: this.ventaCerca(),
         riega: this.agua.si,
         sed,
       },
@@ -1386,7 +1688,7 @@ export class Chacra {
         continue;
       }
       _v.set(CAMPO.x0 + m.b, this.pie(m) + this.altura(m) + 0.12, CAMPO.z0 + m.a);
-      const d = _v.distanceTo(c.position);
+      const d = _v.applyMatrix4(this.base).distanceTo(c.position);
       _v.project(c);
       const ve = _v.z < 1 && Math.abs(_v.x) < 0.96 && _v.y < 0.8 && _v.y > -0.62 && d > 0.6;
       e.style.visibility = ve ? "visible" : "hidden";

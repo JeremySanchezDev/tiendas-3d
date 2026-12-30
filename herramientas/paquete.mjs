@@ -43,8 +43,35 @@ export function leerGlb(ruta) {
   });
 }
 
+/**
+ * Un vértice con la normal en cero (dos caras opuestas que se anulan, o una punta sin área) da un color imposible; si entra en el reflejo de la sala,
+ * la ennegrece entera. Toma la de su cara más grande y, si ninguna tiene área, mira hacia fuera.
+ */
+export function enderezar({ P, N, I }) {
+  const area = new Map(),
+    nula = (i) => !(Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) > 0.5);
+  for (let i = 0; i < N.length / 3; i++) if (nula(i)) area.set(i, [1e-14, null]);
+  if (!area.size) return 0;
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]];
+    if (!area.has(a) && !area.has(b) && !area.has(c)) continue;
+    const u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]),
+      v = [0, 1, 2].map((k) => P[c * 3 + k] - P[a * 3 + k]),
+      n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      l = Math.hypot(...n);
+    for (const i of [a, b, c]) if (area.has(i) && l > area.get(i)[0]) area.set(i, [l, n.map((x) => x / l)]);
+  }
+  for (const [i, [, n]] of area) {
+    const x = P[i * 3],
+      z = P[i * 3 + 2],
+      l = Math.hypot(x, 0.05, z);
+    N.set(n ?? [x / l, 0.05 / l, z / l], i * 3);
+  }
+  return area.size;
+}
 /** mallas: [{nombre, P, N, T, T2?, C?, F?, V?, I, extras?}] ; F = Uint8 x4 (flexión, fase y, en los modelos de cerca, lo lejos que está de su bisagra y qué es) ; V = Float32 x4 (punto del que brota o del que cuelga, momento en que nace) ; H y W = Uint8 x4 (cuatro huesos y sus pesos) ; G = gestos, cuánto se mueve cada vértice en cada uno ; niveles = (I, viejo) => versiones con menos triángulos sobre los mismos vértices (viejo: qué vértice era cada uno) */
 export function empacar(mallas, salida) {
+  for (const m of mallas) enderezar(m);
   const con = {
       uv: mallas.some((m) => m.T),
       uv2: mallas.some((m) => m.T2),

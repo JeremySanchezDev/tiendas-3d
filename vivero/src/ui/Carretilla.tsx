@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { type Linea, soles, total } from "@motor/dinero";
 import { GRATIS_DESDE, ENVIO } from "../datos/pedido";
 import { producto } from "../datos/productos";
-import { abrirPanel, cambiar, cerrarPanel, irACaja, loQueLleva, reponer, TOPE, useTienda } from "../tienda";
+import { abrirPanel, cambiar, cerrarPanel, devolverTodo, irACaja, loQueLleva, reponer, TOPE, useTienda } from "../tienda";
 import { Dialogo } from "@motor/ui/Dialogo";
-import { Papelera } from "./iconos";
+import { Devolver, Papelera } from "./iconos";
 import { Cantidad, franja, Quedan, Retrato, useHay } from "./piezas";
 
 function Cuantas({ id, ...x }: { id: string; n: number; cambia(n: number): void; de: string }) {
@@ -14,7 +14,7 @@ export function PanelCarretilla() {
   const abierto = useTienda((s) => s.panel === "carretilla"),
     carro = useTienda(loQueLleva),
     plana = useTienda((s) => s.fase === "plana"),
-    [quitada, setQuitada] = useState<{ id: string; antes: Linea[] } | null>(null),
+    [quitada, setQuitada] = useState<{ /** null: todo */ id: string | null; antes: Linea[] } | null>(null),
     suma = total(carro, (id) => producto(id).precio),
     falta = GRATIS_DESDE - suma;
   useEffect(() => {
@@ -24,6 +24,7 @@ export function PanelCarretilla() {
     setQuitada({ id, antes: carro });
     cambiar(id, 0);
   };
+  const verbo = plana ? "Quitar" : "Devolver";
   return (
     <Dialogo
       abierto={abierto}
@@ -45,13 +46,23 @@ export function PanelCarretilla() {
             <button type="button" className="principal" onClick={irACaja}>
               {plana ? "Hacer el pedido" : "Ir a la caja"}
             </button>
+            <button
+              type="button"
+              className="enlace devolver-todo"
+              onClick={() => {
+                setQuitada({ id: null, antes: carro });
+                devolverTodo();
+              }}
+            >
+              {plana ? "Quitar todo" : "Devolver todo a las mesas"}
+            </button>
           </div>
         )
       }
     >
       {quitada && (
         <p className="quitada" role="status">
-          Quitaste {producto(quitada.id).nombre}.{" "}
+          {plana ? "Quitaste" : "Devolviste"} {quitada.id ? producto(quitada.id).nombre : "todo"}.{" "}
           <button
             type="button"
             className="enlace"
@@ -100,8 +111,9 @@ export function PanelCarretilla() {
                   }}
                   de={p.nombre}
                 />
-                <button type="button" className="quitar" onClick={() => quitar(id)} aria-label={`Quitar ${p.nombre}`}>
-                  <Papelera />
+                <button type="button" className="quitar" onClick={() => quitar(id)} aria-label={`${verbo} ${p.nombre}`}>
+                  {plana ? <Papelera /> : <Devolver />}
+                  {verbo}
                 </button>
               </li>
             );

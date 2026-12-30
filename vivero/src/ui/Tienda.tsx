@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { tierra, tierraDe } from "../datos/chacra";
+import { CULTIVOS } from "../huerto/parcela";
+import { type CSSProperties, Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cuantos, soles, total, unidades } from "@motor/dinero";
 import type { Palanca } from "@motor/entrada";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { cuantasConoce, saber, SABERES } from "../datos/conocer";
 import { LOGRO, TITULO, tramos } from "../datos/meta";
-import { type IdNota, NOTAS } from "../datos/notas";
+import { NOTAS } from "../datos/notas";
 import { PERSONAS } from "../datos/personas";
-import { producto } from "../datos/productos";
-import { APP, libro } from "../ventas";
+import { CONOCER, TECLAS } from "../acciones";
+import { deTierra, existe, producto, type Uso, USOS } from "../datos/productos";
+import { libro } from "../ventas";
 import {
   abrirPanel,
   atender,
@@ -27,10 +30,14 @@ import {
   irACaja,
   irAChacra,
   irAlHuerto,
+  COMPRA_PARA_COSECHAR,
+  cosecharYo,
+  llevarUno,
+  totalCarro,
   irANota,
-  irARecoger,
   mostrarla,
   recoger,
+  seguirAviso,
   tapada,
   useTienda,
 } from "../tienda";
@@ -42,9 +49,10 @@ import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
 import { Fotogramas } from "@motor/ui/Fotogramas";
-import { Aprenderas, Camino, Meta, type Tramo } from "@motor/ui/Meta";
+import { Camino, type Tramo } from "@motor/ui/Meta";
 import { Mientras } from "@motor/ui/Mientras";
 import { Muestras } from "@motor/ui/Muestras";
+import { Mira, Tecla, TeclaE } from "./Accion";
 import { Barra, PanelAjustes } from "./Barra";
 import { PanelCaja } from "./Caja";
 import { PanelCarretilla } from "./Carretilla";
@@ -79,6 +87,16 @@ function Llega({ id }: { id: string }) {
     />
   );
 }
+/** A qué se viene, en dos líneas, mientras abre. */
+function Bienvenida() {
+  return (
+    <div className="bienvenida">
+      <h2>Compra, cosecha y aprende</h2>
+      <p>Un vivero con plantas de la costa, la sierra y la selva.</p>
+    </div>
+  );
+}
+
 /** Lo que se ve mientras abre el vivero. */
 function Carga() {
   const fase = useTienda((s) => s.fase),
@@ -99,7 +117,7 @@ function Carga() {
       aria-hidden={fase === "lista"}
       aria-label="Abriendo el vivero"
     >
-      {llega ? <Llega id={llega} /> : <Aprenderas que={TITULO} tramos={tramos({}, [])} />}
+      {llega ? <Llega id={llega} /> : <Bienvenida />}
       <RaizQueCrece avance={p} />
       <p role="status">{cortada ? "Sin conexión. Sigue cuando vuelva." : "Abriendo el vivero"}</p>
       <progress className="oculto" max={100} value={n} aria-label="Abriendo el vivero">
@@ -116,11 +134,7 @@ const useCamino = (): Tramo[] => {
     curadas = useTienda((s) => s.curadas);
   return tramos(cuaderno, curadas).map((t) => ({ ...t, hacer: () => irATramo[t.id]!() }));
 };
-function MiMeta() {
-  const lista = useTienda((s) => s.fase === "lista" && !s.charla && !s.huerto && !s.chacra && !s.mostrador),
-    L = useCamino();
-  return lista ? <Meta tramos={L} alVer={() => abrirPanel("meta")} /> : null;
-}
+/** La meta no ocupa la vista: se abre desde el cuaderno o desde el aviso que cuenta un avance. */
 function PanelMeta() {
   const abierto = useTienda((s) => s.panel === "meta"),
     L = useCamino();
@@ -128,6 +142,128 @@ function PanelMeta() {
     <Dialogo abierto={abierto} alCerrar={cerrarPanel} titulo={TITULO} clase="media">
       <Camino tramos={L} logro={LOGRO} />
     </Dialogo>
+  );
+}
+
+/** Una línea de lo que ofrece una zona. */
+function Oferta({ id, nombre, alCosechar }: { id: string; nombre: string; alCosechar?: (() => void) | undefined }) {
+  const n = useTienda((s) => cuantos(s.carro, id));
+  return (
+    <li>
+      <Retrato id={id} ancho={72} />
+      <span>
+        <b>{nombre}</b>
+        {soles(producto(id).precio)}
+        {n > 0 && <small>Llevas {n}</small>}
+      </span>
+      <div>
+        <button type="button" className={alCosechar ? "secundario" : "principal"} aria-label={`Agregar ${nombre}`} onClick={() => llevarUno(id)}>
+          Agregar
+        </button>
+        {alCosechar && (
+          <button type="button" className="principal" onClick={alCosechar}>
+            Cosechar yo
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+/** Elegir qué llevar: ya listo, o cosechado por uno mismo si la compra alcanza. Ante una entrada, solo lo de esa zona; desde otro sitio se elige la tierra. */
+function PanelCosecha() {
+  const abierto = useTienda((s) => s.panel === "cosecha"),
+    puerta = useTienda((s) => s.puerta),
+    carro = useTienda((s) => s.carro),
+    dentro = useTienda((s) => !!s.chacra),
+    [estaba, setEstaba] = useState(false),
+    /** la zona ante la que se abrió */ [zona, setZona] = useState(puerta),
+    [vista, setVista] = useState(puerta ?? "costa"),
+    llevo = carro.length ? totalCarro() : 0,
+    falta = COMPRA_PARA_COSECHAR - llevo;
+  if (abierto !== estaba) {
+    setEstaba(abierto);
+    if (abierto) {
+      setZona(puerta);
+      if (puerta) setVista(puerta);
+    }
+  }
+  return (
+    <Dialogo abierto={abierto} alCerrar={cerrarPanel} titulo={zona ? `Productos de la ${tierra(zona).nombre}` : "¿Qué quieres llevar?"} clase="media">
+      <div className="elegir">
+        <div className="elegir-meta" data-lista={falta <= 0}>
+          <p role="status">
+            {falta > 0 ? (
+              <>
+                Suma <b>{soles(falta)}</b> y podrás cosecharlo tú
+              </>
+            ) : (
+              <b>Ya puedes cosecharlo tú</b>
+            )}
+          </p>
+          <progress max={COMPRA_PARA_COSECHAR} value={Math.min(llevo, COMPRA_PARA_COSECHAR)} aria-label="Compra para cosechar" />
+        </div>
+        {!zona && (
+          <div className="elegir-tierras" role="group" aria-label="Tierra">
+            {(["costa", "sierra", "selva"] as const).map((t) => (
+              <button key={t} type="button" data-tierra={t} aria-pressed={vista === t} onClick={() => setVista(t)}>
+                {tierra(t).nombre}
+              </button>
+            ))}
+          </div>
+        )}
+        <h3>Cosecha</h3>
+        <ul>
+          {(Object.keys(CULTIVOS) as (keyof typeof CULTIVOS)[])
+            .filter((c) => tierraDe(c) === vista)
+            .map((c) => (
+              <Oferta key={c} id={CULTIVOS[c].producto} nombre={CULTIVOS[c].nombre} alCosechar={falta <= 0 && !dentro ? () => cosecharYo(c) : undefined} />
+            ))}
+        </ul>
+        {(Object.keys(USOS) as Uso[]).map((u) => {
+          const L = deTierra(vista, u);
+          return (
+            L.length > 0 && (
+              <Fragment key={u}>
+                <h3>{USOS[u]}</h3>
+                <ul>
+                  {L.map((p) => (
+                    <Oferta key={p.id} id={p.id} nombre={p.nombre} />
+                  ))}
+                </ul>
+              </Fragment>
+            )
+          );
+        })}
+      </div>
+    </Dialogo>
+  );
+}
+
+/** Ante una entrada cerrada: se ofrece elegir, sin tapar la vista. */
+function AvisoDeReja() {
+  const t = useTienda((s) =>
+    s.fase === "lista" && !s.panel && !s.chacra && !s.mostrador && s.raton === "libre" ? s.puerta : null,
+  );
+  if (!t) return null; // mirando con el ratón lo dice el aviso del centro
+  return (
+    <div className="ante-reja" role="status">
+      <b>La {tierra(t).nombre} está cerrada</b>
+      <button type="button" className="principal" onClick={() => abrirPanel("cosecha")}>
+        Ver qué llevar <TeclaE de="elegir" />
+      </button>
+    </div>
+  );
+}
+
+/** Lo que se está cosechando: qué es, de qué zona y qué falta. */
+function PedidoDeZona() {
+  const p = useTienda((s) => (s.fase === "lista" && !s.mostrador ? s.pedido : null));
+  if (!p) return null;
+  return (
+    <p className="pedido-zona" role="status">
+      <b>Tu cosecha: {CULTIVOS[p.cultivo].nombre}</b>
+      <span>{p.listo ? "Paga en la caja" : `Cosecha en la ${tierra(p.tierra).nombre}`}</span>
+    </p>
   );
 }
 
@@ -153,30 +289,25 @@ function Aviso() {
             <button
               type="button"
               className="enlace"
-              onClick={() =>
-                a.accion === "ventas" || a.accion === "pedidos"
-                  ? void atender(a.accion === "ventas" ? "ventas" : "pedidos")
-                  : a.accion === "app"
-                    ? location.assign(APP)
-                    : a.accion === "recoger"
-                      ? irARecoger()
-                      : abrirPanel(a.accion!)
-              }
+              onClick={seguirAviso}
+              aria-keyshortcuts={TECLAS.aviso}
             >
               {
                 {
                   meta: "Ver mi meta",
                   carretilla: "Ver carretilla",
+                  deshacer: "Deshacer",
                   ventas: "Ver ventas",
                   pedidos: "Atenderlo",
                   app: "Descargar la app",
                   recoger: "Ir a la caja",
                 }[a.accion]
               }
+              <Tecla k={TECLAS.aviso} />
             </button>
           )}
           <button type="button" className="redondo" onClick={() => callar(a.n)} aria-label="Cerrar aviso">
-            <Cerrar />
+            <Salir />
           </button>
         </div>
       )}
@@ -184,13 +315,14 @@ function Aviso() {
   );
 }
 
-const CONOCER: Record<IdNota, string> = {
-  caballito: "Conocer el caballito de totora",
-  kene: "Conocer el kené de la selva",
-  canal: "Conocer el canal de Cumbemayo",
-  clarin: "Conocer el clarín",
-};
-/** Lo que toca hacer ahora, abajo al centro: una sola cosa a la vez. */
+/** Cerrar algo con el cursor, o con la X mientras se mira con el ratón. */
+const Salir = () => (
+  <>
+    <Cerrar />
+    <Tecla k={TECLAS.salir} />
+  </>
+);
+/** Lo que toca hacer ahora, abajo al centro: una sola cosa a la vez. Mirando con el ratón, los botones pasan al aviso del centro y aquí quedan las frases. */
 function Pie() {
   const {
       fase,
@@ -210,30 +342,40 @@ function Pie() {
       busca,
       invita,
       cuaderno,
+      raton,
     } = useTienda(),
+    mira = raton === "preso",
     listo = porRecoger(useLibro(libro).ventas),
     n = unidades(carro),
-    sabe = cuantasConoce(cuaderno);
+    sabe = cuantasConoce(cuaderno),
+    /* lo que solo se sugiere se va solo */ sugiere = fase === "lista" && !ficha && (invita || pista);
+  useEffect(() => {
+    if (!sugiere) return;
+    const id = setTimeout(() => useTienda.setState({ invita: false, pista: false }), 9000);
+    return () => clearTimeout(id);
+  }, [sugiere, invita]);
   if (fase !== "lista" || ficha || nota || charla || huerto || chacra || mostrador) return null;
   if (yendoACaja)
     return (
       <div className="pie">
         <p>Yendo a la caja</p>
         <button type="button" className="enlace" onClick={() => abrirPanel("caja")}>
-          Abrirla ya
+          Abrirla ya <TeclaE de="abrir-caja" />
         </button>
       </div>
     );
+  if (mira && enCaja) return null;
   if (enCaja && listo)
     return (
       <div className="pie accion">
         <button type="button" className="principal" onClick={() => void recoger(listo.numero)}>
           {listo.cobrada ? "Recoger" : "Pagar y recoger"} el {listo.numero}
           {!listo.cobrada && <span className="importe">{soles(listo.total)}</span>}
+          <TeclaE de="recoger" />
         </button>
         {n > 0 && (
           <button type="button" className="secundario" onClick={irACaja}>
-            Pasar por caja
+            Pagar la carretilla
           </button>
         )}
       </div>
@@ -242,14 +384,15 @@ function Pie() {
     return n ? (
       <div className="pie accion">
         <button type="button" className="principal" onClick={irACaja}>
-          Pasar por caja<span className="importe">{soles(total(carro, (id) => producto(id).precio))}</span>
+          Pagar<span className="importe">{soles(total(carro, (id) => producto(id).precio))}</span>
+          <TeclaE de="pagar" />
         </button>
       </div>
     ) : (
       <div className="pie">
         <p>Aquí se paga. Tu carretilla está vacía.</p>
         <button type="button" className="enlace" onClick={() => void atender()}>
-          Atender yo la caja
+          Atender yo la caja <TeclaE de="atender" />
         </button>
       </div>
     );
@@ -272,26 +415,26 @@ function Pie() {
           <b>Pista:</b> {saber(busca)!.pista}
         </p>
         <button type="button" className="enlace" onClick={mostrarla}>
-          Muéstramela
+          Muéstramela <TeclaE de="muestra" />
         </button>
         <button type="button" className="redondo" onClick={dejarPista} aria-label="Dejar de buscar">
-          <Cerrar />
+          <Salir />
         </button>
       </div>
     );
-  if (junto)
+  if (junto && !mira)
     return (
       <div className="pie suelto">
         <button type="button" className="enlace" onClick={() => hablar(junto)}>
-          Hablar con {PERSONAS[junto].nombre}
+          Hablar con {PERSONAS[junto].con} <TeclaE de="hablar" />
         </button>
       </div>
     );
-  if (cerca)
+  if (cerca && !mira)
     return (
       <div className="pie suelto">
         <button type="button" className="enlace" onClick={() => irANota(cerca)}>
-          {CONOCER[cerca]}
+          {CONOCER[cerca]} <TeclaE de="nota" />
         </button>
       </div>
     );
@@ -305,30 +448,27 @@ function Pie() {
           ¿Buscas {sabe ? "otra" : "una"} con una pista?
         </p>
         <button type="button" className="enlace" onClick={darPista}>
-          Dame una pista
+          Dame una pista <TeclaE de="pista" />
         </button>
         <button type="button" className="redondo" onClick={dejarPista} aria-label="Ahora no">
-          <Cerrar />
+          <Salir />
         </button>
       </div>
     );
   if (pista)
     return (
-      <div className="pie">
-        <p>
-          <span className="con-raton">Haz clic en el piso para caminar y en una planta para verla de cerca.</span>
-          <span className="con-dedo">
-            Toca el piso para caminar y una planta para verla de cerca. Arrastra para mirar.
-          </span>
-        </p>
-        <button
-          type="button"
-          className="redondo"
-          onClick={() => useTienda.setState({ pista: false })}
-          aria-label="Ocultar ayuda"
-        >
-          <Cerrar />
-        </button>
+      <div className="con-dedo">
+        <div className="pie">
+          <p>Toca el piso para caminar y una planta para verla de cerca. Arrastra para mirar.</p>
+          <button
+            type="button"
+            className="redondo"
+            onClick={() => useTienda.setState({ pista: false })}
+            aria-label="Ocultar ayuda"
+          >
+            <Cerrar />
+          </button>
+        </div>
       </div>
     );
   return null;
@@ -369,7 +509,9 @@ function Nota() {
   );
 }
 function Senalada() {
-  const id = useTienda((s) => (s.ficha ? null : s.senalada)),
+  const id = useTienda((s) =>
+      !s.ficha && s.raton === "libre" && s.senalada && (esPersona(s.senalada) || existe(s.senalada)) ? s.senalada : null,
+    ),
     [visto, setVisto] = useState(id);
   if (id && id !== visto) setVisto(id);
   const q = visto ? esPersona(visto) : null,
@@ -397,7 +539,12 @@ function Vivero() {
     globo = useRef<HTMLDivElement>(null),
     panel = useTienda((s) => s.panel),
     fps = useTienda((s) => s.ajustes.fps),
-    fase = useTienda((s) => s.fase);
+    fase = useTienda((s) => s.fase),
+    raton = useTienda((s) => s.raton),
+    desde = useTienda((s) => s.desde),
+    [yaMiro, setYaMiro] = useState(false),
+    /* lo que se toca con el cursor lo recupera mientras está abierto */
+    pide = useTienda((s) => !!(s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.mostrador || s.enAjustes));
   useEffect(() => {
     let vivo = true,
       quita = (): void => undefined;
@@ -426,6 +573,7 @@ function Vivero() {
             quieto: s.ajustes.quieto,
             sonido: s.ajustes.sonido,
             lejos: s.ajustes.lejos,
+            raton: s.ajustes.raton,
             recursos: "./recursos/",
             carro: s.carro,
           },
@@ -457,6 +605,11 @@ function Vivero() {
   useEffect(() => {
     if (fase === "lista") elMundo()?.pausar(!!panel);
   }, [panel, fase]);
+  useEffect(() => elMundo()?.prestarRaton(pide), [pide]);
+  useEffect(() => {
+    document.documentElement.dataset.raton = raton;
+    if (raton !== "libre") setYaMiro(true);
+  }, [raton]);
   return (
     <>
       <div
@@ -466,6 +619,14 @@ function Vivero() {
         role="application"
         aria-label="Vivero en 3D. Con las flechas o W A S D se camina. En el catálogo están los mismos productos."
       />
+      {raton === "preso" && (
+        <i
+          className="punto"
+          aria-hidden="true"
+          style={desde ? ({ "--de-x": `${desde[0]}px`, "--de-y": `${desde[1]}px` } as CSSProperties) : undefined}
+        />
+      )}
+      <Mira yaMiro={yaMiro} pide={pide} />
       <div ref={etiqueta} className="sigue-planta" aria-hidden="true">
         <Senalada />
       </div>
@@ -478,7 +639,6 @@ function Vivero() {
       <Chacra />
       <NotaChacra />
       <Mostrador />
-      <MiMeta />
       <Nota />
       <Charla />
       <Pie />
@@ -532,6 +692,8 @@ export function Tienda() {
         </main>
       )}
       <Aviso />
+      <PedidoDeZona />
+      <AvisoDeReja />
       <FichaPlana />
       {!plana && (
         <>
@@ -543,6 +705,7 @@ export function Tienda() {
         </>
       )}
       <PanelMeta />
+      <PanelCosecha />
       <PanelGuia />
       <PanelCuaderno />
       <PanelCarretilla />

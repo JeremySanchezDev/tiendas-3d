@@ -2,7 +2,7 @@ import { type Mesh, type Object3D, Vector3 } from "three";
 import type { Punto } from "./choques";
 import type { Gente } from "./gente";
 import { entraSale, giro, lim, mezcla } from "./suave";
-import type { IdPersona, Puesto, Vecino, Visitante } from "./vecinos";
+import { esCliente, type IdPersona, type Puesto, type Vecino, type Visitante } from "./vecinos";
 import type { Compra } from "./ventas/compra";
 
 /** Un producto del estante que alguien alcanza con la mano. */
@@ -43,6 +43,7 @@ interface Cosa {
 }
 type Paso = Generator<number | (() => boolean), void>;
 interface Tarea {
+  /** el producto que eligió */ id: string;
   v: Vecino;
   g: Paso;
   /** segundos que faltan, o lo que tiene que pasar */ espera: number | (() => boolean);
@@ -108,18 +109,19 @@ export class Clientela<A extends Alcance = Alcance> {
     const W = this.gente.vecinos;
     if (this.activa && !W.quieto)
       for (const v of W.L) {
-        if (v.id !== "cliente" && v.id !== "clienta") continue;
+        if (!esCliente(v.id)) continue;
         const antes = this.descanso.get(v.id) ?? this.entre(5, 9) + this.descanso.size * 22,
           d = antes - dt;
         this.descanso.set(v.id, d);
         if (d > 0 || v.fase !== "esta" || v.con || this.T.some((t) => t.v === v)) continue;
-        const L = this.tienda.alcances(),
+        /* lo que otro ya lleva y todavía no paga cuenta como suyo: entre dos no agotan el mismo producto */
+        const L = this.tienda.alcances().filter((x) => !this.T.some((t) => t.id === x.id)),
           a = L.length ? this.tienda.quiere(v.id, L) : null;
         if (!a) {
           this.descanso.set(v.id, 20);
           continue;
         }
-        const t: Tarea = { v, g: null!, espera: 0, t: 0, cosa: null, ausente: false };
+        const t: Tarea = { v, id: a.id, g: null!, espera: 0, t: 0, cosa: null, ausente: false };
         t.g = this.compra(t, a);
         this.T.push(t);
       }
@@ -129,7 +131,8 @@ export class Clientela<A extends Alcance = Alcance> {
         this.T.splice(i, 1);
         this.termina(t);
         // cuanto más se vende, más se espacian: la tienda no se vacía sola
-        this.descanso.set(t.v.id, this.entre(16, 34) + Math.min(90, this.compras * 5));
+        const cuantos = W.L.filter((v) => esCliente(v.id)).length;
+        this.descanso.set(t.v.id, this.entre(16, 34) * Math.max(1, cuantos / 2) + Math.min(90, this.compras * 5));
       }
     }
     const c = this.cambio;

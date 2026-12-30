@@ -289,6 +289,33 @@ export class Jugador {
     muelle(this.sm, m, w * 0.8, dt);
     this.mira = this.sm.p;
   }
+  /**
+   * Sigue exactamente donde iba otro, en otras medidas: posición, impulso y mirada, sin que se note el cambio.
+   * `a` pasa un punto de unas a otras; `d`, cuánto giran unas respecto de otras.
+   */
+  seguirA(o: Jugador, a: (x: number, z: number) => Punto, d: number): void {
+    const p = a(o.p.x, o.p.z),
+      q = a(o.p.x + o.v.x, o.p.z + o.v.z);
+    this.parar();
+    Object.assign(this.p, p);
+    this.v.x = q.x - p.x;
+    this.v.z = q.z - p.z;
+    this.giro = o.giro + d;
+    this.cuerpo = o.cuerpo + d;
+    this.mira = o.mira;
+    this.w = o.w;
+    this.wg = o.wg;
+    this.wm = o.wm;
+    this.wc = o.wc;
+    this.sg = { ...o.sg };
+    this.sm = { ...o.sm };
+    this.fase = o.fase;
+    this.balanceo = o.balanceo;
+    this.impulso = o.impulso;
+    this.quieto = o.quieto;
+    this.lejos = o.lejos;
+    this.sujeto = false;
+  }
   /** Un lugar pensado para el carro, corrido hacia atrás si no se lleva. */
   retirado(p: Punto, giro: number): Punto {
     return { x: p.x + Math.sin(giro) * this.retraso, z: p.z + Math.cos(giro) * this.retraso };

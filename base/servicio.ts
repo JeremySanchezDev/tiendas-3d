@@ -10,6 +10,7 @@ import {
   type Movimiento,
   type Orden,
   type Pedido,
+  recienLlegados,
   type Renglon,
   type Venta,
 } from "@motor/ventas/libro";
@@ -44,6 +45,7 @@ const ENVIO = /^[\w-]{8,40}$/,
   DE_WEB = /^R\d{4}-[A-Z]{3}$/,
   DIA = 864e5,
   /** una caja que nadie abre en este tiempo se borra sola */ OLVIDO = 60 * DIA,
+  /** más cajas que estas no caben en el plan gratis: se van las que llevan más sin abrirse */ CAJAS = 1500,
   VENTAS = 400,
   MOVIMIENTOS = 600,
   TANDA = 20,
@@ -276,6 +278,13 @@ export class Cajas {
     private readonly catalogo: ReadonlyMap<string, Articulo>,
     private readonly reloj: () => number = Date.now,
   ) {}
+  /** Lo que queda de cada cosa; lo que llegó después de crear la caja entra con su primera remesa. */
+  private stock(S: { results: unknown[] }): Record<string, number> {
+    return {
+      ...recienLlegados(this.catalogo),
+      ...Object.fromEntries((S.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan])),
+    };
+  }
   private busca(h: string): Promise<{ id: number; version: number } | null> {
     return this.b.prepare("SELECT id, version FROM cajas WHERE huella = ?1").bind(h).first();
   }
@@ -339,9 +348,7 @@ export class Cajas {
       version: (K!.results[0] as { version: number }).version,
       datos: {
         v: 1,
-        stock: Object.fromEntries(
-          (S!.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan]),
-        ),
+        stock: this.stock(S!),
         ventas: ventasDe(V!.results as FilaVenta[], R!.results as FilaRenglon[]),
         movimientos: (
           M!.results as { cuando: number; producto: string; n: number; motivo: Motivo; venta: string | null }[]
@@ -404,9 +411,7 @@ export class Cajas {
       ya = new Set((Y!.results as { id: string }[]).map((x) => x.id)),
       antes: Datos = {
         v: 1,
-        stock: Object.fromEntries(
-          (S!.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan]),
-        ),
+        stock: this.stock(S!),
         ventas: ventasDe(V!.results as FilaVenta[], R!.results as FilaRenglon[]),
         movimientos: [],
       },
@@ -509,9 +514,7 @@ export class Cajas {
     ]);
     return {
       version: (K!.results[0] as { version: number }).version,
-      stock: Object.fromEntries(
-        (S!.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan]),
-      ),
+      stock: this.stock(S!),
       pedidos: (V!.results as (Omit<Paso, "cobrada"> & { cobrada: number })[]).map((v) => ({
         ...v,
         cobrada: v.cobrada === 1,
@@ -538,8 +541,12 @@ export class Cajas {
   async borrar(clave: string): Promise<void> {
     await this.b.batch([this.b.prepare("DELETE FROM cajas WHERE huella = ?1").bind(await huella(clave))]);
   }
-  async olvidar(): Promise<void> {
+  async olvidar(tope = CAJAS): Promise<void> {
     await this.b.batch([
+      /* de a pocas: borrar una caja también gasta escrituras del día */
+      this.b
+        .prepare("DELETE FROM cajas WHERE id IN (SELECT id FROM cajas ORDER BY usada DESC, id DESC LIMIT 50 OFFSET ?1)")
+        .bind(tope),
       this.b
         .prepare("DELETE FROM cajas WHERE id IN (SELECT id FROM cajas WHERE usada < ?1 LIMIT 300)")
         .bind(this.reloj() - OLVIDO),

@@ -21,6 +21,7 @@ import {
   verDeCerca,
 } from "../tienda";
 import { SABERES, VOCES } from "../datos/saberes";
+import { Tecla } from "./Accion";
 import { Cerrar } from "./iconos";
 
 interface Dicho {
@@ -34,14 +35,14 @@ function dicho(q: IdPersona, ante: Lugar | null, s: Pick<Estado, "carro" | "cuad
       hacer: [string, string, () => void][] = [
         ["conocer", "Conocer una planta", irATramo.conocer!],
         ["curar", "Aprender a curarla", irATramo.curar!],
-        ["sembrar", "Sembrar en el huerto", irATramo.sembrar!],
+        ["sembrar", "Sembrar y cosechar", irATramo.sembrar!],
         ["guia", "Elegir para mi casa", () => abrirPanel("guia")],
       ];
     return {
       texto: {
         conocer: "Empecemos por conocerlas. Te doy una pista, la buscas en las mesas y la miramos por partes.",
         curar: "Ya conoces varias. Ahora mira qué les pasa cuando algo les falta o les sobra, y cómo se arregla.",
-        sembrar: "Te falta ensuciarte las manos. En el bancal del fondo se siembra, se riega y se cosecha.",
+        sembrar: "Te falta ensuciarte las manos. En las zonas de costa, sierra y selva se siembra, se riega y se cosecha.",
         nada: "Ya sabes lo principal. ¿Seguimos con las que te faltan o buscamos una para tu casa?",
       }[sigue ?? "nada"]!,
       hacer: hacer
@@ -120,16 +121,17 @@ export function Charla() {
         <span>{p.cargo}</span>
       </header>
       <div ref={desliza} className="nota-texto desliza vertical">
+        {!respuesta && !deAqui && <p className="pregunta-tuya">{p.saludo}</p>}
         <Lectura id="charla-dice" texto={d.texto} respuesta={respuesta} />
       </div>
       <div className="charla-hacer">
         {d.hacer.map(([t, f], i) => (
           <button key={t} type="button" className={i ? "secundario" : "principal"} onClick={f}>
-            {t}
+            {t} <Tecla k={String(i + 1)} />
           </button>
         ))}
       </div>
-      <Preguntar key={c.quien} a={p.nombre} sobre="¿Qué quieres saber?" pregunta={pregunta} />
+      <Preguntar key={c.quien} a={p.con} sobre="¿Qué quieres saber?" pregunta={pregunta} />
       <button type="button" className="redondo" onClick={cerrarCharla} aria-label="Terminar la conversación">
         <Cerrar />
       </button>
@@ -151,7 +153,7 @@ export function Globo({ caja }: { caja: RefObject<HTMLDivElement | null> }) {
         {d && <p key={d.n}>{d.texto}</p>}
       </div>
       <p className="oculto" role="status">
-        {d ? `${PERSONAS[d.quien].nombre} dice: ${d.texto}` : ""}
+        {d ? `${PERSONAS[d.quien].una} dice: ${d.texto}` : ""}
       </p>
     </>
   );

@@ -5,7 +5,9 @@ import { Rejilla } from "./ruta";
 import type { Carga } from "./clientela";
 import { giro, lim } from "./suave";
 /** El papel de cada quien: la asesora sale al encuentro, el cajero no deja su puesto y los clientes recorren. */
-export type IdPersona = "asesora" | "cajero" | "cliente" | "clienta";
+export type IdPersona = "asesora" | "cajero" | "cliente" | "clienta" | "senor" | "senora" | "senorita" | "joven";
+/** Quien no trabaja aquí: pasea, mira y compra. */
+export const esCliente = (id: IdPersona): boolean => id !== "asesora" && id !== "cajero";
 /** Lo que hacen con las manos. «toca» va a `blanco`. */
 export type Gesto = "nada" | "toca" | "piensa" | "saluda" | "explica" | "teclea" | "junta" | "lleva";
 /** Un sitio donde pararse a mirar algo. */
@@ -99,7 +101,7 @@ export class Vecinos {
   readonly rejilla: Rejilla;
   /** en calma nadie camina ni agita las manos */ quieto = false;
   private readonly E: Estorbo[] = [];
-  private readonly libres = Array.from({ length: 6 }, (): Estorbo => ({ x: 0, z: 0, vx: 0, vz: 0, r: 0 }));
+  private readonly libres: Estorbo[] = [];
   private atendio = 14;
   private yaSaludo = false;
   constructor(
@@ -135,7 +137,7 @@ export class Vecinos {
           p.x,
           p.z,
           caja ? 0 : this.local.llega,
-          caja ? 0.5 : id === "clienta" ? 0.92 : 1.04,
+          caja ? 0.5 : id === "clienta" || id === "senora" ? 0.92 : id === "senor" || id === "senorita" ? 0.98 : 1.04,
         ),
         ojos,
       );
@@ -347,7 +349,7 @@ export class Vecinos {
     if (this.atendio > 0 || this.quieto || Math.hypot(a.a.p.x - u.p.x, a.a.p.z - u.p.z) < 3) return false;
     const L = this.L.filter(
       (o) =>
-        (o.id === "cliente" || o.id === "clienta") &&
+        esCliente(o.id) &&
         o.fase === "esta" &&
         o.puesto &&
         !this.local.aparte.includes(o.puesto.lugar!) &&
@@ -594,7 +596,7 @@ export class Vecinos {
     return sal;
   }
   private estorba(p: Punto, v: Punto, r: number): void {
-    const e = this.libres[this.E.length]!;
+    const e = (this.libres[this.E.length] ??= { x: 0, z: 0, vx: 0, vz: 0, r: 0 });
     e.x = p.x;
     e.z = p.z;
     e.vx = v.x;

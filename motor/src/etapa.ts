@@ -18,11 +18,21 @@ import {
   type Object3D,
   type Texture,
   type ToneMapping,
+  AdditiveBlending,
+  FramebufferTexture,
+  LinearMipmapLinearFilter,
+  Mesh,
+  OrthographicCamera,
+  PlaneGeometry,
+  RGBFormat,
+  ShaderMaterial,
+  Vector2,
   type Vector3,
   WebGLRenderer,
 } from "three";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { elegirPerfil, type Nivel, nombreTarjeta, type Perfil, Regulador } from "./calidad";
+import { efectos, elegirPerfil, graficaCorta, ponerEfectos, type Nivel, nombreTarjeta, type Perfil, Regulador } from "./calidad";
+import { Ocultas } from "./ocultas";
 import { conDirect3D, sombrasLimpias } from "./materiales";
 import { bajar, insistir, recargar } from "./red";
 
@@ -46,6 +56,55 @@ export const TONOS: Record<string, ToneMapping> = {
   neutro: NeutralToneMapping,
 };
 
+interface Halo {
+  mapa: FramebufferTexture;
+  tela: Scene;
+  ojo: OrthographicCamera;
+  destruir(): void;
+}
+const _tam = new Vector2();
+function halo(ancho: number, alto: number): Halo {
+  const mapa = new FramebufferTexture(ancho, alto);
+  /* el lienzo no tiene alfa: con RGBA la copia falla sin avisar */ mapa.format = RGBFormat;
+  mapa.internalFormat = "RGB8";
+  mapa.generateMipmaps = true;
+  mapa.minFilter = LinearMipmapLinearFilter;
+  mapa.magFilter = LinearFilter;
+  const tela = new Scene(),
+    geo = new PlaneGeometry(2, 2),
+    m = new ShaderMaterial({
+      uniforms: { mapa: { value: mapa }, paso: { value: new Vector2(1 / ancho, 1 / alto) } },
+      blending: AdditiveBlending,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: /* glsl */ `varying vec2 vU; void main() { vU = uv; gl_Position = vec4( position.xy, 0., 1. ); }`,
+      fragmentShader: /* glsl */ `varying vec2 vU; uniform sampler2D mapa; uniform vec2 paso;
+        void main() {
+          vec3 suma = vec3( 0. );
+          for ( int n = 3; n <= 5; n++ ) {
+            vec2 d = paso * exp2( float( n ) );
+            vec3 c = textureLod( mapa, vU + d * vec2( .7, .7 ), float( n ) ).rgb + textureLod( mapa, vU + d * vec2( -.7, .7 ), float( n ) ).rgb
+              + textureLod( mapa, vU + d * vec2( .7, -.7 ), float( n ) ).rgb + textureLod( mapa, vU - d * vec2( .7, .7 ), float( n ) ).rgb;
+            c *= .25; /* solo lo casi blanco: el azul del cielo no se quema */ suma += c * smoothstep( .84, 1., min( c.r, min( c.g, c.b ) ) );
+          }
+          gl_FragColor = vec4( suma * .045, 1. );
+        }`,
+    });
+  tela.add(new Mesh(geo, m));
+  return {
+    mapa,
+    tela,
+    ojo: new OrthographicCamera(),
+    destruir: () => {
+      mapa.dispose();
+      geo.dispose();
+      m.dispose();
+    },
+  };
+}
+
 /** Lienzo, cámara, texturas y resolución: lo común a las dos tiendas. */
 export class Etapa {
   readonly r: WebGLRenderer;
@@ -55,6 +114,8 @@ export class Etapa {
   readonly regulador: Regulador;
   ancho = 1;
   alto = 1;
+  /** lo que se deja de dibujar cuando queda detrás de algo */ readonly ocultas: Ocultas;
+  private halo: Halo | null = null;
   private ktx: KTX2Loader;
   private obs: ResizeObserver;
   readonly alCambiar = new Set<() => void>();
@@ -77,10 +138,12 @@ export class Etapa {
     });
     if (!prueba) throw new Error("Sin WebGL 2");
     const tarjeta = nombreTarjeta(prueba);
-    this.perfil = elegirPerfil(nivel, /swiftshader|llvmpipe|basic render|software/i.test(tarjeta));
+    this.perfil = elegirPerfil(nivel, /swiftshader|llvmpipe|basic render|software/i.test(tarjeta), graficaCorta(tarjeta));
+    ponerEfectos({ equipo: this.perfil.nombre !== "baja" });
     conDirect3D(/direct3d/i.test(tarjeta));
     sombrasLimpias(this.perfil.nombre === "alta" && !this.perfil.tactil ? 5 : 3);
     this.r = new WebGLRenderer({ canvas: lienzo, context: prueba as WebGL2RenderingContext });
+    this.ocultas = new Ocultas(this.r);
     this.r.outputColorSpace = SRGBColorSpace;
     this.r.debug.checkShaderErrors = import.meta.env.DEV;
     /* preguntar por errores obliga a esperar a la gráfica */ this.r.shadowMap.enabled = true;
@@ -200,6 +263,38 @@ export class Etapa {
     });
     if (!this.bajando) this.ktx.workerPool.dispose();
   }
+  /**
+   * Resplandor de lo muy claro, después de dibujar: se copia lo que hay en pantalla y sus reducciones (mipmaps) hacen de desenfoque, así que
+   * cuesta una copia y un solo dibujo.
+   */
+  brillar(): void {
+    if (!efectos.value) return;
+    const r = this.r,
+      t = r.getDrawingBufferSize(_tam);
+    let h = this.halo;
+    if (!h || h.mapa.image.width !== t.x || h.mapa.image.height !== t.y) {
+      h?.destruir();
+      h = this.halo = halo(t.x, t.y);
+    }
+    r.copyFramebufferToTexture(h.mapa);
+    /* three copia pero no rehace las reducciones */
+    const gl = r.getContext(),
+      copia = r.properties.get(h.mapa) as { __webglTexture: WebGLTexture };
+    r.state.bindTexture(gl.TEXTURE_2D, copia.__webglTexture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    r.state.unbindTexture();
+    const antes = r.autoClear;
+    r.autoClear = false;
+    r.render(h.tela, h.ojo);
+    r.autoClear = antes;
+  }
+  /** Un cuadro completo: solo lo que se ve desde la cámara, y encima el resplandor. */
+  pintar(s: Scene, c: Camera): void {
+    this.ocultas.antes(c);
+    this.r.render(s, c);
+    this.ocultas.despues(c);
+    this.brillar();
+  }
   /** Refleja la propia sala: los brillos y la luz de relleno salen de lo que hay alrededor. */
   capturarEntorno(pos: Vector3, tam = 256): Texture {
     const g = new PMREMGenerator(this.r),
@@ -232,8 +327,10 @@ export class Etapa {
   }
   destruir(): void {
     this.perdido = false;
+    this.ocultas.destruir();
     this.obs.disconnect();
     this.ktx.dispose();
+    this.halo?.destruir();
     this.r.dispose();
   }
 }

@@ -22,7 +22,10 @@ export interface Manos {
   palanca(p: Palanca | null): void;
   moverse(): void;
   escapar(): void;
+  /** cambió cómo mira el ratón. `desde`: dónde se hizo el clic que lo tomó */ raton?(q: Raton, desde?: [number, number]): void;
 }
+/** preso: no se ve, mueve la vista y apunta el centro · libre: el cursor de siempre, y se mira arrastrando */
+export type Raton = "preso" | "libre";
 const CAMINAR: Record<string, [number, number, number]> = {
   KeyW: [1, 0, 0],
   ArrowUp: [1, 0, 0],
@@ -35,7 +38,14 @@ const CAMINAR: Record<string, [number, number, number]> = {
   KeyQ: [0, 0, 1],
   KeyE: [0, 0, -1],
 };
-const RADIO = 54;
+const RADIO = 54,
+  /** con el ratón preso, cada punto que se mueve gira más que al arrastrar */ SENSIBLE = 1.5,
+  /** algunos equipos mandan un salto suelto al mover rápido: no se le hace caso */ SALTO = 400,
+  /** al salir con Esc, el navegador no deja volver a capturarlo durante algo más de un segundo: se insiste cada tanto */ INSISTE = 250,
+  VECES = 10,
+  /** donde el navegador nunca deja capturarlo: parte de la pantalla, a cada lado, donde empujar hacia afuera sigue girando la vista */ ORILLA = 0.06;
+
+const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Ratón, teclado y dedos convertidos en intenciones. En pantallas táctiles, la zona baja izquierda es una palanca que aparece donde pones el dedo. */
 export class Entrada {
@@ -48,6 +58,8 @@ export class Entrada {
   private vy = 0;
   private tv = 0;
   private quita: (() => void)[] = [];
+  /** un clic en la escena deja preso el ratón: se mira con solo moverlo. Esc lo suelta */ presa = false;
+  /** lo soltó la página, no quien visita: al terminar vuelve a quedar preso */ private vuelve = false;
   /** false durante una ficha: solo se gira la planta */ caminar = true;
   activa = true;
   constructor(
@@ -71,7 +83,9 @@ export class Entrada {
       if (this.dedos.has(e.pointerId)) this.sube(e, true);
     });
     on(el, "pointerleave", (e: PointerEvent) => {
-      if (e.pointerType !== "touch") m.salir();
+      this.cursor = null;
+      this.empuja = 0;
+      if (e.pointerType !== "touch" && this.raton === "libre") m.salir();
     });
     on(el, "contextmenu", (e: Event) => e.preventDefault());
     on(
@@ -87,10 +101,101 @@ export class Entrada {
     on(el, "dragstart", (e: Event) => e.preventDefault());
     on(window, "keydown", (e: KeyboardEvent) => this.tecla(e, true));
     on(window, "keyup", (e: KeyboardEvent) => this.tecla(e, false));
+    on(document, "pointerlockchange", () => {
+      if (this.capturado) {
+        /* quien visita no nota el cambio: sigue caminando y el punto sigue en su sitio */
+        this.fijo = false;
+        this.cursor = null;
+        this.estrena = true;
+      } else {
+        this.estrena = false;
+        if (!this.fijo) this.suelta();
+      }
+      this.avisa();
+    });
     on(window, "blur", () => this.suelta());
     on(document, "visibilitychange", () => {
       if (document.hidden) this.suelta();
     });
+  }
+  /** mira con el ratón aunque el navegador todavía no lo haya entregado: se esconde el cursor y cuenta lo que se mueve */ private fijo = false;
+  /** dónde quedó el cursor escondido */ private cursor: [number, number] | null = null;
+  /** empuja contra una orilla: -1 a la izquierda, 1 a la derecha */ private empuja = 0;
+  /** recién capturado: el primer movimiento trae el salto hasta el centro, y no es de la mano */ private estrena = false;
+  private dicho: Raton = "libre";
+  private get capturado(): boolean {
+    return document.pointerLockElement === this.el;
+  }
+  get raton(): Raton {
+    return this.capturado || this.fijo ? "preso" : "libre";
+  }
+  private avisa(desde?: [number, number]): void {
+    if (this.dicho === this.raton) return;
+    this.dicho = this.raton;
+    this.m.raton?.(this.raton, desde);
+  }
+  /** esta ventana nunca deja capturar el ratón: no hay que insistir */ private nunca = false;
+  /** cambia cada vez que se pide o se suelta: así un intento viejo no hace nada al llegar tarde */ private intento = 0;
+  private async capturar(): Promise<boolean> {
+    try {
+      await this.el.requestPointerLock();
+      /* hay navegadores que no avisan al terminar: se les da un momento */
+      for (let i = 0; i < 6 && !this.capturado; i++) await espera(25);
+    } catch (e) {
+      if (/^(WrongDocument|NotSupported|Type)Error$/.test((e as Error).name)) this.nunca = true;
+    }
+    return this.capturado;
+  }
+  /** Pide el ratón al navegador. Tras Esc se niega un segundo: se insiste sin que se note. */
+  private async prender(): Promise<void> {
+    if (!this.presa || !this.activa || this.capturado) return;
+    const n = ++this.intento;
+    for (let i = 0; i < VECES; i++) {
+      const si = !this.nunca && (await this.capturar());
+      if (n !== this.intento) {
+        /* mientras tanto se pidió soltarlo */
+        if (si && this.capturado && !this.quiere) document.exitPointerLock();
+        return;
+      }
+      if (si || this.nunca) return;
+      await espera(INSISTE);
+      if (n !== this.intento || !this.presa || !this.activa) return;
+    }
+  }
+  /** lo último que se pidió fue mirar con el ratón */ private quiere = false;
+  /** Desde este momento se mira con solo mover el ratón. */
+  private pedir(desde?: [number, number]): void {
+    if (!this.presa || !this.activa) return;
+    this.quiere = true;
+    if (!this.capturado) this.fijo = true;
+    this.cursor = desde ?? null;
+    this.empuja = 0;
+    this.avisa(desde);
+    void this.prender();
+  }
+  /** Devuelve el cursor de siempre. */
+  liberar(): void {
+    this.intento++;
+    this.quiere = false;
+    this.fijo = false;
+    this.cursor = null;
+    this.empuja = 0;
+    if (this.capturado) document.exitPointerLock();
+    this.avisa();
+  }
+  private prestado = false;
+  /** Algo de la página necesita el cursor, o ya no. */
+  prestar(si: boolean): void {
+    this.prestado = si;
+    if (si) {
+      if (this.raton !== "libre") {
+        this.vuelve = true;
+        this.liberar();
+      }
+    } else if (this.vuelve) {
+      this.vuelve = false;
+      this.pedir();
+    }
   }
   private enBoton(): boolean {
     return !!(document.activeElement as HTMLElement | null)?.closest("button, a, summary, label");
@@ -112,6 +217,10 @@ export class Entrada {
       return;
     }
     if (!this.activa) return;
+    if (e.code === "Escape" && this.fijo) {
+      this.liberar();
+      return;
+    }
     if (e.code === "Escape" && !document.querySelector("dialog[open]")) {
       this.m.escapar();
       return;
@@ -160,6 +269,7 @@ export class Entrada {
           l += x * k;
         }
       }
+    if (this.fijo && this.nunca && this.caminar) g -= this.empuja * 0.8;
     return [lim(a, -1, 1), lim(l, -1, 1), lim(g, -1, 1), this.teclas.has("ShiftLeft") || this.teclas.has("ShiftRight")];
   }
   get pulsando(): boolean {
@@ -171,6 +281,22 @@ export class Entrada {
   }
   private baja(e: PointerEvent): void {
     if (!this.activa || (e.pointerType === "mouse" && e.button !== 0) || this.dedos.size >= 2) return;
+    if (this.capturado || (this.fijo && e.pointerType === "mouse")) {
+      if (this.fijo && !this.nunca) void this.prender();
+      this.m.tocar(...this.centro(), false);
+      return;
+    }
+    /* un dedo en una pantalla que también tiene ratón */
+    if (this.fijo) this.liberar();
+    if (e.pointerType === "mouse" && this.presa && this.caminar) {
+      /* el primer clic solo toma el ratón, dure lo que dure y aunque la mano se mueva */
+      if (this.prestado) this.vuelve = true;
+      else {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        this.pedir(this.xy(e));
+        return;
+      }
+    }
     const [x, y] = this.xy(e),
       tactil = e.pointerType === "touch",
       r = this.el.getBoundingClientRect(),
@@ -196,7 +322,33 @@ export class Entrada {
     if (this.dedos.size > 1 && !this.caminar) this.m.desplazar?.(0, 0);
     else this.m.agarrar(x, y, tactil);
   }
+  private centro(): [number, number] {
+    return [this.el.clientWidth / 2, this.el.clientHeight / 2];
+  }
   private mueve(e: PointerEvent): void {
+    if (this.capturado || (this.fijo && e.pointerType === "mouse")) {
+      let { movementX: dx, movementY: dy } = e;
+      const [x, y] = this.centro();
+      if (this.estrena) {
+        this.estrena = false;
+        return;
+      }
+      if (this.fijo) {
+        const p = this.xy(e),
+          de = this.cursor ?? p,
+          u = p[0] / this.el.clientWidth;
+        this.cursor = p;
+        dx = p[0] - de[0];
+        dy = p[1] - de[1];
+        if (u > ORILLA && u < 1 - ORILLA) this.empuja = 0;
+        else if (dx) this.empuja = u < 0.5 ? (dx < 0 ? -1 : 0) : dx > 0 ? 1 : 0;
+      }
+      if (!this.activa || Math.abs(dx) > SALTO || Math.abs(dy) > SALTO) return;
+      /* al revés que arrastrar: la vista va hacia donde va el ratón */
+      this.m.arrastrar(-dx * SENSIBLE, -dy * SENSIBLE, x, y);
+      this.m.pasar(x, y);
+      return;
+    }
     const [x, y] = this.xy(e),
       d = this.dedos.get(e.pointerId);
     if (!d) {
@@ -250,8 +402,7 @@ export class Entrada {
       return;
     }
     if (!anulado && d.lejos <= (d.tactil ? 9 : 4) && ahora - d.t < (d.tactil ? 420 : 600)) {
-      const [x, y] = this.xy(e);
-      this.m.tocar(x, y, d.tactil);
+      this.m.tocar(...this.xy(e), d.tactil);
       this.m.soltar(0, 0);
       return;
     }
@@ -265,6 +416,7 @@ export class Entrada {
     this.m.soltar(0, 0);
   }
   destruir(): void {
+    this.liberar();
     for (const f of this.quita) f();
     this.quita = [];
   }

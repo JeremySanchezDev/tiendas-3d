@@ -1,3 +1,5 @@
+import { ritmo } from "./calidad";
+
 export type Paso = (dt: number, t: number) => void;
 /** Bucle de dibujo: se detiene solo con la pestaña oculta y nunca da saltos de tiempo grandes. */
 export class Bucle {
@@ -44,6 +46,8 @@ export class Bucle {
   private cuadro = (ahora: number): void => {
     this.id = requestAnimationFrame(this.cuadro);
     const ms = this.antes ? ahora - this.antes : 16.7;
+    /* a 30 se salta uno de cada dos cuadros */
+    if (this.antes && ritmo.tope < 60 && ms < 1000 / ritmo.tope - 5) return;
     this.antes = ahora;
     if (ms <= 0) return;
     const dt = Math.min(ms, 50) / 1000;
@@ -53,7 +57,8 @@ export class Bucle {
     const k = this.n++ % 240;
     this.ms[k] = ms;
     this.cpu[k] = performance.now() - a;
-    this.medida?.(ms, a);
+    /* lo que se esperó a propósito no cuenta como lentitud */
+    this.medida?.(Math.max(1, ms - (ritmo.tope < 60 ? 1000 / ritmo.tope - 1000 / 60 : 0)), a);
   };
   destruir(): void {
     this.parar();

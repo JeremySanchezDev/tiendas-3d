@@ -21,7 +21,7 @@ import { abrirPaquete, type Malla } from "./paquete";
 import { type Cierre, type Mano, Persona, type Postura } from "./persona";
 import { muelle, suave } from "./suave";
 import { SombraGente } from "./viva";
-import { type Gesto, type IdPersona, type Local, type Vecino, Vecinos, type Visitante } from "./vecinos";
+import { esCliente, type Gesto, type IdPersona, type Local, type Vecino, Vecinos, type Visitante } from "./vecinos";
 
 const siguiente = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r)),
   V = (): Vector3 => new Vector3();
@@ -56,6 +56,8 @@ const PUÑO: Cierre = [1.05, 1.2, 0.5],
   ABIERTA: Cierre = [-0.28, -0.42, -0.15],
   SEÑALA: Cierre = [-0.08, -0.1, 0],
   LLENA: Cierre = [0.16, 0.14, 0];
+/** Quienes escuchan con los dos brazos sueltos. */
+const SUELTOS: ReadonlySet<string> = new Set(["cajero", "clienta", "senora", "joven"]);
 /** Una mano en cada gesto, en el sistema del cuerpo (x derecha, y arriba, z atrás): muñeca, dedos y pulgar. Devuelve false si esa mano no participa. */
 export function gesto(
   g: Gesto,
@@ -75,7 +77,7 @@ export function gesto(
   switch (g) {
     // escucha: unos con una mano en la cintura, otros con los brazos sueltos. Las manos nunca se tocan entre sí: siempre se cruzaría algún dedo
     case "junta": {
-      if (!i || c.v.id === "cajero" || c.v.id === "clienta") return false;
+      if (!i || SUELTOS.has(c.v.id)) return false;
       const y = H.y - 0.405 * k;
       o.p.set(l * (costado(y) + 0.035), y, 0.012);
       o.d.set(-l * 0.42, -0.36, -0.83);
@@ -264,12 +266,12 @@ export class Gente {
     return (this.modelo = { p, casa });
   }
   /** Dibuja una vez su sombra: la gráfica prepara ese paso la primera vez que lo ve. */
-  ensayar(r: WebGLRenderer, m: Muestra): void {
+  ensayar(r: WebGLRenderer, m: Muestra, i = 0): void {
     if (!this.sombra) return;
     m.p.enSombra(true);
-    this.sombra.dibujar(r, 0, m.casa, 0, 0);
+    this.sombra.dibujar(r, i, m.casa, 0, 0);
     m.p.enSombra(false);
-    gente.uGenteO.value[0]!.w = 0;
+    gente.uGenteO.value[i]!.w = 0;
   }
 
   /** Van llegando de una en una, cuando la tienda ya está abierta, y siempre por donde nadie está mirando. */
@@ -298,7 +300,7 @@ export class Gente {
         e.r.initTexture(nra);
         await siguiente();
         if (!this.vivo) return;
-        const p = new Persona(m.get(id)!, map, nra),
+        const p = new Persona(m.get(id) ?? [...m.values()][0]!, map, nra),
           casa = new Scene();
         casa.add(p.grupo);
         const i = this.L.length,
@@ -320,6 +322,10 @@ export class Gente {
           q: { x: 0, z: 0, giro: 0, mira: 0, cabeceo: 0, manos },
           sombra: false,
         });
+        /* sus gestos y sus huesos suben ahora, y no en el instante en que se la mira por primera vez */
+        this.ensayar(e.r, { p, casa }, i);
+        await siguiente();
+        if (!this.vivo) return;
         e.escena.add(casa);
         gente.uGenteN.value = this.L.length;
         await siguiente();
@@ -375,7 +381,7 @@ export class Gente {
   }
   /** Los que ya llegaron y pueden venir a comprar. */
   clientes(): IdPersona[] {
-    return this.L.filter((c) => c.v.id !== "cajero" && c.v.id !== "asesora").map((c) => c.v.id);
+    return this.L.filter((c) => esCliente(c.v.id)).map((c) => c.v.id);
   }
   compra(id: IdPersona, llego: () => void): void {
     const c = this.de(id),
@@ -494,7 +500,7 @@ export class Gente {
       c.quita += (quita - c.quita) * Math.min(1, dt * 9);
       if (Math.abs(quita - c.quita) < 0.004) c.quita = quita;
       const k = c.k * suave(0.3, 0.62, d) * (1 - 0.86 * c.quita);
-      F.setComponent(i, c.ve ? k : 0);
+      F[i] = c.ve ? k : 0;
       if (!c.ve) {
         c.saltado = true;
         continue;
@@ -601,7 +607,7 @@ export class Gente {
     this.vivo = false;
     this.sombra?.destruir();
     gente.uGenteN.value = 0;
-    gente.uGenteF.value.set(0, 0, 0, 0);
+    gente.uGenteF.value.fill(0);
     for (const c of this.L) {
       c.casa.removeFromParent();
       c.p.destruir();

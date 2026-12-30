@@ -23,8 +23,8 @@ export function mapaSombra(ancho: number, alto = ancho): WebGLRenderTarget & { d
     generateMipmaps: false,
   }) as WebGLRenderTarget & { depthTexture: DepthTexture };
 }
-/** Ajusta la cámara de la sombra del sol a las esquinas de la sala, para que ningún punto del mapa se desperdicie. */
-export function encuadrarSol(s: DirectionalLight, esquinas: readonly [number, number, number][], lado: number): void {
+/** Apunta la cámara de la sombra del sol a unas esquinas, sin cambiar su mapa. Devuelve el ancho y el alto de lo que abarca. */
+export function enfocarSol(s: DirectionalLight, esquinas: readonly [number, number, number][]): [number, number] {
   s.updateMatrixWorld();
   s.target.updateMatrixWorld();
   const c = s.shadow.camera,
@@ -47,8 +47,11 @@ export function encuadrarSol(s: DirectionalLight, esquinas: readonly [number, nu
   c.near = -hi.z - 0.2;
   c.far = -lo.z + 0.2;
   c.updateProjectionMatrix();
-  const w = hi.x - lo.x,
-    h = hi.y - lo.y,
+  return [hi.x - lo.x, hi.y - lo.y];
+}
+/** Ajusta la cámara de la sombra del sol a las esquinas de la sala, para que ningún punto del mapa se desperdicie. */
+export function encuadrarSol(s: DirectionalLight, esquinas: readonly [number, number, number][], lado: number): void {
+  const [w, h] = enfocarSol(s, esquinas),
     a = Math.max(w, h);
   s.shadow.mapSize.set(
     Math.min(lado, Math.ceil((lado * w) / a / 64) * 64),

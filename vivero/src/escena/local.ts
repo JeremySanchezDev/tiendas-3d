@@ -4,14 +4,12 @@ import { type Obstaculo, type Punto, Suelo } from "@motor/choques";
 import type { Alcance } from "@motor/clientela";
 import type { Local, Puesto } from "@motor/vecinos";
 import type { Lugar } from "../datos/personas";
-import { CABALLITO, limites, medidas, obstaculos, plano, RADIO, type Unidad } from "../datos/plano";
+import { anteMesa, CABALLITO, limites, medidas, obstaculos, plano, RADIO, type Unidad } from "../datos/plano";
 import { cabeEnCaja } from "../turno";
 
 const S = plano.sala,
   C = plano.caja,
-  K = plano.canal,
-  J = plano.jardin,
-  A = plano.andenes;
+  J = plano.jardin;
 /** Junto a cada planta, a la distancia de quien alarga la mano, por los lados de la mesa donde se puede estar. */
 export function puestos(U: readonly Unidad[], suelo: Suelo): Puesto[] {
   const L: Puesto[] = [],
@@ -22,38 +20,34 @@ export function puestos(U: readonly Unidad[], suelo: Suelo): Puesto[] {
     const suyas = U.filter((u) => u.puesto === q),
       m = suyas[0]!.mesa,
       d = medidas.plantas[q.producto]!,
-      x = m.x + q.dx;
+      x = m.x + q.dx,
+      z = m.z + (q.dz ?? 0);
     for (const f of m.frentes) {
-      const s = f === "s" ? 1 : -1,
-        borde = m.z + (s * m.fondo) / 2,
+      const ante = anteMesa(m, f, x, z, 0.07 + CUERPO + 0.09, 0),
+        /* hacia afuera de la mesa */ [ox, oz] = f === "o" ? [-1, 0] : [0, f === "s" ? 1 : -1],
+        /* a lo largo de su borde, y hasta él */ corre = (p: { x: number; z: number }): number => (ox ? p.z - z : p.x - x),
+        falta = (p: { x: number; z: number }): number => (ox ? p.x - (m.x - m.ancho / 2) : p.z - (m.z + (oz * m.fondo) / 2)),
         medio = (k: number) => (u: Unidad) => new Vector3(u.x, u.y + d.alto * k, u.z);
       pon(
         q.producto,
-        x,
-        m.z + s * (m.fondo / 2 + 0.07 + CUERPO + 0.09),
-        s > 0 ? 0 : Math.PI,
-        suyas.filter((u) => Math.abs(u.x - x) < 0.6).map(medio(0.6)),
+        ante.p.x,
+        ante.p.z,
+        ante.giro,
+        suyas.filter((u) => Math.abs(corre(u)) < 0.6).map(medio(0.6)),
         suyas
-          .map((u) => medio(0.7)(u).setZ(u.z + s * d.copa * 0.55))
-          .filter((p) => Math.abs(p.x - x) < 0.34 && Math.abs(p.z - borde) < 0.3 && p.y > 0.82 && p.y < 1.45),
+          .map((u) => medio(0.7)(u).add(new Vector3(ox * d.copa * 0.55, 0, oz * d.copa * 0.55)))
+          .filter((p) => Math.abs(corre(p)) < 0.34 && Math.abs(falta(p)) < 0.3 && p.y > 0.82 && p.y < 1.45),
       );
     }
   }
-  for (const z of [2.75, 3.7])
+  /* dentro de cada U, ante la red de la pared */
+  for (const z of [-4.1, 4.1])
     pon(
-      "canal",
-      K.x0 - 0.03 - CUERPO - 0.12,
+      "portada",
+      15.9,
       z,
       -Math.PI / 2,
-      [-0.4, 0, 0.5].map((d) => new Vector3((K.x0 + K.x1) / 2, K.agua, z + d)),
-    );
-  for (const z of [-3.55, -1.95])
-    pon(
-      "andenes",
-      A.gradas[0]!.x - 0.04 - CUERPO - 0.12,
-      z,
-      -Math.PI / 2,
-      [-0.6, 0, 0.6].map((d) => new Vector3(A.gradas[1]!.x + 0.35, 1.35, z + d)),
+      [-0.4, 0, 0.4].map((d) => new Vector3(S.x1, 1.7, z + d)),
     );
   pon(
     "caballito",
@@ -77,7 +71,12 @@ export function alcances(U: readonly Unidad[], sitios: readonly Puesto[]): (Alca
   return U.filter((u) => cabeEnCaja(u.producto)).flatMap((u) => {
     const d = medidas.plantas[u.producto]!,
       puesto = sitios.find(
-        (q) => q.lugar === u.producto && Math.abs(q.p.x - u.x) < 0.42 && Math.abs(q.p.z - u.z) < 0.95 && u.y > 0.5,
+        (q) =>
+          q.lugar === u.producto &&
+          u.y > 0.5 &&
+          (u.puesto.dz === undefined
+            ? Math.abs(q.p.x - u.x) < 0.42 && Math.abs(q.p.z - u.z) < 0.95
+            : Math.abs(q.p.z - u.z) < 0.42 && Math.abs(q.p.x - u.x) < 0.95),
       );
     return puesto
       ? [
@@ -126,8 +125,8 @@ export function local(U: readonly Unidad[], carro: readonly Obstaculo[] = []): L
     puerta: PUERTA,
     llega: -Math.PI / 2,
     entradas: [PUERTA, { x: -6.9, z: -4.3 }, { x: 7.6, z: 4 }, { x: 7.6, z: -4 }, { x: 12.8, z: -3.9 }],
-    poco: ["canal", "caballito", "kene", "andenes"],
-    aparte: ["canal", "caballito", "kene", "andenes"],
+    poco: ["caballito", "kene", "portada"],
+    aparte: ["caballito", "kene", "portada"],
     radio: RADIO,
     caja: {
       centro: C,

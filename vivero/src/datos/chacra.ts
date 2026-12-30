@@ -1,10 +1,12 @@
 /** Las tres tierras donde se puede sembrar y lo que se cuenta en cada una.
  * Fuentes. Camote: agraria.pe. Maíz morado y amancaes: El Peruano. Adobitos: Huaca Pucllana (Dialnet 6085978). Olluco: INIA. Mate burilado: Ministerio de Cultura.
- * Retablo: Andina y catálogo del Instituto Riva-Agüero. Yuca: agraria.pe y Andina. Piña: Idexcam con datos de Midagri. Cerámica awajún: UNESCO, 2021. */
+ * Retablo: Andina y catálogo del Instituto Riva-Agüero. Yuca: agraria.pe y Andina. Piña: Idexcam con datos de Midagri. Cerámica awajún: UNESCO, 2021.
+ * Hoyas de Chilca: Knapp, American Antiquity, 1982. Puquios: Schreiber y Lancho, PUCP, 2006. Andenes: El Peruano y revista Ferti, 2009. Terra preta: Pesquisa FAPESP.
+ * Canal de Cumbemayo: Andina, Deza y Castañeda. */
 import type { Cultivo } from "../huerto/parcela";
 
 export type IdTierra = "costa" | "sierra" | "selva";
-export type IdPieza = "amancaes" | "adobitos" | "mate" | "retablo" | "awajun" | "yucas";
+export type IdPieza = "amancaes" | "adobitos" | "mate" | "retablo" | "awajun" | "yucas" | "puquio" | "canal" | "andenes" | "terrapreta";
 export interface Tierra {
   id: IdTierra;
   nombre: string;
@@ -18,21 +20,21 @@ export const TIERRAS: readonly Tierra[] = [
     nombre: "Costa",
     lugar: "Cañete, Lima",
     cultivos: ["camote", "maiz", "aji"],
-    dice: "Tierra de valle entre cerros secos. Casi no llueve: aquí se riega por surcos.",
+    dice: "Una chacra hundida en la arena, más cerca del agua que corre bajo tierra. Baja a sembrar.",
   },
   {
     id: "sierra",
     nombre: "Sierra",
     lugar: "Andahuaylas, Apurímac",
     cultivos: ["papa", "quinua", "olluco"],
-    dice: "Tierra fría y oscura, a más de 3,000 metros. Papa, quinua y olluco crecen bien acá.",
+    dice: "Andenes a más de 3,000 metros. Sube por las gradas del medio: hay tierra en los tres.",
   },
   {
     id: "selva",
     nombre: "Selva",
     lugar: "Chanchamayo, Junín",
     cultivos: ["yuca", "pina"],
-    dice: "Tierra roja y cálida, al pie de las lomas. Buena para la yuca y la piña.",
+    dice: "Camellones de tierra negra con agua entre uno y otro. Buenos para la yuca y la piña.",
   },
 ];
 export const tierra = (id: IdTierra): Tierra => TIERRAS.find((t) => t.id === id)!;
@@ -85,6 +87,46 @@ export const PIEZAS: Record<IdPieza, Pieza> = {
     parrafos: [
       "Viene del cajón de San Marcos, un altar que se llevaba al campo para pedir por el ganado: arriba los santos, abajo los animales.",
       "Con Joaquín López Antay empezó a contar también la vida diaria. Es Patrimonio Cultural de la Nación desde 2019.",
+    ],
+  },
+  puquio: {
+    tierra: "costa",
+    corto: "el puquio",
+    titulo: "Sembrar donde no llueve",
+    lugar: "Nasca, Ica, y Chilca, Lima",
+    parrafos: [
+      "Los nasca llevaron agua del subsuelo por galerías. A los ojos de Cantalloc se baja en espiral, y varios puquios todavía riegan.",
+      "En Chilca hay chacras hundidas: se cree que las cavaban para acercarse a la humedad, aunque algunos ven en ellas defensas contra las crecidas.",
+    ],
+  },
+  canal: {
+    tierra: "sierra",
+    corto: "el canal de Cumbemayo",
+    titulo: "Un canal como el de Cumbemayo",
+    lugar: "Cajamarca",
+    parrafos: [
+      "A unos 3,500 metros de altura, cerca de la ciudad de Cajamarca, hay un canal tallado en la roca hace cerca de tres mil años. Este es un homenaje en pequeño.",
+      "El original gira en ángulos rectos y baja apenas milímetro y medio por cada metro. Todavía no se sabe con certeza para qué servían esos quiebres.",
+    ],
+  },
+  andenes: {
+    tierra: "sierra",
+    corto: "los andenes",
+    titulo: "Andenes: escalones para sembrar",
+    lugar: "Los Andes",
+    parrafos: [
+      "Cada muro sostiene tierra pareja en plena ladera. Detrás va piedra menuda, que deja salir el agua de más.",
+      "De día la piedra guarda calor y ayuda a cuidar las plantas de la helada. Muchos andenes antiguos se siguen cultivando.",
+    ],
+  },
+  terrapreta: {
+    tierra: "selva",
+    corto: "la tierra negra",
+    titulo: "Terra preta, la tierra negra",
+    lugar: "Cuenca del Amazonas",
+    parrafos: [
+      "Pueblos antiguos de la Amazonía dejaron en el suelo carbón, restos de comida y vasijas rotas. Siglos después esa tierra sigue siendo oscura y fértil.",
+      "Aquí forma camellones: lomos altos que mantienen las raíces fuera del agua. Los tocones recuerdan la roza y quema.",
     ],
   },
   awajun: {

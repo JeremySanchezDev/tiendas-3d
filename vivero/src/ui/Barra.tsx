@@ -1,26 +1,24 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PRECIOS_DE } from "../datos/precios";
 import { soles, total, unidades } from "@motor/dinero";
 import type { Nivel } from "@motor/calidad";
 import { TopeFotogramas } from "@motor/ui/Fotogramas";
+import { TECLAS } from "../acciones";
 import { producto } from "../datos/productos";
 import {
-  abrirPanel,
+  abrirDeBarra,
   ajustar,
   atender,
   cambiarVista,
-  cerrarFicha,
   elMundo,
-  irAChacra,
   tapada,
   tomarODejar,
   useTienda,
-  volverDeChacra,
 } from "../tienda";
+import { Tecla } from "./Accion";
 import { Marca } from "./Marca";
 import {
   Ajustes,
-  Brote,
   Carretilla,
   Cerrar,
   ConSonido,
@@ -39,46 +37,41 @@ export function Barra() {
     atras = useTienda((s) => tapada(s) || s.mostrador),
     vende = useTienda((s) => s.mostrador),
     huerto = useTienda((s) => s.huerto !== null),
-    chacra = useTienda((s) => s.chacra !== null),
     lejos = useTienda((s) => s.lejos),
     lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
     n = unidades(carro),
     suma = total(carro, (id) => producto(id).precio);
-  const abrir = (p: "catalogo" | "cuaderno" | "carretilla"): void => {
-    cerrarFicha();
-    abrirPanel(p);
-  };
   return (
     <header className="barra" inert={atras} data-vende={vende}>
       <Marca />
       {!plana && (
         <nav className="barra-botones" aria-label="Tienda">
-          <button type="button" className="compacto" onClick={() => abrir("catalogo")}>
+          <button type="button" className="compacto"
+            aria-keyshortcuts={TECLAS.catalogo}
+            onClick={() => abrirDeBarra("catalogo")}
+          >
             <Lista />
+            <Tecla k={TECLAS.catalogo} />
             <span>Catálogo</span>
           </button>
           <button
             type="button"
             className="compacto"
-            aria-pressed={chacra}
-            title={chacra ? "Volver a la tienda" : "Sembrar y cosechar en costa, sierra y selva"}
-            onClick={() => void (chacra ? volverDeChacra() : irAChacra())}
-          >
-            <Brote />
-            <span>Chacra</span>
-          </button>
-          <button
-            type="button"
-            className="compacto"
+            aria-keyshortcuts={TECLAS.vender}
             title="Atender la caja: vienen clientes y tú les vendes"
             onClick={() => void atender()}
           >
             <Registradora />
+            <Tecla k={TECLAS.vender} />
             <span>Vender</span>
           </button>
-          <button type="button" className="compacto baja" onClick={() => abrir("cuaderno")}>
+          <button type="button" className="compacto baja"
+            aria-keyshortcuts={TECLAS.cuaderno}
+            onClick={() => abrirDeBarra("cuaderno")}
+          >
             <Cuaderno />
+            <Tecla k={TECLAS.cuaderno} />
             <span>Cuaderno</span>
           </button>
           <button
@@ -88,21 +81,24 @@ export function Barra() {
             aria-busy={trayendo}
             disabled={huerto}
             aria-label="Vista en tercera persona"
+            aria-keyshortcuts={TECLAS.vista}
             title={lejos ? "Volver a primera persona (V)" : "Verte desde atrás (V)"}
             onClick={cambiarVista}
           >
             <Persona />
+            <Tecla k={TECLAS.vista} />
             <span>Vista</span>
           </button>
           <button
             type="button"
             className="compacto manos"
-            aria-pressed={lleva}
-            disabled={huerto || chacra}
+            aria-keyshortcuts={TECLAS.carretilla}
+            disabled={huerto}
             title={lleva ? "Caminar sin carretilla (C)" : "Tomar la carretilla (C)"}
             onClick={tomarODejar}
           >
             <Manos />
+            <Tecla k={TECLAS.carretilla} />
             <span>{lleva ? "Dejar carretilla" : "Tomar carretilla"}</span>
           </button>
           <button
@@ -110,26 +106,37 @@ export function Barra() {
             className="solo-icono solo-ancho"
             aria-pressed={sonido}
             aria-label="Sonido"
+            aria-keyshortcuts={TECLAS.sonido}
             title={sonido ? "Apagar sonido" : "Encender sonido"}
             onClick={() => ajustar({ sonido: !sonido })}
           >
             {sonido ? <ConSonido /> : <SinSonido />}
+            <Tecla k={TECLAS.sonido} />
           </button>
           <button
             type="button"
             className="compacto ajuste"
             aria-label="Ajustes y controles"
+            aria-keyshortcuts={TECLAS.ajustes}
             title="Ajustes y controles"
             popoverTarget="ajustes"
           >
             <Ajustes />
+            <Tecla k={TECLAS.ajustes} />
             <span>Ajustes</span>
           </button>
         </nav>
       )}
-      <button type="button" className="mi-carretilla" onClick={() => abrir("carretilla")}>
+      <button
+        type="button"
+        className="mi-carretilla"
+        aria-keyshortcuts={TECLAS.pedido}
+        title="Ver mi carretilla"
+        onClick={() => abrirDeBarra("carretilla")}
+      >
         <span className="oculto">{n ? "Ver carretilla: " : "Ver carretilla, vacía"}</span>
         <Carretilla />
+        <Tecla k={TECLAS.pedido} />
         {n > 0 && (
           <b key={n} className="cuenta">
             {n}
@@ -151,9 +158,17 @@ const CALIDADES: [Nivel, string][] = [
 export function PanelAjustes() {
   const a = useTienda((s) => s.ajustes),
     inicial = useRef(a.calidad),
+    caja = useRef<HTMLDivElement>(null),
     cierra = useRef<HTMLButtonElement>(null);
+  /* abiertos con la tecla, piden el cursor; al cerrarlos se vuelve a mirar */
+  useEffect(() => {
+    const e = caja.current!,
+      f = (x: Event): void => useTienda.setState({ enAjustes: (x as ToggleEvent).newState === "open" });
+    e.addEventListener("toggle", f);
+    return () => e.removeEventListener("toggle", f);
+  }, []);
   return (
-    <div id="ajustes" popover="auto" className="ajustes" role="dialog" aria-label="Ajustes y controles">
+    <div ref={caja} id="ajustes" popover="auto" className="ajustes" role="dialog" aria-label="Ajustes y controles">
       <button
         ref={cierra}
         type="button"
@@ -168,11 +183,27 @@ export function PanelAjustes() {
       <dl className="controles">
         <div className="con-raton">
           <dt>Caminar</dt>
-          <dd>Clic en el piso, flechas o W A S D. Con Shift vas más rápido.</dd>
+          <dd>W A S D o las flechas. Con Shift vas más rápido.{!a.raton && " También con un clic en el piso."}</dd>
         </div>
         <div className="con-raton">
           <dt>Mirar</dt>
-          <dd>Arrastra, o usa Q y E.</dd>
+          <dd>
+            {a.raton
+              ? "Haz clic en la escena y mueve el ratón. Esc te devuelve el cursor."
+              : "Arrastra, o usa las flechas de los lados."}
+          </dd>
+        </div>
+        <div className="con-raton">
+          <dt>Clic</dt>
+          <dd>Ver y tomar una planta: la de una mesa, la que cuelga o la que está sembrada.</dd>
+        </div>
+        <div className="con-raton">
+          <dt>Tecla E</dt>
+          <dd>Todo lo demás: hablar, pagar, entrar a una zona, conocer una pieza, sembrar y cosechar.</dd>
+        </div>
+        <div className="con-raton">
+          <dt>Tecla X</dt>
+          <dd>Cerrar lo que está abierto. Las demás teclas se ven en la barra mientras miras.</dd>
         </div>
         <div className="con-dedo">
           <dt>Caminar</dt>
@@ -199,16 +230,16 @@ export function PanelAjustes() {
         <div>
           <dt>Ver una planta</dt>
           <dd>
-            Tócala. Arrastra para girarla y toca fuera para dejarla en la mesa. En su ficha puedes conocerla por partes
+            Tócala. Arrastra para girarla y toca fuera para dejarla en su sitio. En su ficha puedes conocerla por partes
             y ver qué le pasa si se la descuida.
           </dd>
         </div>
         <div>
           <dt>Trabajar la chacra</dt>
           <dd>
-            Elige una semilla y toca la tierra para sembrarla. Toca una mata para regarla o cosecharla: la canasta va a
-            tu carretilla y se paga en la caja.
-            <span className="con-raton"> Con el teclado: E hace lo que tengas delante y R abre el agua.</span>
+            Elige una semilla y toca la tierra para sembrarla. Toca una mata para regarla o cosecharla: si entraste
+            con la carretilla, la canasta va en ella; si no, espera en el suelo a que la traigas. Se paga en la caja.
+            <span className="con-raton"> Con el teclado: 1 a 5 eligen la semilla, E hace lo que tengas delante, R riega y X te devuelve a la tienda.</span>
           </dd>
         </div>
       </dl>
@@ -222,10 +253,27 @@ export function PanelAjustes() {
         Mostrar fotogramas por segundo
       </label>
       <TopeFotogramas lee={() => elMundo()?.estadisticas() ?? null} />
+      <label className="casilla con-raton">
+        <input type="checkbox" checked={a.raton} onChange={(e) => ajustar({ raton: e.target.checked })} />
+        Mirar moviendo el ratón, sin mantenerlo pulsado
+      </label>
       <label className="casilla">
         <input type="checkbox" checked={a.quieto} onChange={(e) => ajustar({ quieto: e.target.checked })} />
         Menos movimiento: ir a saltos, sin viento ni vaivén
       </label>
+      <label className="casilla">
+        <input type="checkbox" checked={a.efectos} onChange={(e) => ajustar({ efectos: e.target.checked })} />
+        Efectos visuales: brillos, bruma y reflejos
+      </label>
+      <fieldset className="opciones en-fila">
+        <legend>Fotogramas por segundo</legend>
+        {([60, 30] as const).map((n) => (
+          <label key={n}>
+            <input type="radio" name="tope" checked={a.fpsTope === n} onChange={() => ajustar({ fpsTope: n })} />
+            <span>{n === 60 ? "60 (fluido)" : "30 (ahorra batería)"}</span>
+          </label>
+        ))}
+      </fieldset>
       <fieldset className="opciones en-fila">
         <legend>Calidad de imagen</legend>
         {CALIDADES.map(([v, t]) => (

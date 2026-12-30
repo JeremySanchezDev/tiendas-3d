@@ -8,7 +8,7 @@ import { Vecinos, type Visitante } from "@motor/vecinos";
 import { conocida, MALES, SABERES, seConoce, TODO } from "../src/datos/conocer";
 import { tramos } from "../src/datos/meta";
 import { COMENTA, comenta, type IdPersona, notaDe, PERSONAS } from "../src/datos/personas";
-import { limites, obstaculos, plano, RADIO, unidades } from "../src/datos/plano";
+import { anteMesa, limites, obstaculos, plano, RADIO, unidades } from "../src/datos/plano";
 import { existe } from "../src/datos/productos";
 import { local, puestos } from "../src/escena/local";
 
@@ -31,7 +31,7 @@ function tarde(semilla: number, modo: Modo, minutos = 3) {
       inclina: -0.2,
       quieto: false,
     }),
-    faltan: IdPersona[] = ["asesora", "cajero", "cliente", "clienta"],
+    faltan: IdPersona[] = ["asesora", "cajero", "clienta", "senor", "cliente", "senora", "senorita", "joven"],
     ojos = new Vector3(),
     antes = new Vector3(),
     u: Visitante = { p: j.p, v: j.v, ojos, vo: { x: 0, z: 0 }, mira: { x: 1, z: 0 }, meta: null },
@@ -48,11 +48,10 @@ function tarde(semilla: number, modo: Modo, minutos = 3) {
     if (modo !== "quieto" && (espera -= dt) <= 0) {
       if (r() < 0.75) {
         const q = plano.mesas[Math.floor(r() * plano.mesas.length)]!,
-          s = q.frentes[Math.floor(r() * q.frentes.length)] === "s" ? 1 : -1;
-        j.ir(
-          { x: q.x + (r() - 0.5) * 2, z: q.z + s * (q.fondo / 2 + 0.1 + RADIO) },
-          { giro: s > 0 ? 0 : Math.PI, mira: -0.2 },
-        );
+          f = q.frentes[Math.floor(r() * q.frentes.length)]!,
+          d = (r() - 0.5) * 2,
+          { p, giro } = anteMesa(q, f, q.x + d, q.z + d, 0.1 + RADIO);
+        j.ir(p, { giro, mira: -0.2 });
         ejes = [0, 0, 0, false];
       } else ejes = [r() < 0.8 ? 1 : 0, r() < 0.3 ? 1 : 0, (r() - 0.5) * 2, modo === "corre"];
       espera = 2 + r() * (modo === "corre" ? 2 : 6);
@@ -164,7 +163,7 @@ describe("conversar", () => {
     const L = puestos(U, new Suelo(limites, obstaculos(), CUERPO));
     expect(new Set(L.map((s) => s.lugar)).size).toBeGreaterThan(20);
     for (const s of L) {
-      expect(existe(s.lugar!) || s.lugar === "andenes" || notaDe(s.lugar), s.lugar!).toBeTruthy();
+      expect(existe(s.lugar!) || s.lugar === "portada" || notaDe(s.lugar), s.lugar!).toBeTruthy();
       expect(comenta("cliente", s.lugar)).toBeTruthy();
     }
     expect(Object.values(PERSONAS).every((p) => p.nombre && p.cargo)).toBe(true);

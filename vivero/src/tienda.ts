@@ -1,13 +1,15 @@
 import { escaneado } from "@motor/codigo";
+import type { Raton } from "@motor/entrada";
 import { create } from "zustand";
-import type { Nivel } from "@motor/calidad";
-import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
+import { type Nivel, ponerEfectos, ritmo } from "@motor/calidad";
+import { cuantos, leerCarro, type Linea, poner, soles, total, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
 import type { Seccion } from "@motor/ventas/caja";
 import { alcanza, type Compra, compraDe } from "@motor/ventas/compra";
 import { hay } from "@motor/ventas/libro";
 import { entregar, porRecoger, prepararPedidos, vinoPorLaApp } from "@motor/ventas/recojo";
 import { cumplido } from "@motor/ui/Meta";
+import { acciones, type Orden, TECLAS } from "./acciones";
 import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
 import type { EstadoChacra } from "./escena/chacra";
 import type { EstadoHuerto } from "./escena/huerto";
@@ -19,10 +21,10 @@ import { type IdPersona, type Lugar, PERSONAS } from "./datos/personas";
 import { existe, producto, PRODUCTOS } from "./datos/productos";
 import { type Cultivo, CULTIVOS, type Falta, type Herramienta } from "./huerto/parcela";
 import { turno } from "./turno";
-import { caja, libro } from "./ventas";
+import { APP, caja, libro } from "./ventas";
 
 export const TOPE = 20;
-export type Panel = "meta" | "catalogo" | "guia" | "cuaderno" | "carretilla" | "caja";
+export type Panel = "meta" | "catalogo" | "guia" | "cuaderno" | "carretilla" | "caja" | "cosecha";
 export type Pestana = "comprar" | "conocer" | "cuidar";
 /** carga: abriendo el vivero · lista: se puede pasear · plana: catálogo sin 3D · fallo: algo no cargó */
 export type Fase = "carga" | "lista" | "plana" | "fallo";
@@ -32,15 +34,21 @@ export interface Ajustes {
   fps: boolean;
   /** tercera persona */ lejos: boolean;
   /** menos movimiento, para quien se maree. No mira el ajuste del sistema: caminar es la tienda, no un adorno */ quieto: boolean;
+  /** tope de cuadros por segundo */ fpsTope: 30 | 60;
+  /** brillos, bruma, reflejos y contraluz */ efectos: boolean;
+  /** un clic en la escena deja preso el ratón: se mira con solo moverlo */ raton: boolean;
 }
 export interface Aviso {
   n: number;
   texto: string;
   detalle?: string;
   producto?: string;
-  accion?: "carretilla" | "meta" | "ventas" | "pedidos" | "recoger" | "app";
+  accion?: "carretilla" | "deshacer" | "meta" | "ventas" | "pedidos" | "recoger" | "app";
 }
 export interface Estado {
+  /** cómo mira el ratón ahora mismo */ raton: Raton;
+  /** se quiso usar algo que todavía no se alcanza: se dice un momento */ acercate: boolean;
+  /** a cuánto del centro se hizo el clic que lo tomó: de ahí vuelve el punto */ desde: [number, number] | null;
   fase: Fase;
   /** por qué no hay 3D, si no lo hay */ motivo: Motivo;
   avance: number;
@@ -51,7 +59,12 @@ export interface Estado {
   enCaja: boolean;
   yendoACaja: boolean;
   pista: boolean;
+  /** los ajustes están abiertos: piden el cursor */ enAjustes: boolean;
   cercaHuerto: boolean;
+  /** la última entrada cerrada ante la que llegó */
+  puerta: IdTierra | null;
+  /** lo que el cliente eligió cosechar él mismo: abre la entrada de su zona hasta que se cobra */
+  pedido: { cultivo: Cultivo; tierra: IdTierra; listo: boolean } | null;
   /** pieza con historia que tiene a un paso */ cerca: IdNota | null;
   /** la que se está contando */ nota: IdNota | null;
   /** con quién conversa, y ante qué estaba parada esa persona */ charla: {
@@ -62,7 +75,7 @@ export interface Estado {
   /** lo que alguien dice en voz alta */ dice: { n: number; quien: IdPersona; texto: string } | null;
   /** lo sembrado y lo que toca hacer, mientras se trabaja el bancal */ huerto: EstadoHuerto | null;
   /** la chacra, mientras se está en ella */ chacra: EstadoChacra | null;
-  /** hacia dónde va, detrás del fundido */ viaje: IdTierra | "tienda" | "caja" | "salon" | null;
+  /** pasa detrás del mostrador o vuelve de él, tras un fundido */ viaje: "caja" | "salon" | null;
   /** está detrás del mostrador, vendiendo */ mostrador: boolean;
   /** llegó escaneando el código de este producto; se muestra mientras carga */ escaneado: string | null;
   /** pieza de la chacra que se está contando */ pieza: IdPieza | null;
@@ -104,13 +117,18 @@ const guarda = (k: string, v: unknown): void => {
   }
 };
 function leerAjustes(): Ajustes {
-  const a: Ajustes = { sonido: false, calidad: "auto", fps: false, lejos: false, quieto: false };
+  const a: Ajustes = { sonido: false, calidad: "auto", fps: false, lejos: false, quieto: false, efectos: true, fpsTope: 60, raton: true };
   try {
     const j = JSON.parse(lee(LLAVE.ajustes) ?? "{}") as Partial<Ajustes>;
     a.sonido = j.sonido === true;
     a.fps = j.fps === true;
     a.lejos = j.lejos === true;
     a.quieto = j.quieto === true;
+    a.fpsTope = j.fpsTope === 30 ? 30 : 60;
+    ritmo.tope = a.fpsTope;
+    a.efectos = j.efectos !== false;
+    a.raton = j.raton !== false;
+    ponerEfectos({ quiere: a.efectos });
     if (j.calidad && ["auto", "alta", "media", "baja"].includes(j.calidad)) a.calidad = j.calidad;
   } catch {
     /* ajustes dañados: se usan los de siempre */
@@ -152,10 +170,16 @@ export const useTienda = create<Estado>()(() => ({
   ficha: null,
   enMano: null,
   senalada: null,
+  raton: "libre",
+  acercate: false,
+  desde: null,
   enCaja: false,
   yendoACaja: false,
   pista: true,
+  enAjustes: false,
   cercaHuerto: false,
+  pedido: null,
+  puerta: null,
   cerca: null,
   nota: null,
   charla: null,
@@ -205,7 +229,9 @@ useTienda.subscribe((s, a) => {
     const antes = tramos(a.cuaderno, a.curadas),
       ahora = tramos(s.cuaderno, s.curadas),
       t = ahora.find((x, i) => cumplido(x) && !cumplido(antes[i]!)),
-      falta = ahora.find((x) => !cumplido(x));
+      falta = ahora.find((x) => !cumplido(x)),
+      /* la primera la cuenta la invitación a buscar otra */ avanza = ahora.find((x, i) => x.va > 1 && x.va > antes[i]!.va && !cumplido(x));
+    if (!t && avanza) logrado = { texto: avanza.nombre, detalle: `Llevas ${avanza.va} de ${avanza.de}.`, accion: "meta" };
     if (t)
       logrado = {
         texto: falta ? `Hecho: ${t.nombre.toLowerCase()}` : "Cumpliste tu meta",
@@ -268,7 +294,8 @@ export function abrirPanel(panel: Panel): void {
   pon({ panel, ...CALLADO, yendoACaja: false, aviso: null });
 }
 export function cerrarPanel(): void {
-  pon({ panel: null });
+  /* dentro de una zona no hay reja delante: la que se puso fue para abrir su lista */
+  pon(ve().chacra ? { panel: null, puerta: null } : { panel: null });
   if (pagado) {
     pagado = false;
     decir("cajero", "¡Gracias! Riégalas al llegar a casa, solo si la tierra está seca.");
@@ -283,7 +310,7 @@ export function verDeCerca(id: string): void {
     return;
   }
   if (ve().chacra) {
-    void volverDeChacra().then(() => verDeCerca(id));
+    void volverDeChacra().then((si) => si && verDeCerca(id));
     return;
   }
   abre(id);
@@ -402,7 +429,7 @@ export function enfermar(mal: Mal | null): void {
 
 // ───────── buscar con una pista
 let propuesto = false;
-/** Después de ver la primera planta, se propone el juego una sola vez. */
+/** Después de ver una planta sin llevarla, se propone el juego una sola vez. */
 const proponer = (): void => {
   const s = ve();
   if (propuesto || s.busca || s.fase !== "lista" || !porConocer().length) return;
@@ -465,18 +492,43 @@ export function echar(id: string, n = 1): void {
   }
   mundo?.echar(id, van);
   avisar({ texto: `${producto(id).nombre}, en tu carretilla`, producto: id, accion: "carretilla" });
-  proponer();
 }
 /** Desde el catálogo o la carretilla: cambia la cantidad sin moverse del sitio. */
 export function cambiar(id: string, n: number): void {
-  const carro = poner(ve().carro, id, n, cabe(id));
+  const carro = poner(ve().carro, id, n, cabe(id)),
+    { pedido } = ve(),
+    van = cuantos(carro, id);
   pon({ carro });
-  mundo?.cuadrar(id, cuantos(carro, id));
+  /* si deja lo que él mismo cosechó, puede volver a cosecharlo */
+  if (pedido?.listo && !van && CULTIVOS[pedido.cultivo].producto === id) pon({ pedido: { ...pedido, listo: false } });
+  mundo?.cuadrar(id, van, true);
+}
+let antesDeDevolver: Linea[] = [];
+/** Se arrepintió: vuelve a su mesa. El aviso deja deshacerlo. */
+export function devolver(id: string, n = 1): void {
+  const antes = ve().carro,
+    habia = cuantos(antes, id),
+    van = Math.min(n, habia);
+  if (!van) return;
+  antesDeDevolver = antes;
+  cambiar(id, habia - van);
+  const p = producto(id),
+    quedan = habia - van;
+  avisar({
+    texto: van > 1 ? `Devolviste ${van}: ${p.nombre}` : `Devolviste: ${p.nombre}`,
+    detalle: quedan ? `Todavía llevas ${quedan}.` : "Ya no va en tu carretilla.",
+    producto: id,
+    accion: "deshacer",
+  });
+}
+/** Deja la carretilla vacía: todo vuelve a las mesas. */
+export function devolverTodo(): void {
+  for (const l of ve().carro) cambiar(l.id, 0);
 }
 /** Devuelve la carretilla a como estaba. */
 export function reponer(antes: Linea[]): void {
   pon({ carro: antes });
-  for (const l of antes) mundo?.cuadrar(l.id, l.n);
+  for (const l of antes) mundo?.cuadrar(l.id, l.n, true);
 }
 export function vaciar(): void {
   pon({ carro: [] });
@@ -491,7 +543,7 @@ export function irACaja(): void {
   }
   if (ve().chacra) {
     pon({ panel: null, ...CALLADO, aviso: null });
-    void volverDeChacra().then(irACaja);
+    void volverDeChacra().then((si) => si && irACaja());
     return;
   }
   if (ve().enCaja && unidades(ve().carro)) {
@@ -503,14 +555,9 @@ export function irACaja(): void {
 }
 
 // ───────── huerto
+/** El bancal de la sala dio paso a las zonas: quien pide el huerto va a la Costa. */
 export function irAlHuerto(): void {
-  if (espera(irAlHuerto)) return;
-  if (ve().chacra) {
-    void volverDeChacra().then(irAlHuerto);
-    return;
-  }
-  pon({ panel: null, ficha: null, ...CALLADO, pista: false, invita: false, aviso: null, yendoACaja: false });
-  mundo?.irAlHuerto();
+  void irAChacra();
 }
 export const salirDelHuerto = (): void => mundo?.salirDelHuerto();
 export const usarHerramienta = (h: Herramienta | null): void => mundo?.herramienta(h);
@@ -528,50 +575,91 @@ const tapar = (viaje: NonNullable<Estado["viaje"]>): Promise<void> => {
   return new Promise((r) => setTimeout(r, ve().ajustes.quieto ? 60 : TAPA));
 };
 let ultima: IdTierra = "costa";
-/** Sale a una de las tres tierras. La carretilla va con quien visita. */
-export async function irAChacra(id: IdTierra = ultima): Promise<void> {
-  if (espera(() => void irAChacra(id))) return;
-  const m = mundo;
-  if (!m || ve().viaje || ve().chacra?.tierra === id) return;
-  ultima = id;
-  pon({
-    panel: null,
-    ficha: null,
-    ...CALLADO,
-    pista: false,
-    invita: false,
-    aviso: null,
-    yendoACaja: false,
-    busca: null,
+/** Desde esta compra, el cliente puede cosechar su producto él mismo. */
+export const COMPRA_PARA_COSECHAR = 20;
+export const totalCarro = (): number => total(ve().carro, (id) => producto(id).precio);
+/** Se lleva el producto ya listo, sin ir a la zona. */
+export const llevarListo = (c: Cultivo): void => llevarUno(CULTIVOS[c].producto);
+/** Lo que se vende de una zona, abierto desde dentro de ella. */
+export function verDeZona(id: IdTierra): void {
+  pon({ puerta: id });
+  abrirPanel("cosecha");
+}
+export function llevarUno(id: string): void {
+  const antes = cuantos(ve().carro, id),
+    carro = poner(ve().carro, id, antes + 1, TOPE);
+  if (cuantos(carro, id) === antes) {
+    avisar({ texto: `Ya llevas ${TOPE}, el máximo por pedido`, producto: id });
+    return;
+  }
+  pon({ carro });
+  avisar({ texto: `${producto(id).nombre}, en tu carretilla`, producto: id, accion: "carretilla" });
+}
+/** Lo cosecha él mismo: se abre la zona donde se da. */
+export function cosecharYo(c: Cultivo): void {
+  if (totalCarro() < COMPRA_PARA_COSECHAR) return;
+  const donde = tierraDe(c);
+  pon({ pedido: { cultivo: c, tierra: donde, listo: false }, panel: null });
+  mundo?.abrirZona(donde);
+  avisar({
+    texto: `Vas a cosechar: ${CULTIVOS[c].nombre}`,
+    detalle: `Se abrió la entrada de la ${tierra(donde).nombre}. Cosecha y paga en la caja.`,
   });
+}
+/** Al ponerse en camino se cierra todo lo demás. */
+const DESPEJADO = {
+  panel: null,
+  ficha: null,
+  ...CALLADO,
+  pista: false,
+  invita: false,
+  aviso: null,
+  yendoACaja: false,
+  busca: null,
+} as const;
+/** Va caminando a una de las tres tierras y entra por su puerta. Devuelve si llegó: quien se mueve por su cuenta cambia de idea. */
+export async function irAChacra(id: IdTierra = ve().pedido?.tierra ?? ultima): Promise<boolean> {
+  const pedido = ve().pedido;
+  if (!pedido) {
+    abrirPanel("cosecha"); // primero se elige qué cosechar
+    return false;
+  }
+  if (pedido.tierra !== id) {
+    avisar({ texto: `La ${tierra(id).nombre} está cerrada`, detalle: `El pedido es de la ${tierra(pedido.tierra).nombre}.` });
+    return false;
+  }
+  if (espera(() => void irAChacra(id))) return false;
+  const m = mundo;
+  if (!m || ve().viaje) return false;
+  if (ve().chacra?.tierra === id) return true;
+  pon(DESPEJADO);
   try {
-    await m.irAChacra(id, tapar(id));
-    const { nombre, lugar, dice } = tierra(id);
-    avisar({ texto: `${nombre}: ${lugar}`, detalle: dice });
+    return await m.irAChacra(id);
   } catch (x) {
     console.warn("Sin chacra:", x);
     avisar({ texto: "No se pudo llegar a la chacra", detalle: "Revisa tu conexión y vuelve a intentarlo." });
-  } finally {
-    pon({ viaje: null });
+    return false;
   }
 }
 /** Va a la tierra donde se da ese cultivo, con su semilla ya elegida. */
 export async function irASembrar(c: Cultivo): Promise<void> {
-  await irAChacra(tierraDe(c));
-  mundo?.sembrarEnChacra(c);
+  if (await irAChacra(tierraDe(c))) mundo?.sembrarEnChacra(c);
 }
-export async function volverDeChacra(): Promise<void> {
-  if (!mundo || !ve().chacra || ve().viaje) return;
+/** Sale caminando por la puerta de la zona. Devuelve si salió. */
+export async function volverDeChacra(): Promise<boolean> {
+  if (!mundo || !ve().chacra || ve().viaje) return false;
   pon({ ...CALLADO, aviso: null });
-  await mundo.salirDeChacra(tapar("tienda"));
-  pon({ viaje: null, chacra: null });
+  return mundo.salirDeChacra();
 }
 export const irAPieza = (p: IdPieza): void => {
   pon({ panel: null, ...CALLADO, aviso: null });
   mundo?.verPieza(p);
 };
-export const otraPieza = (p: IdPieza): IdPieza | null =>
-  (Object.keys(PIEZAS) as IdPieza[]).find((x) => x !== p && PIEZAS[x].tierra === PIEZAS[p].tierra) ?? null;
+/** La siguiente de la misma tierra: dando la vuelta se ven todas. */
+export const otraPieza = (p: IdPieza): IdPieza | null => {
+  const L = (Object.keys(PIEZAS) as IdPieza[]).filter((x) => PIEZAS[x].tierra === PIEZAS[p].tierra);
+  return L.length > 1 ? L[(L.indexOf(p) + 1) % L.length]! : null;
+};
 
 // ───────── Cajamarca
 /** Camina hasta la pieza; al llegar se abre lo que se cuenta de ella. */
@@ -601,7 +689,7 @@ export const callarse = (n: number): void => {
   if (ve().dice?.n === n) pon({ dice: null });
 };
 // ───────── pedidos que llegan de un celular
-/** Saúl lo entrega. Lo que faltaba pagar se paga ahí mismo. */
+/** El cajero lo entrega. Lo que faltaba pagar se paga ahí mismo. */
 export async function recoger(numero: string): Promise<void> {
   const v = libro.ver().ventas.find((x) => x.numero === numero);
   if (!v) return;
@@ -635,7 +723,7 @@ const mirarPedidos = prepararPedidos(libro, {
   llegar: () =>
     avisar({
       texto: "Llegó un pedido desde un celular",
-      detalle: "Saúl lo está preparando. Si quieres, atiéndelo tú.",
+      detalle: "El cajero lo está preparando. Si quieres, atiéndelo tú.",
       accion: "pedidos",
     }),
   estar: (v) =>
@@ -643,6 +731,11 @@ const mirarPedidos = prepararPedidos(libro, {
 });
 export const yaPago = (): void => {
   pagado = !!mundo;
+  if (ve().pedido?.listo) {
+    pon({ pedido: null });
+    mundo?.abrirZona(null);
+    avisar({ texto: "¡Gracias por tu compra!", detalle: "La entrada se volvió a cerrar." });
+  }
 };
 
 // ───────── atender la caja
@@ -666,7 +759,7 @@ export async function atender(seccion: Seccion = "cobrar"): Promise<void> {
     yendoACaja: false,
     busca: null,
   });
-  if (ve().chacra) await volverDeChacra();
+  if (ve().chacra && !(await volverDeChacra())) return;
   await m.atender(tapar("caja"));
   if (mundo !== m) return;
   pon({ mostrador: true, junto: null });
@@ -715,7 +808,7 @@ export const irATramo: Record<string, () => void> = {
 /** Toma la carretilla, o la deja para caminar con las manos libres. Lo que lleva dentro se conserva. */
 export function tomarODejar(): void {
   const s = ve();
-  if (!mundo || s.ficha || s.huerto || s.chacra || s.mostrador || s.fase !== "lista") return;
+  if (!mundo || s.ficha || s.huerto || s.mostrador || s.fase !== "lista") return;
   if (s.lleva) mundo.dejarCarro();
   else mundo.tomarCarro();
 }
@@ -739,13 +832,134 @@ export function cambiarVista(): void {
   });
 }
 export function ajustar(a: Partial<Ajustes>): void {
+  if (a.fpsTope) ritmo.tope = a.fpsTope;
   const ajustes = { ...ve().ajustes, ...a };
   pon({ ajustes });
   if (a.sonido !== undefined) mundo?.sonido.encender(a.sonido);
+  if (a.efectos !== undefined) ponerEfectos({ quiere: a.efectos });
+  if (a.raton !== undefined) mundo?.mirarConRaton(a.raton);
+}
+
+// ───────── el teclado
+/** Hace lo que se ofrece en pantalla. */
+export function ejecutar(o: Orden): void {
+  switch (o.que) {
+    case "ver":
+      return verDeCerca(o.id);
+    case "devolver":
+      return devolver(o.id);
+    case "hablar":
+      return hablar(o.con);
+    case "nota":
+      return irANota(o.nota);
+    case "recoger":
+      return void recoger(o.numero);
+    case "elegir":
+      return abrirPanel("cosecha");
+    case "abrir-caja":
+      return abrirPanel("caja");
+    case "carro":
+      return tomarODejar();
+    case "atender":
+      return void atender();
+    case "muestra":
+      return mostrarla();
+    case "pista":
+      return darPista();
+    case "pagar":
+    case "ir-a-caja":
+      return irACaja();
+  }
+}
+/** Abre una ventana de la barra: la planta que se tenía en la mano vuelve a su sitio. */
+export function abrirDeBarra(p: Panel): void {
+  cerrarFicha();
+  abrirPanel(p);
+}
+/** Lo que hace el botón del aviso. */
+export function seguirAviso(): void {
+  const que = ve().aviso?.accion;
+  if (!que) return;
+  if (que === "deshacer") {
+    pon({ aviso: null });
+    reponer(antesDeDevolver);
+  } else if (que === "ventas" || que === "pedidos") void atender(que);
+  else if (que === "app") location.assign(APP);
+  else if (que === "recoger") irARecoger();
+  else abrirPanel(que);
+}
+/** De lo más próximo a lo más lejano: cada vez que se pulsa se cierra una sola cosa. */
+function salida(): (() => void) | null {
+  const s = ve(),
+    { aviso } = s;
+  if (s.ficha) return cerrarFicha;
+  if (s.charla) return cerrarCharla;
+  if (s.nota || s.pieza) return cerrarNota;
+  if (s.chacra) return () => void volverDeChacra();
+  if (aviso) return () => callar(aviso.n);
+  if (s.busca || s.invita) return dejarPista;
+  if (s.yendoACaja) return () => pon({ yendoACaja: false });
+  if (s.pista) return () => pon({ pista: false });
+  return null;
+}
+const pulsa = (donde: string): (() => void) | null => {
+  const e = document.querySelector<HTMLButtonElement>(donde);
+  return e && !e.disabled && e.offsetParent ? () => e.click() : null;
+};
+/** Qué hace una tecla ahora mismo, aparte de caminar; null si nada. */
+export function atajo(codigo: string): (() => void) | null {
+  const s = ve(),
+    k = codigo.replace(/^(Key|Digit|Numpad)/, "");
+  if (s.fase !== "lista" || s.viaje || s.mostrador || s.huerto || s.panel) return null;
+  if (k === TECLAS.salir) return salida();
+  if (k === "E") {
+    if (s.ficha) return pulsa('.ficha[data-abierta="true"] .comprar .principal');
+    if (s.nota || s.pieza) return cerrarNota;
+    if (s.charla) return () => undefined; /* ahí se elige con un número */
+  }
+  if (s.charla && /^[1-9]$/.test(k)) return pulsa(`.charla-hacer > button:nth-child(${k})`);
+  switch (k) {
+    case TECLAS.catalogo:
+      return () => abrirDeBarra("catalogo");
+    case TECLAS.cuaderno:
+      return () => abrirDeBarra("cuaderno");
+    case TECLAS.pedido:
+      return () => abrirDeBarra("carretilla");
+    case TECLAS.vender:
+      return () => void atender();
+    case TECLAS.vista:
+      return cambiarVista;
+    case TECLAS.carretilla:
+      return tomarODejar;
+    case TECLAS.sonido:
+      return () => ajustar({ sonido: !ve().ajustes.sonido });
+    case TECLAS.ajustes:
+      return () => void document.getElementById("ajustes")?.togglePopover();
+    case TECLAS.aviso:
+      if (s.chacra) return unidades(s.carro) ? irACaja : null;
+      return s.aviso?.accion ? seguirAviso : null;
+  }
+  return null;
 }
 
 // ───────── lo que cuenta el mundo
+let finAcercate = 0;
 export const avisosDelMundo = {
+  raton: (raton: Raton, desde?: [number, number]): void => {
+    const mira = raton !== "libre";
+    pon({ raton, desde: desde ? [desde[0] - innerWidth / 2, desde[1] - innerHeight / 2] : null, ...(mira ? { pista: false } : {}) });
+  },
+  /** La E: usa lo que se ofrece en pantalla. false si no se ofrecía nada. */
+  hacer: (): boolean => {
+    const { usa } = acciones(ve(), porRecoger(libro.ver().ventas));
+    if (usa) ejecutar(usa.orden);
+    return !!usa;
+  },
+  atajo: (codigo: string, repetida: boolean): boolean => {
+    const f = atajo(codigo);
+    if (f && !repetida) f();
+    return !!f;
+  },
   avance: (avance: number): void => {
     if (avance >= 1) {
       pon({ avance: 1, fase: "lista" });
@@ -785,6 +999,11 @@ export const avisosDelMundo = {
       });
   },
   senala: (senalada: string | null): void => pon({ senalada }),
+  lejos: (): void => {
+    clearTimeout(finAcercate);
+    pon({ acercate: true });
+    finAcercate = window.setTimeout(() => pon({ acercate: false }), 2000);
+  },
   enMano: (enMano: string | null): void => {
     pon({ enMano });
     if (enMano) alDia();
@@ -809,12 +1028,37 @@ export const avisosDelMundo = {
       pon({ fase: "fallo", motivo: "grafica" });
     }, 500);
   },
+  cerrada: (zona: IdTierra | null): void => pon({ puerta: zona }),
+  /** Cruzó una puerta caminando: la escena ya está del otro lado. */
+  porton: (zona: IdTierra | null): void => {
+    if (!zona) {
+      pon({ ...CALLADO, aviso: null, chacra: null });
+      return;
+    }
+    ultima = zona;
+    pon(DESPEJADO);
+    const { nombre, lugar, dice } = tierra(zona);
+    avisar({ texto: `${nombre}: ${lugar}`, detalle: dice });
+  },
+  quedo: (c: Cultivo): void =>
+    avisar({
+      texto: `${CULTIVOS[c].nombre}: la canasta quedó en el suelo`,
+      detalle: "Trae la carretilla para llevártela.",
+      producto: CULTIVOS[c].producto,
+    }),
+  sinCarro: (donde: IdTierra | null): void =>
+    avisar(
+      donde
+        ? { texto: `La carretilla está en la ${tierra(donde).nombre}`, detalle: "Entra a buscarla." }
+        : { texto: "La carretilla quedó en el vivero", detalle: "Sal a buscarla y entra con ella: lo cosechado te espera." },
+    ),
   cercaHuerto: (cercaHuerto: boolean): void => pon({ cercaHuerto }),
   cerca: (cerca: IdNota | null): void => pon({ cerca }),
   tocoNota: irANota,
   nota: (nota: IdNota): void => pon({ nota, pista: false }),
   tocoHuerto: irAlHuerto,
   tocoPersona: hablar,
+  tocoLlevada: (id: string, directo: boolean): void => (directo ? devolver(id) : abrirPanel("carretilla")),
   charla: (quien: IdPersona): void =>
     pon({ charla: { quien, ante: mundo?.ante(quien) ?? null }, pista: false, dice: null }),
   junto: (junto: IdPersona | null): void => pon({ junto }),
@@ -852,21 +1096,20 @@ export const avisosDelMundo = {
       if (contado || s.fase !== "lista" || s.aviso || s.panel || s.ficha || s.charla || s.mostrador || s.viaje) return;
       contado = true;
       avisar({
-        texto: `${PERSONAS[quien].nombre} se llevó ${producto(id).nombre}`,
+        texto: `${PERSONAS[quien].una} se llevó ${producto(id).nombre}`,
         detalle: "Su venta ya está en el sistema de la tienda.",
         accion: "ventas",
       });
     }, 3200);
   },
-  pideCarro: tomarODejar,
   pasa: (id: string): void => void caja.pasar(id),
   repite: (): void => turno.repetir(),
   lleva: (lleva: boolean): void => pon({ lleva }),
-  pideVista: cambiarVista,
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
   huerto: (huerto: EstadoHuerto | null): void => pon({ huerto }),
   chacra: (chacra: EstadoChacra | null): void => pon({ chacra }),
   pieza: (pieza: IdPieza): void => pon({ pieza }),
+  venta: verDeZona,
   falta: (f: Falta): void =>
     avisar(
       f === "lleno" && ve().chacra
@@ -884,6 +1127,12 @@ export const avisosDelMundo = {
     }
     pon({ carro, cuaderno: anotar(c, 0) });
     void libro.hacer({ t: "mover", id, n: 1, motivo: "cosecha" }); // entra a la tienda, y sale al pagarla
+    const pedido = ve().pedido;
+    if (pedido?.cultivo === c && !pedido.listo) {
+      pon({ pedido: { ...pedido, listo: true } });
+      avisar({ texto: "¡Ya lo cosechaste!", detalle: "Llévalo a la caja y paga.", producto: id });
+      return true;
+    }
     avisar({ texto: `${producto(id).nombre}, en tu carretilla`, detalle: dato, producto: id, accion: "carretilla" });
     return true;
   },

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cifra, cuantos, leerCarro, poner, soles, total, unidades } from "@motor/dinero";
 import { cuenta, enlaceWhatsApp, ENVIO, GRATIS_DESDE, limpiar, mensaje, SIN_DATOS, validar } from "../src/datos/pedido";
 import { existe, filtrar, llano, PRODUCTOS, producto, SIN_FILTRO, sugerir, type Luz } from "../src/datos/productos";
-import { medidas, plano, unidades as puestas } from "../src/datos/plano";
+import { enVenta, medidas, plano, vasijas, unidades as puestas } from "../src/datos/plano";
 /** El precio lleva un espacio que no se parte. */
 const junto = (t: string): string => t.replace("S/ ", "S/\u00a0");
 describe("dinero", () => {
@@ -47,7 +47,14 @@ describe("dinero", () => {
   });
 });
 describe("catálogo", () => {
-  it("cada producto está puesto en una mesa, o se cosecha en la chacra, y tiene medidas", () => {
+  it("toda planta que se ve en el vivero se vende", () => {
+    /* piezas del recorrido y adornos: no son mercadería */
+    const piezas = new Set(["tinaja", "tela_kene", "clarin", "torito", "maceta_chulucanas", "chaquitaclla", "totora", "caballito", "maceta_vivero"]),
+      vistas = [...plano.decoracion, ...vasijas(), ...plano.colgantes].map((q) => q.planta);
+    for (const planta of new Set(vistas))
+      if (!piezas.has(planta)) expect(existe(enVenta(planta) ?? ""), planta).toBe(true);
+  });
+  it("cada producto está en una mesa o se cosecha en la chacra, y tiene medidas", () => {
     const en = new Set(plano.puestos.map((p) => p.producto));
     for (const p of PRODUCTOS) {
       const deMesa = p.zona !== "chacra";
@@ -85,7 +92,7 @@ describe("catálogo", () => {
   });
   it("filtra y ordena", () => {
     const m = filtrar({ ...SIN_FILTRO, mascotas: true, luz: "sol" });
-    expect(m.map((p) => p.id).sort()).toEqual(["albahaca", "echeveria", "romero"]);
+    expect(m.map((p) => p.id).sort()).toEqual(["albahaca", "echeveria", "platano_maceta", "romero"]);
     const b = filtrar({ ...SIN_FILTRO, orden: "barato" }).map((p) => p.precio);
     expect(b).toEqual([...b].sort((x, y) => x - y));
     expect(filtrar(SIN_FILTRO)[0]!.id).toBe("monstera");

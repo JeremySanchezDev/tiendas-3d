@@ -1,6 +1,6 @@
 import { escaneado } from "@motor/codigo";
 import { create } from "zustand";
-import type { Nivel } from "@motor/calidad";
+import { type Nivel, ritmo } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
 import type { Motivo } from "@motor/ui/Fallo";
 import { cumplido } from "@motor/ui/Meta";
@@ -46,6 +46,7 @@ export interface Ajustes {
   fps: boolean;
   /** tercera persona */ lejos: boolean;
   /** menos movimiento, para quien se maree. No mira el ajuste del sistema: caminar es la tienda, no un adorno */ quieto: boolean;
+  /** tope de cuadros por segundo */ fpsTope: 30 | 60;
 }
 export interface Aviso {
   n: number;
@@ -121,13 +122,15 @@ const guarda = (k: string, v: unknown): void => {
   }
 };
 function leerAjustes(): Ajustes {
-  const a: Ajustes = { sonido: false, calidad: "auto", fps: false, lejos: false, quieto: false };
+  const a: Ajustes = { sonido: false, calidad: "auto", fps: false, lejos: false, quieto: false, fpsTope: 60 };
   try {
     const j = JSON.parse(lee(LLAVE.ajustes) ?? "{}") as Partial<Ajustes>;
     a.sonido = j.sonido === true;
     a.fps = j.fps === true;
     a.lejos = j.lejos === true;
     a.quieto = j.quieto === true;
+    a.fpsTope = j.fpsTope === 30 ? 30 : 60;
+    ritmo.tope = a.fpsTope;
     if (j.calidad && ["auto", "alta", "media", "baja"].includes(j.calidad)) a.calidad = j.calidad;
   } catch {
     /* ajustes dañados: se usan los de siempre */
@@ -815,6 +818,7 @@ export function cambiarVista(): void {
   });
 }
 export function ajustar(a: Partial<Ajustes>): void {
+  if (a.fpsTope) ritmo.tope = a.fpsTope;
   const ajustes = { ...ve().ajustes, ...a };
   pon({ ajustes });
   if (a.sonido !== undefined) mundo?.sonido.encender(a.sonido);

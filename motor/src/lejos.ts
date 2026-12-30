@@ -96,6 +96,15 @@ export class VistaLejos {
       atras: this.quiere * mezcla(1.18, 1, suave(0.5, 1.1, aspecto)) * Math.cos(mira),
     };
   } // de pie, el celular ve menos a los lados
+  /** Sigue donde iba otra cámara, para que al cambiar de sala no salte. */
+  tomar(o: VistaLejos): void {
+    this.t = o.t;
+    this.d = o.d;
+    this.activa = o.activa;
+    this.cerca = o.cerca;
+    this.quiere = o.quiere;
+    this.opacidad = o.opacidad;
+  }
   alejar(f: number): void {
     this.quiere = lim(this.quiere * f, CERCA, LEJOS);
   }

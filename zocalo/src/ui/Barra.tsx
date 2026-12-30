@@ -218,6 +218,15 @@ export function PanelAjustes() {
         Menos movimiento: ir a saltos, sin vaivén
       </label>
       <fieldset className="opciones en-fila">
+        <legend>Fotogramas por segundo</legend>
+        {([60, 30] as const).map((n) => (
+          <label key={n}>
+            <input type="radio" name="tope" checked={a.fpsTope === n} onChange={() => ajustar({ fpsTope: n })} />
+            <span>{n === 60 ? "60 (fluido)" : "30 (ahorra batería)"}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="opciones en-fila">
         <legend>Calidad de imagen</legend>
         {CALIDADES.map(([v, t]) => (
           <label key={v}>

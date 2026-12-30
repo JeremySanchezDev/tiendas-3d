@@ -1,6 +1,6 @@
 /** Lo que se cuenta junto a cada pieza: un recorrido por costa, selva y sierra.
- * Fuentes. Caballito: agencia Andina y diario Correo. Kené: resolución del INC de 2008 y Smithsonian. Canal: Andina, Deza y Castañeda. Clarín: Civallero, 2013. */
-export type IdNota = "canal" | "clarin" | "caballito" | "kene";
+ * Fuentes. Caballito: agencia Andina y diario Correo. Kené: resolución del INC de 2008 y Smithsonian. Clarín: Civallero, 2013. */
+export type IdNota = "clarin" | "caballito" | "kene";
 export interface Nota {
   /** lo que dice la plaquita */ placa: string;
   region: "Costa" | "Sierra" | "Selva";
@@ -25,22 +25,11 @@ export const NOTAS: Record<IdNota, Nota> = {
     placa: "Kené shipibo-konibo",
     region: "Selva",
     lugar: "Ucayali",
-    sigue: "canal",
+    sigue: "clarin",
     titulo: "El kené, un dibujo que nace de la selva",
     parrafos: [
       "Así llama el pueblo shipibo-konibo a los diseños con que cubre telas, cerámica y piel. Los crean sobre todo mujeres y son Patrimonio Cultural de la Nación desde 2008.",
       "Dicen que ya estaban en la naturaleza, como en las hojas de la fitonia que crece aquí. Este dibujo es un homenaje, no una obra shipiba.",
-    ],
-  },
-  canal: {
-    placa: "Canal de Cumbemayo",
-    region: "Sierra",
-    lugar: "Cajamarca",
-    sigue: "caballito",
-    titulo: "Un canal como el de Cumbemayo",
-    parrafos: [
-      "A unos 3,500 metros de altura, cerca de la ciudad de Cajamarca, hay un canal tallado en la roca hace cerca de tres mil años. Este es un homenaje en pequeño.",
-      "El original gira en ángulos rectos y baja apenas milímetro y medio por cada metro. Todavía no se sabe con certeza para qué servían esos quiebres.",
     ],
   },
   clarin: {

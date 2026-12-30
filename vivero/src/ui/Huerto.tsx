@@ -77,7 +77,7 @@ export function Huerto() {
           <p role="status">
             {a ? (
               <>
-                <b>{a.texto}.</b> {a.detalle}
+                <b>{/[.!?]$/.test(a.texto) ? a.texto : `${a.texto}.`}</b> {a.detalle}
               </>
             ) : (
               h.pista

@@ -44,6 +44,14 @@ const cede = (): Promise<void> =>
 const TRAMO = 8192,
   TURNO = 4; // vértices por tramo, y milisegundos seguidos antes de ceder el paso
 
+/** Baja un archivo de bytes sueltos, comprimido con gzip. */
+export async function abrirBytes(url: string, avance?: (bytes: number) => void): Promise<Uint8Array> {
+  const b = await bajar(url, avance),
+    m = new Uint8Array(b, 0, 2);
+  if (m[0] !== 0x1f || m[1] !== 0x8b) return new Uint8Array(b);
+  return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+
 /** Baja y abre un paquete. Trabaja a ratos: una planta detallada son 80 mil vértices, y de un tirón se comería tres o cuatro fotogramas mientras vuela hacia la persona. */
 export async function abrirPaquete(url: string, avance?: (bytes: number) => void): Promise<Map<string, Malla>> {
   let b = await bajar(url, avance);

@@ -1,8 +1,8 @@
-import type { IdPersona } from "@motor/vecinos";
+import type { IdPersona as Cualquiera } from "@motor/vecinos";
 import type { Categoria } from "./productos";
 
 /** Quiénes están en la tienda. Son personajes; lo que cuentan de las piezas es cierto. */
-export type { IdPersona };
+export type IdPersona = Extract<Cualquiera, "asesora" | "cajero" | "cliente" | "clienta">;
 export type Lugar = Categoria | "isla" | "mural" | "guia" | "caja";
 export const PERSONAS: Record<IdPersona, { nombre: string; cargo: string }> = {
   asesora: { nombre: "Maribel", cargo: "Asesora" },

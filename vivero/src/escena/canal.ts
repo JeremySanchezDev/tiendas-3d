@@ -2,17 +2,26 @@ import {
   BufferGeometry,
   DataTexture,
   Float32BufferAttribute,
+  FramebufferTexture,
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
+  type PerspectiveCamera,
   RepeatWrapping,
   RGBAFormat,
+  RGBFormat,
+  Vector2,
   type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
 } from "three";
+import { efectos } from "@motor/calidad";
+import { Espejo } from "@motor/espejo";
 import { conSol, pon, reloj } from "@motor/materiales";
-import { plano } from "../datos/plano";
+import { CANAL, plano } from "../datos/plano";
 
 /** Olas pequeñas que se repiten sin costura: pendiente en x y z, y en azul la red de luz que el agua dibuja sobre la piedra. */
 function ondas(lado = 128): DataTexture {
@@ -144,7 +153,7 @@ export function lamina(): BufferGeometry {
     (x, z) => {
       const t = (pz + poza - z) / (2 * poza),
         x0 = (x - K.at(-1)![0]) / poza;
-      return [x0 * 0.35 * t, -0.9 * (1 - t) ** 1.5 * Math.exp(-x0 * x0 * 2.2)];
+      return [x0 * 0.35 * t, -0.9 * Math.max(0, 1 - t) ** 1.5 * Math.exp(-x0 * x0 * 2.2)];
     },
     8,
     8,
@@ -214,14 +223,42 @@ export function chorro(): { geo: BufferGeometry; cae: [number, number] } {
   return { geo, cae: [cx - SALTO.v * T, cz] };
 }
 
+/** Desde dónde el reflejo ya no se distingue, y dónde empieza a irse: más lejos no se dibuja. */
+const LEJOS = 8,
+  CERCA = 5.5;
+const suave = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** El agua del canal: transparente vista desde arriba, espejo vista de lado, y corre por los quiebres. */
 export class Canal {
   readonly grupo = new Group();
   private readonly t = ondas();
+  private readonly espejo: Espejo;
+  /** lo que ya se dibujó detrás del agua, para verlo doblado */ private fondo: FramebufferTexture | null = null;
+  private readonly u = {
+    uFondo: { value: null as FramebufferTexture | null },
+    uEspejo: { value: null as unknown },
+    uEspM: { value: new Matrix4() },
+    uVP: { value: new Matrix4() },
+    uPx: { value: new Vector2(1, 1) },
+    /** 1 si hay copia del fondo */ uHay: { value: 0 },
+    /** cuánto del reflejo es el de verdad */ uEsp: { value: 0 },
+  };
+  private cuadros = 0;
+  /** hay reflejo tomado para este cuadro */ private fresco = false;
   constructor() {
     const { geo, cae } = chorro(),
-      agua = new Mesh(lamina(), this.material(false, cae)),
-      cano = new Mesh(geo, this.material(true, cae));
+      lisa = lamina(),
+      { mueve: v, giro } = CANAL,
+      sitio = new Matrix4().makeRotationY(giro).setPosition(v.x, v.y, v.z),
+      F = lisa.attributes.flujo!,
+      donde: [number, number] = [cae[1] + v.x, v.z - cae[0]];
+    /* la piedra se mudó a la Sierra con un cuarto de vuelta: el agua va con ella, y su corriente también gira */
+    for (const g of [lisa, geo]) g.applyMatrix4(sitio);
+    for (let i = 0; i < F.count; i++) F.setXY(i, F.getY(i), -F.getX(i));
+    const agua = new Mesh(lisa, this.material(false, donde)),
+      cano = new Mesh(geo, this.material(true, donde));
     agua.renderOrder = 10;
     cano.renderOrder = 11;
     for (const m of [agua, cano]) {
@@ -230,6 +267,56 @@ export class Canal {
       this.grupo.add(m);
     }
     this.grupo.name = "agua";
+    const { x0, z0, x1, z1, agua: y } = CANAL;
+    this.espejo = new Espejo(y, [x0, z0, x1, z1], 384);
+    this.u.uEspejo.value = this.espejo.lienzo.texture;
+    this.u.uEspM.value = this.espejo.matriz;
+    agua.geometry.computeBoundingSphere();
+    agua.onBeforeRender = (r, _e, c) => this.fotografiar(r, c as PerspectiveCamera);
+    agua.onAfterRender = () => {
+      /* el chorro sale justo después y usa la misma foto; el próximo cuadro la vuelve a pedir */
+      this.fresco = false;
+    };
+  }
+  private lejos(c: Object3D): number {
+    const { x0, z0, x1, z1, agua } = CANAL,
+      [x, y, z] = c.matrixWorld.elements.slice(12, 15) as [number, number, number];
+    return Math.hypot(Math.max(x0 - x, 0, x - x1), y - agua, Math.max(z0 - z, 0, z - z1));
+  }
+  /** Antes de dibujar la sala: el reflejo, un cuadro sí y otro no (se coloca según dónde se tomó, así que no se nota). */
+  reflejar(r: WebGLRenderer, escena: Object3D, c: PerspectiveCamera): void {
+    const d = this.lejos(c);
+    this.fresco = false;
+    this.u.uHay.value = 0;
+    if (!efectos.value || d > LEJOS) {
+      this.cuadros = 0;
+      return;
+    }
+    if (this.cuadros++ % 2 === 0 && !this.espejo.tomar(r, escena, c, this.grupo)) {
+      this.cuadros = 0;
+      return;
+    }
+    this.fresco = true;
+    this.u.uEsp.value = 1 - suave(CERCA, LEJOS, d);
+  }
+  /** Lo que hay detrás del agua, tal como quedó en el lienzo. */
+  private fotografiar(r: WebGLRenderer, c: PerspectiveCamera): void {
+    const u = this.u;
+    if (!this.fresco || r.getRenderTarget()) {
+      u.uHay.value = 0;
+      return;
+    }
+    const t = r.getDrawingBufferSize(u.uPx.value);
+    if (this.fondo?.image.width !== t.x || this.fondo.image.height !== t.y) {
+      this.fondo?.dispose();
+      const f = (this.fondo = u.uFondo.value = new FramebufferTexture(t.x, t.y));
+      /* el lienzo no tiene alfa */ f.format = RGBFormat;
+      f.internalFormat = "RGB8";
+      f.minFilter = f.magFilter = LinearFilter;
+    }
+    r.copyFramebufferToTexture(this.fondo);
+    u.uVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    u.uHay.value = 1;
   }
   private material(salta: boolean, cae: [number, number]): MeshStandardMaterial {
     const m = new MeshStandardMaterial({
@@ -244,6 +331,7 @@ export class Canal {
     m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
       s.uniforms.uT = reloj.uT;
       s.uniforms.uOndas = { value: this.t };
+      Object.assign(s.uniforms, this.u);
       s.vertexShader = pon(
         pon(s.vertexShader, "#include <common>", "#include <common>\nattribute vec2 flujo; varying vec2 vFlujo;"),
         "#include <begin_vertex>",
@@ -252,13 +340,13 @@ export class Canal {
       let f = pon(
         s.fragmentShader,
         "#include <common>",
-        "#include <common>\nuniform float uT; uniform sampler2D uOndas; varying vec2 vFlujo; float red = 0., espuma = 0.;",
+        "#include <common>\nuniform float uT; uniform sampler2D uOndas; varying vec2 vFlujo; float red = 0., espuma = 0., canto = 0.; vec2 ola = vec2( 0. );\nuniform sampler2D uFondo, uEspejo; uniform mat4 uEspM, uVP; uniform vec2 uPx; uniform float uHay, uEsp;",
       );
       f = salta
         ? pon(
             f,
             "#include <normal_fragment_maps>",
-            /* glsl */ `{ vec3 o = texture2D( uOndas, vec2( vFlujo.x * 2., vFlujo.y * 2.6 - uT * 2.1 ) ).rgb + texture2D( uOndas, vec2( vFlujo.x * 3. + .4, vFlujo.y * 4.1 - uT * 2.9 ) ).rgb - 1.; vec3 mz = normalize( ( viewMatrix * vec4( 0., 0., 1., 0. ) ).xyz ); normal = normalize( normal + mz * o.x * .9 + ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz * o.y * .5 ); espuma = clamp( o.z * 1.4 + .3, 0., 1. ); }`,
+            /* glsl */ `{ vec3 o = texture2D( uOndas, vec2( vFlujo.x * 2., vFlujo.y * 2.6 - uT * 2.1 ) ).rgb + texture2D( uOndas, vec2( vFlujo.x * 3. + .4, vFlujo.y * 4.1 - uT * 2.9 ) ).rgb - 1.; vec3 mz = normalize( ( viewMatrix * vec4( 1., 0., 0., 0. ) ).xyz ); normal = normalize( normal + mz * o.x * .9 + ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz * o.y * .5 ); espuma = clamp( o.z * 1.4 + .3, 0., 1. ); }`,
           )
         : pon(
             f,
@@ -266,14 +354,34 @@ export class Canal {
             /* glsl */ `{ vec2 p = vMundo.xz * 3.1, v = vFlujo * .95; float a = fract( uT * .8 ), b = fract( a + .5 ), k = abs( a * 2. - 1. );
             vec3 o = mix( texture2D( uOndas, p - v * a ).rgb, texture2D( uOndas, p + .37 - v * b ).rgb, k ) * 2. - 1.; vec3 o2 = mix( texture2D( uOndas, p * 2.3 + .7 - v * 1.7 * a ).rgb, texture2D( uOndas, p * 2.3 + .11 - v * 1.7 * b ).rgb, k ) * 2. - 1.;
             vec2 d = vMundo.xz - vec2( ${x.toFixed(4)}, ${z.toFixed(4)} ); float r = length( d ) + 1e-4, w = exp( - r * 9. ), corre = .35 + .65 * min( 1., length( vFlujo ) ); vec2 n = ( o.xy * .15 + o2.xy * .10 ) * corre + d / r * sin( r * 105. - uT * 15. ) * w * .34;
-            normal = normalize( ( viewMatrix * vec4( - n.x, 1., - n.y, 0. ) ).xyz ); red = ( .5 + .5 * o.z ) * ( .5 + .5 * o2.z ) * 1.6; espuma = smoothstep( .30, .85, exp( - r * r * 420. ) * 1.25 + ( o2.x + o.y ) * .28 * exp( - r * r * 90. ) ); }`,
+            ola = n; normal = normalize( ( viewMatrix * vec4( - n.x, 1., - n.y, 0. ) ).xyz ); red = ( .5 + .5 * o.z ) * ( .5 + .5 * o2.z ) * 1.6; espuma = smoothstep( .30, .85, exp( - r * r * 420. ) * 1.25 + ( o2.x + o.y ) * .28 * exp( - r * r * 90. ) ); }`,
           );
       f = pon(
         f,
         "#include <opaque_fragment>",
         /* glsl */ `{ float c = saturate( dot( geometryNormal, geometryViewDir ) ), F = .02 + .98 * pow( 1. - c, 5. ), br = dot( reflectedLight.directSpecular, vec3( .33 ) );
-          ${salta ? "diffuseColor.a = clamp( .26 + F * .7 + br * .6 + espuma * .38, 0., .92 ); outgoingLight += espuma * ( reflectedLight.indirectDiffuse + reflectedLight.directDiffuse ) * .8;" : "diffuseColor.a = clamp( .30 + F * 1.1 + br + espuma * .55, 0., .96 ); outgoingLight = outgoingLight * ( 1. + 1.4 * F ) + espuma * vec3( .55, .58, .56 );"} }
+          ${salta ? "diffuseColor.a = clamp( .26 + F * .7 + br * .6 + espuma * .38, 0., .92 ); outgoingLight += espuma * ( reflectedLight.indirectDiffuse + reflectedLight.directDiffuse ) * .8;" : "float real = uHay * uEsp; canto = ( .11 + .89 * pow( 1. - c, 3.6 ) ) * real; diffuseColor.a = clamp( mix( .30, .16, uHay ) + F * 1.1 * ( 1. - real ) + br + espuma * .55, 0., .96 ); outgoingLight = ( outgoingLight - reflectedLight.indirectSpecular * real ) * ( 1. + 1.4 * F ) + espuma * vec3( .55, .58, .56 );"} }
         #include <opaque_fragment>`,
+      );
+      /* de aquí en adelante, en colores de pantalla: el fondo doblado por el agua, el agua encima y el reflejo según el ángulo */
+      f = pon(
+        f,
+        "#include <colorspace_fragment>",
+        salta
+          ? /* glsl */ `#include <colorspace_fragment>
+        if ( uHay > .5 ) gl_FragColor = vec4( mix( texture2D( uFondo, gl_FragCoord.xy / uPx + normal.xy * .012 ).rgb, gl_FragColor.rgb, gl_FragColor.a ), 1. );`
+          : /* glsl */ `#include <colorspace_fragment>
+        if ( uHay > .5 ) {
+          vec3 v = normalize( vMundo - cameraPosition ), d = refract( v, normalize( vec3( - ola.x * .55, 1., - ola.y * .55 ) ), .75 );
+          float largo = ${(plano.canal.agua - plano.canal.suelo).toFixed(4)} / max( .3, - d.y );
+          vec4 q = uVP * vec4( vMundo + d * largo, 1. );
+          /* el agua se come primero el rojo */
+          vec3 hondo = texture2D( uFondo, clamp( q.xy / q.w * .5 + .5, .001, .999 ) ).rgb * exp( - largo * vec3( 2.5, .9, 1.4 ) );
+          vec3 total = mix( hondo, gl_FragColor.rgb, gl_FragColor.a );
+          q = uEspM * vec4( vMundo + vec3( ola.x, 0., ola.y ) * .16, 1. );
+          total = mix( total, texture2D( uEspejo, clamp( q.xy / q.w, .002, .998 ) ).rgb, canto * ( 1. - espuma * .7 ) );
+          gl_FragColor = vec4( total, 1. );
+        }`,
       );
       s.fragmentShader = f;
       conSol(
@@ -288,6 +396,8 @@ export class Canal {
   }
   destruir(): void {
     this.t.dispose();
+    this.espejo.destruir();
+    this.fondo?.dispose();
     for (const m of this.grupo.children as Mesh<BufferGeometry, MeshStandardMaterial>[]) {
       m.geometry.dispose();
       m.material.dispose();

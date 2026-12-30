@@ -132,6 +132,16 @@ export class Llevar {
     Object.assign(g.p, { x: p.x, z: p.z });
     g.cuerpo = p.giro;
   }
+  /** Quien camina pasa a este suelo con el carro en las manos, o sin él, tal como venía: sin acercarse ni apartarse. */
+  pasar(si: boolean): void {
+    if (si) this.sitio.quitar();
+    this.si = si;
+    this.cruza = false;
+    this.viene = null;
+    this.k = 1;
+    this.e = this.e0 = si ? 1 : 0;
+    this.aplica();
+  }
   /** Detrás del carro, donde los ojos quedan en el mismo punto. Con algo a la espalda, lo más cerca que se pueda. */
   private apartado(p: Punto, cuerpo: number): Punto {
     const { suelo, rejilla } = this.solo;

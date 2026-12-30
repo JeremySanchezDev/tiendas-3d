@@ -1,4 +1,4 @@
-import { type BufferGeometry, Group, type Material, Matrix4, Mesh, Quaternion, type Texture, Vector3 } from "three";
+import { type BufferGeometry, Group, type Material, Matrix4, Mesh, Quaternion, type Ray, type Texture, Vector3 } from "three";
 import type { Bandeja, Forma, MedidasBandeja, Pose } from "@motor/fisica";
 import type { Malla } from "@motor/paquete";
 import type { Guia } from "@motor/llevar";
@@ -18,6 +18,7 @@ interface Carga {
   a: Vector3;
   r: number;
   dentro: boolean;
+  /** lo que tarda en llegar por el aire */ dura: number;
 }
 export const MAXIMO = 12;
 const _p: Pose = { p: new Vector3(), q: new Quaternion() },
@@ -56,6 +57,7 @@ export class Carretilla {
   private ultimo = new Vector3(1e9, 0, 0);
   alCaer: ((fuerza: number) => void) | null = null;
   quieto = false;
+  /** altura del suelo donde no es plano */ piso: ((x: number, z: number) => number) | null = null;
   /** en tercera persona los brazos la levantan más: 0..1 */ lejos = 0;
   private readonly manijas: [Manija, Manija] = [
     { p: new Vector3(), d: new Vector3() },
@@ -163,6 +165,7 @@ export class Carretilla {
       a: a ?? new Vector3(0, this.m.fondo, this.m.cz),
       r,
       dentro: !!a,
+      dura: 0.62,
     };
     this.bandeja.add(malla);
     this.carga.push(c);
@@ -172,6 +175,7 @@ export class Carretilla {
       _m.copy(this.bandeja.matrixWorld).invert();
       c.de.p.copy(desde.p).applyMatrix4(_m);
       c.de.q.setFromRotationMatrix(_m).multiply(desde.q);
+      c.dura += 0.07 * Math.max(0, c.de.p.length() - 2); // desde lejos el vuelo es más largo, no más rápido
       malla.position.copy(c.de.p);
       malla.quaternion.copy(c.de.q);
     } else {
@@ -183,6 +187,28 @@ export class Carretilla {
       }
     }
     return !!a;
+  }
+  /** Entrega la última que entró de ese producto, tal como está: la bandeja ya no la lleva. */
+  sacar(producto: string): Mesh | null {
+    const i = this.carga.findLastIndex((c) => c.producto === producto && c.fase !== "sale" && c.dentro);
+    if (i < 0) return null;
+    const [c] = this.carga.splice(i, 1);
+    this.fisica?.quitar(c!.clave);
+    this.sucia = true;
+    return c!.malla;
+  }
+  /** Lo que lleva bajo el rayo. */
+  apunta(r: Ray): { producto: string; t: number } | null {
+    let mejor: { producto: string; t: number } | null = null;
+    for (const c of this.carga) {
+      if ((c.fase !== "cae" && c.fase !== "quieta") || !c.dentro) continue;
+      const m = medidas.plantas[c.producto]!;
+      _v.set(0, m.alto * 0.45, 0).applyMatrix4(c.malla.matrixWorld);
+      const t = _v.sub(r.origin).dot(r.direction),
+        lejos = _v.addScaledVector(r.direction, -t).length();
+      if (t > 0 && lejos < lim(Math.min(m.copa, m.alto * 0.5), 0.07, 0.2) && (!mejor || t < mejor.t)) mejor = { producto: c.producto, t };
+    }
+    return mejor;
   }
   /** Saca una unidad de ese producto (la última que entró). */
   quitar(producto: string): boolean {
@@ -222,7 +248,7 @@ export class Carretilla {
     this.rueda.rotation.x -= (av * dt) / 0.171;
     this.tiembla += rap * dt * 21;
     const y = this.quieto ? 0 : Math.sin(this.tiembla) * Math.sin(this.tiembla * 0.37) * 0.0022 * lim(rap / 2, 0, 1);
-    this.grupo.position.set(j.p.x, y, j.p.z);
+    this.grupo.position.set(j.p.x, y + (this.piso?.(j.p.x, j.p.z) ?? 0), j.p.z);
     this.grupo.rotation.y = this.giro;
     this.cuerpo.rotation.x = -mezcla(0.075, 0.17, this.lejos) * this.alza;
     const ax = (j.v.x - this.vel.x) / Math.max(dt, 0.004),
@@ -236,7 +262,7 @@ export class Carretilla {
     for (const q of this.carga) {
       const o = q.malla;
       if (q.fase === "vuela") {
-        q.t = Math.min(1, q.t + dt / 0.62);
+        q.t = Math.min(1, q.t + dt / q.dura);
         vivo = true;
         o.visible = q.t > 0;
         if (q.t <= 0) continue;
@@ -244,7 +270,7 @@ export class Carretilla {
           alto = this.m.borde + 0.1;
         _v.set(q.a.x, alto, q.a.z);
         o.position.lerpVectors(q.de.p, _v, e);
-        o.position.y += Math.sin(Math.PI * e) * 0.12;
+        o.position.y += Math.sin(Math.PI * e) * (0.12 + 0.6 * (q.dura - 0.62));
         o.quaternion.slerpQuaternions(q.de.q, _p.q.setFromAxisAngle(ARRIBA, (q.clave * 2.4) % 6.28), e);
         if (!q.dentro) o.scale.setScalar(Math.max(0.001, 1 - suave(0.45, 1, q.t)));
         if (q.t >= 1) {

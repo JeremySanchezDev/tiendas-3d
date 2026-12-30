@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Suelo } from "@motor/choques";
 import { largo, Rejilla } from "@motor/ruta";
 import { esNota, type IdNota, NOTAS } from "../src/datos/notas";
-import { JUNTO, limites, MIRADOR, obstaculos, plano, RADIO } from "../src/datos/plano";
+import { anteMesa, JUNTO, limites, MIRADOR, obstaculos, plano, RADIO } from "../src/datos/plano";
 import { chorro, lamina } from "../src/escena/canal";
 const suelo = new Suelo(limites, obstaculos(), RADIO),
   red = new Rejilla(suelo),
@@ -28,10 +28,7 @@ describe("el vivero se puede recorrer", () => {
     for (const m of plano.mesas)
       for (const f of m.frentes)
         for (const k of [-0.5, 0, 0.5])
-          llega(
-            { x: m.x + k * (m.ancho - 0.7), z: m.z + (f === "s" ? 1 : -1) * (m.fondo / 2 + 0.07 + RADIO + 0.03) },
-            `${m.id} por ${f}`,
-          );
+          llega(anteMesa(m, f, m.x + k * (m.ancho - 0.7), m.z + k * (m.fondo - 0.7), 0.07 + RADIO + 0.03).p, `${m.id} por ${f}`);
   });
   it("caminando al azar no se atraviesa nada, tampoco el canal", () => {
     const r = azar(17),

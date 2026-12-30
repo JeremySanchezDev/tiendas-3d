@@ -119,6 +119,12 @@ describe("la base de ventas", () => {
     await new Cajas(b, C, () => HOY + 61 * 864e5).olvidar();
     expect(await cajas.ver(B)).toBeNull();
   });
+  it("con demasiadas cajas se va la que lleva más sin abrirse", async () => {
+    await new Cajas(b, C, () => HOY + 1000).poner(B, con());
+    await cajas.olvidar(1);
+    expect(await cajas.ver(A)).toBeNull();
+    expect(await cajas.ver(B)).not.toBeNull();
+  });
   it("lo antiguo se recorta sin tocar lo reciente", async () => {
     for (let i = 0; i < 60; i++) await cajas.cumplir(A, [va({ t: "mover", id: "romero", n: 1, motivo: "compra" })]);
     expect((await datos()).movimientos).toHaveLength(60);

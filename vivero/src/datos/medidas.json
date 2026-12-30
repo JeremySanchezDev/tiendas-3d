@@ -595,6 +595,139 @@
    "alto": 0.275,
    "bajo": 0.002,
    "copa": 0.128
+  },
+  "lucumo": {
+   "radio": 0.104,
+   "maceta": 0.165,
+   "alto": 0.738,
+   "bajo": 0,
+   "copa": 0.168
+  },
+  "molle": {
+   "radio": 0.104,
+   "maceta": 0.165,
+   "alto": 0.631,
+   "bajo": 0,
+   "copa": 0.274
+  },
+  "maracuya": {
+   "radio": 0.104,
+   "maceta": 0.165,
+   "alto": 0.685,
+   "bajo": 0,
+   "copa": 0.133
+  },
+  "paico": {
+   "radio": 0.08,
+   "maceta": 0.13,
+   "alto": 0.506,
+   "bajo": 0,
+   "copa": 0.172
+  },
+  "heliotropo": {
+   "radio": 0.084,
+   "maceta": 0.13,
+   "alto": 0.365,
+   "bajo": 0,
+   "copa": 0.19
+  },
+  "mastuerzo": {
+   "radio": 0.092,
+   "maceta": 0.12,
+   "alto": 0.311,
+   "bajo": 0,
+   "copa": 0.217
+  },
+  "nolana": {
+   "radio": 0.092,
+   "maceta": 0.1,
+   "alto": 0.198,
+   "bajo": 0,
+   "copa": 0.185
+  },
+  "aguaymanto": {
+   "radio": 0.1,
+   "maceta": 0.155,
+   "alto": 0.44,
+   "bajo": 0,
+   "copa": 0.232
+  },
+  "sauco": {
+   "radio": 0.104,
+   "maceta": 0.165,
+   "alto": 0.706,
+   "bajo": 0,
+   "copa": 0.237
+  },
+  "muna": {
+   "radio": 0.08,
+   "maceta": 0.13,
+   "alto": 0.388,
+   "bajo": 0,
+   "copa": 0.224
+  },
+  "huacatay": {
+   "radio": 0.08,
+   "maceta": 0.13,
+   "alto": 0.573,
+   "bajo": 0,
+   "copa": 0.208
+  },
+  "zapatito": {
+   "radio": 0.086,
+   "maceta": 0.12,
+   "alto": 0.374,
+   "bajo": 0,
+   "copa": 0.158
+  },
+  "tarwi": {
+   "radio": 0.096,
+   "maceta": 0.145,
+   "alto": 0.637,
+   "bajo": 0,
+   "copa": 0.23
+  },
+  "cacao": {
+   "radio": 0.108,
+   "maceta": 0.17,
+   "alto": 0.744,
+   "bajo": 0,
+   "copa": 0.245
+  },
+  "camu_camu": {
+   "radio": 0.1,
+   "maceta": 0.155,
+   "alto": 0.557,
+   "bajo": 0,
+   "copa": 0.221
+  },
+  "una_gato": {
+   "radio": 0.104,
+   "maceta": 0.165,
+   "alto": 0.706,
+   "bajo": 0,
+   "copa": 0.124
+  },
+  "achiote": {
+   "radio": 0.1,
+   "maceta": 0.155,
+   "alto": 0.552,
+   "bajo": 0,
+   "copa": 0.271
+  },
+  "heliconia": {
+   "radio": 0.108,
+   "maceta": 0.17,
+   "alto": 0.737,
+   "bajo": 0,
+   "copa": 0.288
+  },
+  "bromelia": {
+   "radio": 0.08,
+   "maceta": 0.115,
+   "alto": 0.292,
+   "bajo": 0,
+   "copa": 0.196
   }
  }
 }

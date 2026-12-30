@@ -88,13 +88,15 @@ export async function pintarRotulos(escala: number, aniso: number): Promise<Text
   medidas.rotulos.zonas.forEach((z, i) => {
     const x = (i % 2) * 512,
       y = ZY + Math.floor(i / 2) * 128,
-      nota = esNota(z),
+      /* el canal se cuenta en la Sierra, con su misma plaquita */ nota = z === "canal" || esNota(z),
       texto =
         z === "chakra"
           ? "Allin hamusqayki"
           : z === "regiones"
             ? "Costa, sierra y selva"
-            : nota
+            : z === "canal"
+              ? "Canal de Cumbemayo"
+            : esNota(z)
               ? NOTAS[z].placa
               : ZONAS[z as Zona];
     g.save();

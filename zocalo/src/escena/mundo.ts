@@ -455,7 +455,7 @@ export class Mundo {
     this.aparcado.siguen(this.gente.vecinos.rejilla);
     this.aparcado.alMover = () => this.gente?.vecinos.repensar();
     this.gente.vecinos.quieto = this.op.quieto;
-    this.gente.vecinos.alSaludar = (v) => this.av.saluda(v.id);
+    this.gente.vecinos.alSaludar = (v) => this.av.saluda(v.id as IdPersona);
     this.clientela = this.crearClientela(this.gente);
     T.sombrear();
     for (const l of this.op.carro) this.cuadrar(l.id, l.n);
@@ -922,7 +922,7 @@ export class Mundo {
       this.selector,
       this.taller.unidades,
       tactil,
-      this.gente?.apunta(r, tactil),
+      this.gente?.apunta(r, tactil) as { quien: IdPersona; t: number } | null | undefined,
       this.llevar.guardado ? this.aparcado : null,
     );
   }
@@ -1421,7 +1421,7 @@ export class Mundo {
       quiere: (q, D) => {
         const c = g.vecinos.local.caja.cliente!,
           id = this.av.quiere(
-            q,
+            q as IdPersona,
             [...new Set(D.map((a) => a.id))].map((id) => {
               const { p } = D.find((a) => a.id === id)!;
               return { id, lejos: Math.hypot(p.x - c.x, p.z - c.z) };
@@ -1430,21 +1430,21 @@ export class Mundo {
           S = D.filter((a) => a.id === id);
         return S[Math.floor(Math.random() * S.length)] ?? null;
       },
-      cuenta: (q, id) => this.av.cuenta(q, id),
+      cuenta: (q, id) => this.av.cuenta(q as IdPersona, id),
       dice: (q, texto) => {
         const d = g.donde(q);
-        if (d && cerca(d.p)) this.av.comenta(q, texto);
+        if (d && cerca(d.p)) this.av.comenta(q as IdPersona, texto);
       },
       suena: (que, p) => {
         if (cerca(p)) this.sonido[que === "pasa" ? "lector" : "cobra"]();
       },
-      compro: (q, id) => this.av.compro(q, id, g.seNota(q) && cerca(g.donde(q)!.p)),
+      compro: (q, id) => this.av.compro(q as IdPersona, id, g.seNota(q) && cerca(g.donde(q)!.p)),
       mesa: { cliente: new Vector3(x, y, z1), pasado: new Vector3(x, y, z2) },
     });
   }
   /** Los clientes que ya llegaron a la tienda. */
   clientes(): IdPersona[] {
-    return this.gente?.clientes() ?? [];
+    return (this.gente?.clientes() ?? []) as IdPersona[];
   }
   llamar(q: IdPersona, llego: () => void): void {
     this.gente?.compra(q, llego);
@@ -2027,7 +2027,7 @@ export class Mundo {
       this.av.cerca(n);
     }
     if (this.gente) {
-      const q = this.mesa.activa || this.venia ? null : this.gente.junto(p, this.jugador.cuerpo);
+      const q = this.mesa.activa || this.venia ? null : (this.gente.junto(p, this.jugador.cuerpo) as IdPersona | null);
       if (q !== this.vecino) {
         this.vecino = q;
         this.av.junto(q);
