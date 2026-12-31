@@ -17,9 +17,11 @@ export async function franjas(
   archivo: Blob,
   lienzo: (ancho: number, alto: number) => Pincel | null,
   dar: (f: Franja) => void | Promise<void>,
+  sigue: () => boolean = () => true,
 ): Promise<void> {
   const b = await createImageBitmap(archivo, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   try {
+    if (!sigue()) return;
     const ancho = b.width,
       alto = b.height / 2,
       c = lienzo(ancho, Math.min(FILAS, alto));
@@ -30,6 +32,7 @@ export async function franjas(
       return c.getImageData(0, 0, ancho, filas).data;
     };
     for (let y = 0; y < alto; y += FILAS) {
+      if (!sigue()) return;
       const filas = Math.min(FILAS, alto - y),
         color = leer(y, filas),
         gris = leer(alto + y, filas);

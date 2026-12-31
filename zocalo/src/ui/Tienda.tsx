@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { cuantos, soles, total, unidades } from "@motor/dinero";
-import type { Palanca } from "@motor/entrada";
+import { moverPalanca } from "@motor/ui/palanca";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { desliza } from "@motor/ui/desliza";
@@ -211,7 +212,26 @@ function Pie() {
       junto,
       clase,
       enClase,
-    } = useTienda(),
+    } = useTienda(
+      useShallow((s) => ({
+        fase: s.fase,
+        ficha: s.ficha,
+        nota: s.nota,
+        charla: s.charla,
+        equipo: s.equipo,
+        mesa: s.mesa,
+        mostrador: s.mostrador,
+        pista: s.pista,
+        enCaja: s.enCaja,
+        yendoACaja: s.yendoACaja,
+        carro: s.carro,
+        cercaMesa: s.cercaMesa,
+        cerca: s.cerca,
+        junto: s.junto,
+        clase: s.clase,
+        enClase: s.enClase,
+      })),
+    ),
     listo = porRecoger(useLibro(libro).ventas),
     n = unidades(carro);
   if (fase !== "lista" || ficha || nota || charla || equipo || mesa || mostrador) return null;
@@ -380,18 +400,7 @@ function Taller() {
       quita = (): void => undefined;
     const lienzo = document.createElement("canvas");
     caja.current!.append(lienzo);
-    /** La palanca sigue al dedo en cada movimiento: se mueve directo, sin pasar por React. */
-    const palanca = (p: Palanca | null): void => {
-      const e = aro.current;
-      if (!e) return;
-      e.dataset.abierta = String(!!p);
-      if (!p) return;
-      const x = p.x - p.x0,
-        y = p.y - p.y0,
-        r = Math.max(1, Math.hypot(x, y) / 44);
-      e.style.transform = `translate(${p.x0}px, ${p.y0}px)`;
-      (e.firstElementChild as HTMLElement).style.transform = `translate(${x / r}px, ${y / r}px)`;
-    };
+    const palanca = (p: Parameters<typeof moverPalanca>[1]): void => moverPalanca(aro.current, p);
     (async () => {
       const { Mundo } = await insistir(() => import("../escena/mundo"), [600]);
       if (!vivo) return;

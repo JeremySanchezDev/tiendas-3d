@@ -306,7 +306,8 @@ export class Turno<Q extends string = string> {
       return "";
     }
     const { lineas, revisa } = this.caja.use.getState();
-    if (v.a === "app" && !revisa) return `${v.nombre} ya pagó con la app. Lee primero su código.`;
+    if (v.a === "app" && (!revisa || revisa.numero !== v.pedido))
+      return `${v.nombre} ya pagó con la app. Lee primero su código.`;
     if (cuantos(v.a === "app" ? revisa!.vistos : lineas, id) >= cuantos(v.trae, id)) {
       this.e?.suena("no");
       return cuantos(v.trae, id)

@@ -25,6 +25,7 @@ export interface TiendaDeClientes<A extends Alcance = Alcance> {
   /** lo que se puede tomar ahora mismo */ alcances(): readonly A[];
   crea(a: A): Mesh | null;
   /** deja su hueco en el estante */ quita(a: A): void;
+  /** devuelve el objeto al estante si la compra se interrumpe antes de pagar */ devuelve?(a: A): void;
   /** qué se lleva; null: hoy solo mira */ quiere(q: IdPersona, L: readonly A[]): A | null;
   cuenta(q: IdPersona, id: string): Compra;
   dice(q: IdPersona, texto: string): void;
@@ -43,13 +44,14 @@ interface Cosa {
   dura: number;
 }
 type Paso = Generator<number | (() => boolean), void>;
-interface Tarea {
+interface Tarea<A extends Alcance = Alcance> {
   /** el producto que eligió */ id: string;
   v: Vecino;
   g: Paso;
   /** segundos que faltan, o lo que tiene que pasar */ espera: number | (() => boolean);
   t: number;
   cosa: Cosa | null;
+  /** producto retirado del estante aún sin pagar: se devuelve si se interrumpe la tarea */ tomado: A | null;
   /** fuera de la tienda */ ausente: boolean;
 }
 const LEJOS = 900,
@@ -57,7 +59,7 @@ const LEJOS = 900,
 
 /** Los clientes compran por su cuenta: van al estante, toman un producto, hacen cola, lo pagan en la caja y salen con él por la puerta. */
 export class Clientela<A extends Alcance = Alcance> {
-  private readonly T: Tarea[] = [];
+  private readonly T: Tarea<A>[] = [];
   private readonly descanso = new Map<IdPersona, number>();
   /** quien tiene la caja, desde que va hacia ella hasta que se retira */ private turno: Vecino | null = null;
   private activa = true;
@@ -95,7 +97,11 @@ export class Clientela<A extends Alcance = Alcance> {
     this.activa = true;
     for (const v of this.gente.vecinos.L) this.descanso.set(v.id, this.entre(8, 30));
   }
-  private termina(t: Tarea): void {
+  private termina(t: Tarea<A>): void {
+    if (t.tomado) {
+      this.tienda.devuelve?.(t.tomado);
+      t.tomado = null;
+    }
     t.cosa?.m.removeFromParent();
     t.cosa = null;
     t.v.lleva = null;
@@ -122,7 +128,7 @@ export class Clientela<A extends Alcance = Alcance> {
           this.descanso.set(v.id, 20);
           continue;
         }
-        const t: Tarea = { v, id: a.id, g: null!, espera: 0, t: 0, cosa: null, ausente: false };
+        const t: Tarea<A> = { v, id: a.id, g: null!, espera: 0, t: 0, cosa: null, tomado: null, ausente: false };
         t.g = this.compra(t, a);
         this.T.push(t);
       }
@@ -140,7 +146,7 @@ export class Clientela<A extends Alcance = Alcance> {
     this.cambio = false;
     return c;
   }
-  private sigue(t: Tarea, dt: number): boolean {
+  private sigue(t: Tarea<A>, dt: number): boolean {
     const { v } = t,
       W = this.gente.vecinos,
       cobrando = W.cobra === v;
@@ -157,14 +163,14 @@ export class Clientela<A extends Alcance = Alcance> {
     return true;
   }
   /** Camina hasta ahí. Se queda en `t.v.llego` null al llegar; tras un rato sin poder, desiste. */
-  private *va(t: Tarea, p: Punto, g: number): Generator<() => boolean, boolean> {
+  private *va(t: Tarea<A>, p: Punto, g: number): Generator<() => boolean, boolean> {
     const { v } = t,
       fin = t.t + 10 + Math.hypot(p.x - v.a.p.x, p.z - v.a.p.z) * 2.2;
     this.gente.vecinos.acude(v, p, g);
     yield () => !v.destino || t.t > fin;
     return !v.destino;
   }
-  private *compra(t: Tarea, a: A): Paso {
+  private *compra(t: Tarea<A>, a: A): Paso {
     const { v } = t,
       W = this.gente.vecinos,
       C = this.caja,
@@ -173,7 +179,7 @@ export class Clientela<A extends Alcance = Alcance> {
       dice = (q: IdPersona, x: string): void => this.tienda.dice(q, x);
     // al estante
     if (!(yield* this.va(t, a.puesto.p, a.puesto.giro))) return;
-    v.foco = _v.copy(a.p).clone();
+    v.foco = a.p.clone();
     v.gesto = "piensa";
     yield this.entre(1.4, 2.4);
     // le apunta con el celular: ahí lee su precio y lo suma a lo que lleva
@@ -186,7 +192,7 @@ export class Clientela<A extends Alcance = Alcance> {
       this.tienda.suena("escanea", codigo);
       yield 0.9;
       v.gesto = "nada";
-      v.foco = _v.copy(a.p).clone();
+      v.foco = a.p.clone();
       yield 0.5;
     }
     v.blanco.copy(a.p).y += a.agarre;
@@ -198,6 +204,7 @@ export class Clientela<A extends Alcance = Alcance> {
     m.rotation.y = a.giro;
     this.casa.add(m);
     this.tienda.quita(a);
+    t.tomado = a;
     t.cosa = { m, a, en: null, de: a.p.clone(), giro0: a.giro, t: 0, dura: 0.95 };
     this.aManos(t);
     yield 1.5;
@@ -265,12 +272,14 @@ export class Clientela<A extends Alcance = Alcance> {
       yield () => pago !== null;
       if (!pago) {
         dice("cajero", "Uy, se acaba de agotar. Disculpa.");
+        t.tomado = null;
         t.cosa.m.removeFromParent();
         t.cosa = null;
         this.cambio = true;
         yield 2;
         return;
       }
+      t.tomado = null;
       this.compras++;
       this.tienda.suena("cobra", pasado);
       dice("cajero", this.azar() < 0.5 ? "¡Gracias por tu compra!" : "Listo. ¡Que te vaya bien!");
@@ -321,14 +330,14 @@ export class Clientela<A extends Alcance = Alcance> {
     );
   }
 
-  private aManos(t: Tarea): void {
+  private aManos(t: Tarea<A>): void {
     const { v, cosa: c } = t;
     if (!c) return;
     const alto = v.ojos * 0.6;
     v.lleva = { ancho: c.a.ancho, z: 0.2 + c.a.hondo / 2, y: alto + c.a.agarre };
     this.mueve(c, null, 0.95);
   }
-  private apoya(t: Tarea, en: Vector3): void {
+  private apoya(t: Tarea<A>, en: Vector3): void {
     if (!t.cosa) return;
     t.v.lleva = null;
     this.mueve(t.cosa, en, 0.6);

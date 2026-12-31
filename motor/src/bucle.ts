@@ -1,4 +1,40 @@
+import type { Nivel } from "./calidad";
 import { ritmo } from "./calidad";
+import type { Etapa } from "./etapa";
+
+export interface Estadisticas {
+  fps: number;
+  /** el navegador limita los cuadros para ahorrar batería */ tope: boolean;
+  ms: number;
+  cpu: number;
+  llamadas: number;
+  triangulos: number;
+  ancho: number;
+  alto: number;
+  perfil: Nivel;
+}
+/** Resumen de fluidez de los últimos 120 cuadros. */
+export function estadisticasDe(b: Bucle, e: Etapa, lienzo: HTMLCanvasElement): Estadisticas {
+  const n = Math.min(b.n, 120),
+    i = e.r.info.render;
+  let s = 0,
+    c = 0;
+  for (let k = 1; k <= n; k++) {
+    s += b.ms[(b.n - k) % 240]!;
+    c += b.cpu[(b.n - k) % 240]!;
+  }
+  return {
+    fps: n ? (1000 * n) / s : 0,
+    tope: e.regulador.impuesto > 0,
+    ms: n ? s / n : 0,
+    cpu: n ? c / n : 0,
+    llamadas: i.calls,
+    triangulos: i.triangles,
+    ancho: lienzo.width,
+    alto: lienzo.height,
+    perfil: e.perfil.nombre,
+  };
+}
 
 export type Paso = (dt: number, t: number) => void;
 /** Bucle de dibujo: se detiene solo con la pestaña oculta y nunca da saltos de tiempo grandes. */

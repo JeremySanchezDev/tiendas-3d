@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { soles } from "@motor/dinero";
 import { useLibro } from "@motor/ventas/guardado";
 import { paraLlevar } from "@motor/ventas/recojo";
@@ -19,7 +20,33 @@ export const Raton = () => (
   </svg>
 );
 export function useAcciones(): Acciones {
-  const s = useTienda();
+  const s = useTienda(
+    useShallow((x) => ({
+      fase: x.fase,
+      panel: x.panel,
+      ficha: x.ficha,
+      nota: x.nota,
+      pieza: x.pieza,
+      charla: x.charla,
+      chacra: x.chacra,
+      mostrador: x.mostrador,
+      viaje: x.viaje,
+      celular: x.celular,
+      revisa: x.revisa,
+      miPedido: x.miPedido,
+      raton: x.raton,
+      senalada: x.senalada,
+      carro: x.carro,
+      enCaja: x.enCaja,
+      yendoACaja: x.yendoACaja,
+      puerta: x.puerta,
+      busca: x.busca,
+      junto: x.junto,
+      cerca: x.cerca,
+      invita: x.invita,
+      lleva: x.lleva,
+    })),
+  );
   return acciones(s, paraLlevar(useLibro(libro).ventas, s.miPedido) ?? null);
 }
 /** La E junto a un botón, solo si ahora mismo hace eso. */

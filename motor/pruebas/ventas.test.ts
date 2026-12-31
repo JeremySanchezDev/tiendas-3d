@@ -188,3 +188,16 @@ it("la última unidad se vende una vez aunque la pidan dos cajas a la vez", asyn
   expect(R.filter((r) => r.bien)).toHaveLength(1);
   expect(hay(l.ver(), "monstera")).toBe(0);
 });
+it("anular con el stock al tope no supera 999 ni crea movimientos en cero", () => {
+  let d = bien(base(), { t: "vender", pedido: pedido({ numero: "M1-MAX", renglones: [{ id: "romero", n: 5 }] }) });
+  d = bien(d, { t: "mover", id: "romero", n: 999 - hay(d, "romero"), motivo: "compra" });
+  expect(hay(d, "romero")).toBe(999);
+  d = bien(d, { t: "anular", numero: "M1-MAX" });
+  expect(hay(d, "romero")).toBe(999);
+  expect(d.movimientos.every((m) => m.n !== 0)).toBe(true);
+  expect(d.ventas.find((v) => v.numero === "M1-MAX")!.estado).toBe("anulada");
+});
+it("rechaza envío o efectivo no finito", () => {
+  expect(cumplir(base(), { t: "vender", pedido: pedido({ envio: Number.NaN }) }, C, HOY).r.bien).toBe(false);
+  expect(cumplir(base(), { t: "vender", pedido: pedido({ recibido: Number.NaN }) }, C, HOY).r.bien).toBe(false);
+});

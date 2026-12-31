@@ -63,3 +63,17 @@ it("lo pedido en la misma web y los envíos no se anuncian como de un celular", 
   await pide(pedido("R0101-AAE", { destino: { distrito: "Breña", direccion: "Calle 1", referencia: "" } }));
   expect(dichos).toEqual([]);
 });
+it("si llegan pedidos mientras atiende la caja, se preparan al salir; y si llegan varios, se preparan todos", async () => {
+  const { libro, dichos, ronda, pide } = await armar();
+  atiende = true;
+  await pide(pedido("R0101-AAF"));
+  await pide(pedido("R0101-AAG"));
+  expect(dichos).toEqual([]);
+  atiende = false;
+  ronda();
+  expect(dichos).toEqual(["llega"]);
+  await vi.advanceTimersByTimeAsync(PREPARA);
+  expect(libro.ver().ventas.find((v) => v.numero === "R0101-AAF")?.estado).toBe("lista");
+  expect(libro.ver().ventas.find((v) => v.numero === "R0101-AAG")?.estado).toBe("lista");
+  ronda.parar();
+});

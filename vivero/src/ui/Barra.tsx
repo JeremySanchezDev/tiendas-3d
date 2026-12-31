@@ -40,7 +40,6 @@ export function Barra() {
     plana = useTienda((s) => s.fase === "plana"),
     atras = useTienda((s) => tapada(s) || s.mostrador),
     vende = useTienda((s) => s.mostrador),
-    huerto = useTienda((s) => s.huerto !== null),
     lejos = useTienda((s) => s.lejos),
     lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
@@ -66,7 +65,6 @@ export function Barra() {
             className="compacto"
             aria-pressed={celular}
             aria-keyshortcuts={TECLAS.celular}
-            disabled={huerto}
             title="Escanear productos con la app y pagar desde el celular"
             onClick={sacarCelular}
           >
@@ -98,7 +96,6 @@ export function Barra() {
             className="compacto baja vista"
             aria-pressed={lejos}
             aria-busy={trayendo}
-            disabled={huerto}
             aria-label="Vista en tercera persona"
             aria-keyshortcuts={TECLAS.vista}
             title={lejos ? "Volver a primera persona (V)" : "Verte desde atrás (V)"}
@@ -112,7 +109,6 @@ export function Barra() {
             type="button"
             className="compacto manos"
             aria-keyshortcuts={TECLAS.carretilla}
-            disabled={huerto}
             title={lleva ? "Caminar sin carretilla (C)" : "Tomar la carretilla (C)"}
             onClick={tomarODejar}
           >

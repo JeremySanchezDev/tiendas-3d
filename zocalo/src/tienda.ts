@@ -204,6 +204,7 @@ const pon = useTienda.setState,
   ve = useTienda.getState;
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
+  limpiarPerdido();
   const { carro, armadas, ajustes, pc, clase, logros } = ve();
   turno.parar();
   pon({ ...useTienda.getInitialState(), carro, armadas, ajustes, pc, clase, logros, fase: "plana" });
@@ -255,7 +256,13 @@ useTienda.subscribe((s, a) => {
 
 /** La escena, cuando la hay y ya está lista. Mientras carga, o en la versión sin 3D, es null y todo lo demás funciona igual. */
 let mundo: Mundo | null = null,
-  pendiente: (() => void) | null = null;
+  pendiente: (() => void) | null = null,
+  cuentaPerdido: ReturnType<typeof setInterval> | null = null;
+const limpiarPerdido = (): void => {
+  if (!cuentaPerdido) return;
+  clearInterval(cuentaPerdido);
+  cuentaPerdido = null;
+};
 const calmar = (si: boolean): void => {
   document.documentElement.dataset.quieto = String(si);
   mundo?.calmar(si);
@@ -263,6 +270,7 @@ const calmar = (si: boolean): void => {
 calmar(ve().ajustes.quieto);
 /** La escena obedece desde que está lista. Al conectarla se pone al día con lo que cambió en el carrito mientras cargaba. */
 export const conectar = (m: Mundo | null, llevaba: Linea[] = []): void => {
+  if (m) limpiarPerdido();
   mundo = m;
   if (m) cuadrar([...llevaba, ...ve().carro].map((l) => l.id));
 };
@@ -812,6 +820,7 @@ export async function dejarDeAtender(): Promise<void> {
   if (!m || !ve().mostrador || ve().viaje) return;
   const { atendidos: n, vendido } = turno.use.getState();
   await m.dejarDeAtender(tapar("salon"));
+  if (mundo !== m) return;
   turno.parar();
   pon({ mostrador: false, viaje: null, dice: null });
   if (n)
@@ -825,21 +834,24 @@ export async function dejarDeAtender(): Promise<void> {
 // ───────── ajustes
 /** Pasa de mirar con los propios ojos a seguir a la persona desde atrás, y al revés. */
 export function cambiarVista(): void {
-  const s = ve();
-  if (s.trayendo || s.mesa || s.mostrador || s.fase !== "lista") return;
-  ajustar({ lejos: !s.lejos });
-  void mundo?.verLejos(!s.lejos).then(() => {
+  const s = ve(),
+    m = mundo;
+  if (!m || s.trayendo || s.mesa || s.mostrador || s.fase !== "lista") return;
+  const destino = !s.lejos;
+  void m.verLejos(destino).then((ok) => {
+    if (mundo !== m || ok !== destino) return;
+    ajustar({ lejos: destino });
     const { nota, equipo, charla } = ve();
     if (!nota && !equipo && !charla) return;
-    if (mundo?.pegado) {
-      if (!s.lejos) {
+    if (m.pegado) {
+      if (destino) {
         cerrarNota();
         cerrarCharla();
         cerrarEquipo();
       } /* si no, en el celular no se vería el cambio */
-    } else if (nota) mundo?.verNota(nota);
-    else if (equipo) mundo?.verEquipo(equipo);
-    else if (charla) mundo?.hablar(charla.quien); /* que la persona no quede delante */
+    } else if (nota) m.verNota(nota);
+    else if (equipo) m.verEquipo(equipo);
+    else if (charla) m.hablar(charla.quien); /* que la persona no quede delante */
   });
 }
 export function ajustar(a: Partial<Ajustes>): void {
@@ -917,10 +929,11 @@ export const avisosDelMundo = {
       viaje: null,
       mostrador: false,
     });
+    limpiarPerdido();
     let queda = 8;
-    const cuenta = setInterval(() => {
+    cuentaPerdido = setInterval(() => {
       if (document.hidden || --queda > 0) return;
-      clearInterval(cuenta);
+      limpiarPerdido();
       pon({ fase: "fallo", motivo: "grafica" });
     }, 500);
   },

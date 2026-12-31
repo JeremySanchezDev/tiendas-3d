@@ -140,7 +140,15 @@ export function Entrar({ nube, clave, alSalir }: { nube: Nube; clave: string; al
   useEffect(() => titulo.current?.focus({ preventScroll: true }), [paso]);
   useEffect(() => {
     if (paso !== "abre") return;
-    void nube.entrar(clave).then((r) => (r === "bien" ? alSalir() : setPaso(r)));
+    let sigue = true;
+    void nube.entrar(clave).then((r) => {
+      if (!sigue) return;
+      if (r === "bien") alSalir();
+      else setPaso(r);
+    });
+    return () => {
+      sigue = false;
+    };
   }, [paso, nube, clave]);
   const otra = (
     <button type="button" className="enlace" onClick={alSalir}>

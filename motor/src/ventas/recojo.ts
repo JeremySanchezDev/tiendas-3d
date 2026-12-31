@@ -18,6 +18,8 @@ const deCelular = (v: Venta): boolean => v.cliente === "Pedido web";
 /** Lo que se tarda en prepararlo si nadie más lo hace antes. */
 export const PREPARA = 20_000;
 
+export type RondaPedidos = (() => void) & { parar(): void };
+
 /** Quien atiende prepara lo que llega y avisa cuando está listo. Devuelve la ronda, para darla también al dejar de atender. */
 export function prepararPedidos(
   libro: Libro,
@@ -26,7 +28,7 @@ export function prepararPedidos(
     llegar(): void;
     estar(v: Venta): void;
   },
-): () => void {
+): RondaPedidos {
   const llegaron = new Set(libro.ver().ventas.map((v) => v.numero)),
     contados = new Set(
       libro
@@ -34,25 +36,44 @@ export function prepararPedidos(
         .ventas.filter((v) => v.estado === "lista")
         .map((v) => v.numero),
     ),
+    relojes = new Set<ReturnType<typeof setTimeout>>(),
     ronda = (): void => {
+      if (al.atiende()) return;
       const V = libro.ver().ventas,
-        nuevo = enEspera("por-preparar")(V.filter((v) => deCelular(v) && !llegaron.has(v.numero))),
+        nuevos = V.filter(
+          (v) =>
+            v.canal === "web" &&
+            v.estado === "por-preparar" &&
+            !v.ejemplo &&
+            v.nota !== TRAE &&
+            !aDomicilio(v) &&
+            deCelular(v) &&
+            !llegaron.has(v.numero),
+        ),
         listo = porRecoger(V);
       for (const v of V) llegaron.add(v.numero);
-      if (al.atiende()) return;
-      if (nuevo) {
-        const { numero } = nuevo;
+      if (nuevos.length) {
         al.llegar();
-        setTimeout(() => {
-          if (!al.atiende()) void libro.hacer({ t: "avanzar", numero, de: "por-preparar" });
-        }, PREPARA);
+        for (const { numero } of nuevos) {
+          const reloj = setTimeout(() => {
+            relojes.delete(reloj);
+            if (!al.atiende()) void libro.hacer({ t: "avanzar", numero, de: "por-preparar" });
+          }, PREPARA);
+          relojes.add(reloj);
+        }
       } else if (listo && !contados.has(listo.numero)) {
         contados.add(listo.numero);
         al.estar(listo);
       }
     };
-  libro.oir(ronda);
-  return ronda;
+  const dejar = libro.oir(ronda);
+  return Object.assign(ronda, {
+    parar(): void {
+      dejar();
+      for (const reloj of relojes) clearTimeout(reloj);
+      relojes.clear();
+    },
+  });
 }
 /** Se entrega. Lo que faltaba pagar se paga ahí mismo. */
 export const entregar = (libro: Libro, v: Venta): ReturnType<Libro["hacer"]> =>

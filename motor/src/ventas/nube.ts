@@ -33,6 +33,7 @@ interface Ficha {
   /** la última versión que se tiene. 0: la base aún no la conoce */ version: number;
   cola: Envio[];
   /** cambió todo el libro: se sube entero */ entero: boolean;
+  /** distingue un reinicio hecho mientras ya se estaba subiendo el libro */ marca?: string;
   /** hay otro equipo con esta caja */ compartida: boolean;
 }
 export const FORMA = /^[\w-]{32,64}$/;
@@ -91,6 +92,9 @@ export class LibroEnNube extends LibroLocal implements Libro {
   private fallos = 0;
   private mirado = 0;
   private readonly ficha_: string;
+  private readonly alVolverRed: () => void;
+  private readonly alVerPagina: () => void;
+  private readonly alCambioFicha: (e: StorageEvent) => void;
   constructor(
     private readonly url: string,
     llave: string,
@@ -117,18 +121,34 @@ export class LibroEnNube extends LibroLocal implements Libro {
       if (!o) {
         // sin nada en la base no hay nada que cambiar allá
         if (!g.version && !g.cola.length) return;
-        this.anota({ ...g, cola: [], entero: true });
+        this.anota({ ...g, cola: [], entero: true, marca: suelto(6) });
       } else this.anota({ ...g, cola: [...g.cola, { id: suelto(12), cuando: Date.now(), orden: sinPersona(o) }] });
       this.luego(RESPIRO);
     };
-    globalThis.addEventListener?.("online", () => {
+    this.alVolverRed = () => {
       this.fallos = 0;
       this.luego(0);
-    });
-    globalThis.document?.addEventListener("visibilitychange", () => {
+    };
+    this.alVerPagina = () => {
       if (this.aLaVista() && this.ficha().version && Date.now() - this.mirado > CADA) void this.sincronizar(true);
-    });
+    };
+    this.alCambioFicha = (e) => {
+      if (e.key !== this.ficha_ && e.key !== null) return;
+      const actual = this.ficha();
+      if (actual.compartida !== this.nube.use.getState().compartida)
+        this.nube.use.setState({ compartida: actual.compartida });
+    };
+    globalThis.addEventListener?.("online", this.alVolverRed);
+    globalThis.addEventListener?.("storage", this.alCambioFicha);
+    globalThis.document?.addEventListener("visibilitychange", this.alVerPagina);
     if (f.version || f.cola.length) this.luego(2500, true);
+  }
+  override destruir(): void {
+    clearTimeout(this.reloj_);
+    globalThis.removeEventListener?.("online", this.alVolverRed);
+    globalThis.removeEventListener?.("storage", this.alCambioFicha);
+    globalThis.document?.removeEventListener("visibilitychange", this.alVerPagina);
+    super.destruir();
   }
   private aLaVista(): boolean {
     return !globalThis.document?.hidden;
@@ -138,7 +158,14 @@ export class LibroEnNube extends LibroLocal implements Libro {
     try {
       const x = JSON.parse(localStorage.getItem(this.ficha_) ?? "null") as Ficha | null;
       if (x && FORMA.test(x.clave) && Number.isInteger(x.version) && Array.isArray(x.cola))
-        return { clave: x.clave, version: x.version, cola: x.cola, entero: !!x.entero, compartida: !!x.compartida };
+        return {
+          clave: x.clave,
+          version: x.version,
+          cola: x.cola,
+          entero: !!x.entero,
+          ...(typeof x.marca === "string" ? { marca: x.marca } : {}),
+          compartida: !!x.compartida,
+        };
     } catch {
       /* navegación privada: la caja vive mientras la página siga abierta */
     }
@@ -184,15 +211,16 @@ export class LibroEnNube extends LibroLocal implements Libro {
   async sincronizar(trae = false): Promise<void> {
     clearTimeout(this.reloj_);
     try {
-      await this.turno(() => this.pasa(trae));
+      const termino = await this.turno(() => this.pasa(trae));
       this.fallos = 0;
-      if (this.ficha().version) this.di("al-dia");
+      if (!termino) this.luego(0, trae);
+      else if (this.ficha().version) this.di("al-dia");
     } catch {
       this.di("sin-red");
       this.luego(ESPERAS[Math.min(this.fallos++, ESPERAS.length - 1)]!, trae);
     }
   }
-  private async pasa(trae: boolean): Promise<void> {
+  private async pasa(trae: boolean): Promise<boolean> {
     let ver = trae,
       todo = false;
     for (let vuelta = 0; vuelta < 40; vuelta++) {
@@ -226,15 +254,16 @@ export class LibroEnNube extends LibroLocal implements Libro {
         });
         continue;
       }
-      if (!ver || !f.version) return;
+      if (!ver || !f.version) return true;
       const llego = await this.traer(f.clave, todo ? -1 : f.version);
       if (llego === "no-hay") {
         this.anota({ ...this.ficha(), version: 0 });
         await this.subir();
-        return;
+        return true;
       }
-      if (llego === "bien") return; // si entró una orden mientras tanto, otra vuelta la envía primero
+      if (llego === "bien") return true; // si entró una orden mientras tanto, otra vuelta la envía primero
     }
+    return false;
   }
   /** El libro entero, con todo lo pendiente ya dentro. */
   private async subir(): Promise<void> {
@@ -252,8 +281,14 @@ export class LibroEnNube extends LibroLocal implements Libro {
     if (!r.ok) throw new Error(String(r.status));
     const { version } = (await r.json()) as { version: number };
     await this.cambiar(() => {
-      const g = this.ficha();
-      this.anota({ ...g, version, entero: false, cola: g.cola.filter((x) => !idas.has(x.id)) });
+      const g = this.ficha(),
+        cambioEntero = g.entero && g.marca !== f.marca;
+      this.anota({
+        ...g,
+        version,
+        entero: cambioEntero,
+        cola: g.cola.filter((x) => !idas.has(x.id)),
+      });
       return null;
     });
   }

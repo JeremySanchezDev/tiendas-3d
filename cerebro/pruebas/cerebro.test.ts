@@ -90,6 +90,13 @@ describe("el servicio", () => {
     expect(limpiar(`[SI] ${"Una frase corta. ".repeat(60)}`)).toMatch(/corta\.$/);
     expect(limpiar("[SI] Mira https://malo.com ahora")).toBe("Mira ahora");
   });
+  it("incluye x-content-type-options: nosniff", async () => {
+    const r = await servicio.fetch(
+      pide(BIEN),
+      entorno(async () => ({ response: "[SI] Hola, bienvenido." })),
+    );
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+  });
 });
 
 describe("desde la web", () => {

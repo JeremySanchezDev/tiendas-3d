@@ -146,7 +146,10 @@ export class Regulador {
     this.suma += ms;
     this.menor = Math.min(this.menor, ms);
     if (ms > Math.max(21, this.impuesto * 1.26)) this.malos += ms > Math.max(45, this.impuesto * 1.9) ? 2 : 1;
-    if (this.midiendo) this.cronometro!(desde, (v) => void this.reales.push(v));
+    if (this.midiendo) {
+      const reales = this.reales;
+      this.cronometro!(desde, (v) => void reales.push(v));
+    }
     if (this.n < (this.midiendo ? 16 : 40)) return;
     const f = this.malos / this.n,
       medio = this.suma / this.n,

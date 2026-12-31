@@ -282,7 +282,8 @@ export function materialEdificio(op: {
       "#include <map_fragment>\nvec3 grano = texture2D( uGrano, vMapUv * uGranoK.x ).rgb * 2. - 1.; diffuseColor.rgb *= 1. + grano.r * uGranoK.y;",
     );
   };
-  m.customProgramCacheKey = () => `edificio${g ? "-grano" : ""}${op.sala ? "-sala" : ""}${d ? `-${d.clave}` : ""}`;
+  m.customProgramCacheKey = () =>
+    `edificio${g ? "-grano" : ""}${op.bajo ? `-bajo:${op.bajo}` : ""}${op.sala ? "-sala" : ""}${d ? `-${d.clave}` : ""}`;
   return m;
 }
 

@@ -648,6 +648,8 @@ export class Vitrina {
     for (const t of this.rts) t.dispose();
     this.tri.geometry.dispose();
     for (const m of [this.mBaja, this.mSube, this.mVelo]) m.dispose();
+    this.luz.shadow.map?.depthTexture?.dispose();
+    this.luz.shadow.map?.dispose();
     this.luz.dispose();
   }
 }

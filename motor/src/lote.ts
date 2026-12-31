@@ -31,8 +31,6 @@ export class Lote {
   private readonly geos = new Map<string, number>();
   private readonly esferas = new Map<number, Sphere>();
   readonly piezas: Pieza[] = [];
-  private libres: number[] = [];
-  triangulos = 0;
   constructor(material: Material, fuentes: Iterable<[string, Malla]>, capacidad: number) {
     const F = [...fuentes];
     let nv = 0,
@@ -145,7 +143,6 @@ export class Lote {
   }
   destruir(): void {
     this.malla.dispose();
-    this.libres.length = 0;
   }
 }
 /** vuelco: inclinación hacia su izquierda, antes de girar. */

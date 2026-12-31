@@ -129,6 +129,37 @@ describe("la base de ventas", () => {
     for (let i = 0; i < 60; i++) await cajas.cumplir(A, [va({ t: "mover", id: "romero", n: 1, motivo: "compra" })]);
     expect((await datos()).movimientos).toHaveLength(60);
   });
+  it("anular con el stock lleno en SQLite no pasa de 999 ni falla con 503", async () => {
+    const r = await cajas.cumplir(A, [vende({ numero: "M2812-MAX" })]);
+    expect(r!.rechazadas).toEqual([]);
+    const falta = 999 - (await datos()).stock.romero!;
+    await cajas.cumplir(A, [va({ t: "mover", id: "romero", n: falta, motivo: "compra" })]);
+    const a = await cajas.cumplir(A, [va({ t: "anular", numero: "M2812-MAX" })]);
+    expect(a!.rechazadas).toEqual([]);
+    expect((await datos()).stock.romero).toBe(999);
+  });
+  it("una caja que solo se consulta no se borra por olvido si pasan los meses", async () => {
+    let ahora = HOY;
+    const c = new Cajas(b, C, () => ahora);
+    await c.poner(B, con());
+    ahora += 40 * 864e5;
+    expect(await c.ver(B)).not.toBeNull();
+    ahora += 30 * 864e5;
+    await c.olvidar();
+    expect(await c.ver(B)).not.toBeNull();
+  });
+  it("reutilizar el mismo id de envío con otro número de pedido de cliente devuelve error y no vacío", async () => {
+    const { vitrina } = (await cajas.paraClientes(A))!;
+    const r1 = await cajas.pedir(vitrina, "envio-igual", pedido({ numero: "R2812-AAA", canal: "web" }));
+    expect(r1 && "venta" in r1).toBe(true);
+    const r2 = await cajas.pedir(vitrina, "envio-igual", pedido({ numero: "R2812-BBB", canal: "web" }));
+    expect(r2 && "falta" in r2).toBe(true);
+  });
+  it("subir dos veces la misma caja nueva a la vez no choca por clave única", async () => {
+    const [a, c] = await Promise.all([cajas.poner(B, con()), cajas.poner(B, con())]);
+    expect(a).not.toBeNull();
+    expect(c).not.toBeNull();
+  });
 });
 
 describe("el servicio por HTTP", () => {

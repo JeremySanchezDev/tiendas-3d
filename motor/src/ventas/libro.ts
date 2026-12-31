@@ -167,10 +167,14 @@ export function cumplir(
       if (hay(d, id) < n) return no(hay(d, id) ? `De ${a.nombre} solo quedan ${hay(d, id)}.` : `${a.nombre} se agotó.`);
       R.push({ id, n, precio: a.precio });
     }
+    if (p.envio !== undefined && !Number.isFinite(p.envio)) return no("El envío no es válido.");
     const envio = Math.max(0, p.envio ?? 0),
       suma = total([...R, { id: "", n: 1 }], (id) => (id ? catalogo.get(id)!.precio : envio)),
       enTienda = p.canal === "mostrador";
-    if (p.recibido !== undefined && Math.round(p.recibido * 100) < Math.round(suma * 100))
+    if (
+      p.recibido !== undefined &&
+      (!Number.isFinite(p.recibido) || Math.round(p.recibido * 100) < Math.round(suma * 100))
+    )
       return no("El efectivo no alcanza para el total.");
     for (const r of R) mover(r.id, -r.n, "venta", p.numero);
     const v: Venta = {
@@ -206,7 +210,10 @@ export function cumplir(
   let w: Venta;
   if (o.t === "anular") {
     if (v.estado === "anulada") return no("Esa venta ya estaba anulada.");
-    for (const r of v.renglones) mover(r.id, r.n, "anulacion", v.numero);
+    for (const r of v.renglones) {
+      const devuelve = Math.min(r.n, MAXIMO - hay(d, r.id));
+      if (devuelve > 0) mover(r.id, devuelve, "anulacion", v.numero);
+    }
     w = { ...v, estado: "anulada" };
   } else {
     const estado = SIGUE[v.estado];

@@ -200,7 +200,6 @@ def hoja(
     Z = (
         A * W * np.sin(pliegue)
         + onda * largo * np.sin(S * ondas * 2 * np.pi + np.sign(Q) * 0.7) * A**2 * np.sin(np.pi * np.clip(S, 0, 1))
-        - copa * largo * (S**2) * 0.0
         + copa * W * A**2
     )
     Y = Y * np.cos(pliegue)
@@ -325,7 +324,8 @@ def leer_glb(ruta):
     """Lo contrario de escribir_glb: {nombre: (P, N, UV, C, I[, UV2])}."""
     import json
 
-    b = open(ruta, "rb").read()
+    with open(ruta, "rb") as f:
+        b = f.read()
     lj = int.from_bytes(b[12:16], "little")
     j = json.loads(b[20 : 20 + lj])
     base = 20 + lj + 8
@@ -347,7 +347,7 @@ def leer_glb(ruta):
         d = [
             lee(A["POSITION"]),
             lee(A["NORMAL"]),
-            lee(A["TEXCOORD_0"]),
+            lee(A["TEXCOORD_0"]) if "TEXCOORD_0" in A else None,
             lee(A["COLOR_0"]) if "COLOR_0" in A else None,
             lee(p["indices"]).reshape(-1, 3).astype("i4"),
         ]

@@ -1,15 +1,32 @@
-import { type CSSProperties, type RefObject, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { soles, total, unidades } from "@motor/dinero";
 import { desliza } from "@motor/ui/desliza";
 import { alaEscena, useVuelta } from "@motor/ui/foco";
 import { PIEZAS, tierra } from "../datos/chacra";
 import { producto } from "../datos/productos";
-import { type Cultivo, CULTIVOS } from "../huerto/parcela";
+import { type Cultivo, CULTIVOS, type Etapa } from "../huerto/parcela";
 import { cerrarNota, elMundo, irACaja, irAPieza, otraPieza, useTienda, verDeZona, volverDeChacra } from "../tienda";
 import { TECLAS } from "../acciones";
 import { Tecla } from "./Accion";
-import { ACCION, COLOR } from "./Huerto";
-import { Cerrar, Flecha, Gotas, Persona } from "./iconos";
+import { Canasta, Cerrar, Flecha, Gota, Gotas, Persona, Semillas } from "./iconos";
+
+/** Color de lo que se cosecha: distingue los sobres de semilla de un vistazo. */
+const COLOR: Record<Cultivo, string> = {
+  papa: "#a8527a",
+  maiz: "#4a2150",
+  quinua: "#d1495b",
+  aji: "#f2a20c",
+  camote: "#c4643a",
+  olluco: "#e8b820",
+  yuca: "#8a5a34",
+  pina: "#d99a16",
+};
+const ACCION: Partial<Record<Etapa, [string, () => ReactNode]>> = {
+  hoyo: ["Sembrar aquí", Semillas],
+  semilla: ["Regar lo sembrado", Gota],
+  sed: ["Regar", Gota],
+  madura: ["Cosechar", Canasta],
+};
 
 /** El fundido al pasar detrás del mostrador y al volver. A las zonas se va caminando, sin él. */
 export function Velo() {

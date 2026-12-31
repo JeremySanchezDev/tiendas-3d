@@ -61,6 +61,14 @@
       a:is(:hover, :focus-visible) .foto img {
         scale: 1.04;
       }
+      @media (prefers-reduced-motion: reduce) {
+        img {
+          transition: none;
+        }
+        a:is(:hover, :focus-visible) .foto img {
+          scale: none;
+        }
+      }
       .texto {
         padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) max(1.75rem, env(safe-area-inset-bottom));
       }

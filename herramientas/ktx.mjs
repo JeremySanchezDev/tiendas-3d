@@ -48,7 +48,7 @@ export async function ktx({ e, s, modo, lado, alto, mip = true, calidad = 190, r
   return r.length;
 }
 const yo = fileURLToPath(import.meta.url);
-if (process.argv[1] === yo) {
+if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === path.resolve(yo).toLowerCase()) {
   if (process.send) {
     process.on("message", async (t) => {
       const a = Date.now();

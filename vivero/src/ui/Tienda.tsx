@@ -1,8 +1,9 @@
 import { tierra, tierraDe } from "../datos/chacra";
 import { CULTIVOS } from "../huerto/parcela";
 import { type CSSProperties, Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { cuantos, soles, total, unidades } from "@motor/dinero";
-import type { Palanca } from "@motor/entrada";
+import { moverPalanca } from "@motor/ui/palanca";
 import { huecoDe } from "@motor/recuadro";
 import { Corte, insistir, reabrir, sinRed } from "@motor/red";
 import { cuantasConoce, saber, SABERES } from "../datos/conocer";
@@ -28,8 +29,6 @@ import {
   dejarPista,
   elMundo,
   irACaja,
-  irAChacra,
-  irAlHuerto,
   COMPRA_PARA_COSECHAR,
   cosecharYo,
   llevarUno,
@@ -64,10 +63,9 @@ import { Charla, Globo } from "./Charla";
 import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
 import { PanelGuia } from "./Guia";
-import { Huerto } from "./Huerto";
 import { Marca, RaizQueCrece } from "./Marca";
 import { Mostrador } from "./Mostrador";
-import { Brote, Cerrar } from "./iconos";
+import { Cerrar } from "./iconos";
 import { Quedan, Retrato, useHay } from "./piezas";
 
 /** Quien escaneó un producto lo ve de inmediato: el 3D sigue cargando debajo. */
@@ -177,6 +175,7 @@ function PanelCosecha() {
     puerta = useTienda((s) => s.puerta),
     carro = useTienda((s) => s.carro),
     dentro = useTienda((s) => !!s.chacra),
+    plana = useTienda((s) => s.fase === "plana"),
     [estaba, setEstaba] = useState(false),
     /** la zona ante la que se abrió */ [zona, setZona] = useState(puerta),
     [vista, setVista] = useState(puerta ?? "costa"),
@@ -192,18 +191,20 @@ function PanelCosecha() {
   return (
     <Dialogo abierto={abierto} alCerrar={cerrarPanel} titulo={zona ? `Productos de la ${tierra(zona).nombre}` : "¿Qué quieres llevar?"} clase="media">
       <div className="elegir">
-        <div className="elegir-meta" data-lista={falta <= 0}>
-          <p role="status">
-            {falta > 0 ? (
-              <>
-                Suma <b>{soles(falta)}</b> y podrás cosecharlo tú
-              </>
-            ) : (
-              <b>Ya puedes cosecharlo tú</b>
-            )}
-          </p>
-          <progress max={COMPRA_PARA_COSECHAR} value={Math.min(llevo, COMPRA_PARA_COSECHAR)} aria-label="Compra para cosechar" />
-        </div>
+        {!plana && (
+          <div className="elegir-meta" data-lista={falta <= 0}>
+            <p role="status">
+              {falta > 0 ? (
+                <>
+                  Suma <b>{soles(falta)}</b> y podrás cosecharlo tú
+                </>
+              ) : (
+                <b>Ya puedes cosecharlo tú</b>
+              )}
+            </p>
+            <progress max={COMPRA_PARA_COSECHAR} value={Math.min(llevo, COMPRA_PARA_COSECHAR)} aria-label="Compra para cosechar" />
+          </div>
+        )}
         {!zona && (
           <div className="elegir-tierras" role="group" aria-label="Tierra">
             {(["costa", "sierra", "selva"] as const).map((t) => (
@@ -218,7 +219,7 @@ function PanelCosecha() {
           {(Object.keys(CULTIVOS) as (keyof typeof CULTIVOS)[])
             .filter((c) => tierraDe(c) === vista)
             .map((c) => (
-              <Oferta key={c} id={CULTIVOS[c].producto} nombre={CULTIVOS[c].nombre} alCosechar={falta <= 0 && !dentro ? () => cosecharYo(c) : undefined} />
+              <Oferta key={c} id={CULTIVOS[c].producto} nombre={CULTIVOS[c].nombre} alCosechar={!plana && falta <= 0 && !dentro ? () => cosecharYo(c) : undefined} />
             ))}
         </ul>
         {(Object.keys(USOS) as Uso[]).map((u) => {
@@ -271,14 +272,14 @@ function PedidoDeZona() {
 
 function Aviso() {
   const a = useTienda((s) => s.aviso),
-    enHuerto = useTienda((s) => !!s.huerto || !!s.chacra),
+    enChacra = useTienda((s) => !!s.chacra),
     [encima, setEncima] = useState(false);
   useEffect(() => {
-    if (!a || (encima && !enHuerto)) return;
+    if (!a || (encima && !enChacra)) return;
     const id = setTimeout(() => callar(a.n), a.accion ? 6000 : 4500);
     return () => clearTimeout(id);
-  }, [a, encima, enHuerto]);
-  if (enHuerto) return null; // ahí lo dice la bandeja
+  }, [a, encima, enChacra]);
+  if (enChacra) return null; // ahí lo dice la bandeja
   return (
     <div className="aviso" role="status" onPointerEnter={() => setEncima(true)} onPointerLeave={() => setEncima(false)}>
       {a && (
@@ -336,9 +337,7 @@ function Pie() {
       enCaja,
       yendoACaja,
       carro,
-      cercaHuerto,
       cerca,
-      huerto,
       chacra,
       mostrador,
       busca,
@@ -348,7 +347,29 @@ function Pie() {
       celular,
       revisa,
       miPedido,
-    } = useTienda(),
+    } = useTienda(
+      useShallow((s) => ({
+        fase: s.fase,
+        ficha: s.ficha,
+        nota: s.nota,
+        charla: s.charla,
+        junto: s.junto,
+        pista: s.pista,
+        enCaja: s.enCaja,
+        yendoACaja: s.yendoACaja,
+        carro: s.carro,
+        cerca: s.cerca,
+        chacra: s.chacra,
+        mostrador: s.mostrador,
+        busca: s.busca,
+        invita: s.invita,
+        cuaderno: s.cuaderno,
+        raton: s.raton,
+        celular: s.celular,
+        revisa: s.revisa,
+        miPedido: s.miPedido,
+      })),
+    ),
     mira = raton === "preso",
     listo = paraLlevar(useLibro(libro).ventas, miPedido),
     n = unidades(carro),
@@ -359,7 +380,7 @@ function Pie() {
     const id = setTimeout(() => useTienda.setState({ invita: false, pista: false }), 9000);
     return () => clearTimeout(id);
   }, [sugiere, invita]);
-  if (fase !== "lista" || ficha || nota || charla || huerto || chacra || mostrador || celular || revisa) return null;
+  if (fase !== "lista" || ficha || nota || charla || chacra || mostrador || celular || revisa) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -406,18 +427,6 @@ function Pie() {
         <p>Aquí se paga. Tu carretilla está vacía.</p>
         <button type="button" className="enlace" onClick={() => void atender()}>
           Atender yo la caja <TeclaE de="atender" />
-        </button>
-      </div>
-    );
-  if (cercaHuerto)
-    return (
-      <div className="pie accion">
-        <button type="button" className="principal" onClick={irAlHuerto}>
-          <Brote />
-          Trabajar la tierra
-        </button>
-        <button type="button" className="secundario" onClick={() => void irAChacra()}>
-          Ir a la chacra
         </button>
       </div>
     );
@@ -557,25 +566,14 @@ function Vivero() {
     desde = useTienda((s) => s.desde),
     [yaMiro, setYaMiro] = useState(false),
     /* lo que se toca con el cursor lo recupera mientras está abierto */
-    pide = useTienda((s) => !!(s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.mostrador || s.enAjustes || (s.celular && s.celular !== "camara" && !s.revisa) || s.revisa?.paso === "pago")),
+    pide = useTienda((s) => !!(s.panel || s.ficha || s.nota || s.pieza || s.charla || s.mostrador || s.enAjustes || (s.celular && s.celular !== "camara" && !s.revisa) || s.revisa?.paso === "pago")),
     apunta = useTienda((s) => s.celular === "camara");
   useEffect(() => {
     let vivo = true,
       quita = (): void => undefined;
     const lienzo = document.createElement("canvas");
     caja.current!.append(lienzo);
-    /** La palanca sigue al dedo en cada movimiento: se mueve directo, sin pasar por React. */
-    const palanca = (p: Palanca | null): void => {
-      const e = aro.current;
-      if (!e) return;
-      e.dataset.abierta = String(!!p);
-      if (!p) return;
-      const x = p.x - p.x0,
-        y = p.y - p.y0,
-        r = Math.max(1, Math.hypot(x, y) / 44);
-      e.style.transform = `translate(${p.x0}px, ${p.y0}px)`;
-      (e.firstElementChild as HTMLElement).style.transform = `translate(${x / r}px, ${y / r}px)`;
-    };
+    const palanca = (p: Parameters<typeof moverPalanca>[1]): void => moverPalanca(aro.current, p);
     (async () => {
       const { Mundo } = await insistir(() => import("../escena/mundo"), [600]);
       if (!vivo) return;
@@ -649,7 +647,6 @@ function Vivero() {
         <i />
       </div>
       <Ficha />
-      <Huerto />
       <Chacra />
       <NotaChacra />
       <Mostrador />

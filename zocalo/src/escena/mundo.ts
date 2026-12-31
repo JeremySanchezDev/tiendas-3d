@@ -20,7 +20,9 @@ import {
 } from "three";
 import PESOS from "virtual:pesos";
 import { Aparcado } from "@motor/aparcado";
-import { Bucle } from "@motor/bucle";
+import { CuerpoPropio } from "@motor/avatar";
+import { Bucle, type Estadisticas, estadisticasDe } from "@motor/bucle";
+import { CachePaquetes } from "@motor/cache";
 import { Descarga } from "@motor/descarga";
 import { Llevar } from "@motor/llevar";
 import { placaBajo } from "@motor/etiquetas";
@@ -39,12 +41,12 @@ import { VistaLejos } from "@motor/lejos";
 import { Clientela } from "@motor/clientela";
 import { Gente } from "@motor/gente";
 import type { Compra } from "@motor/ventas/compra";
-import { Persona } from "@motor/persona";
+import type { Persona } from "@motor/persona";
 import { Propio } from "@motor/propio";
 import type { Visitante } from "@motor/vecinos";
 import { matriz } from "@motor/lote";
 import { materialPieza, reloj, viva } from "@motor/materiales";
-import { abrirPaquete, type Malla } from "@motor/paquete";
+import type { Malla } from "@motor/paquete";
 import { Rejilla } from "@motor/ruta";
 import { Selector } from "@motor/seleccion";
 import { hacia, lim, mezcla, suave } from "@motor/suave";
@@ -152,17 +154,7 @@ export interface Opciones {
   recursos: string;
   carro: readonly Linea[];
 }
-export interface Estadisticas {
-  fps: number;
-  /** es el navegador quien no deja pasar de ahí */ tope: boolean;
-  ms: number;
-  cpu: number;
-  llamadas: number;
-  triangulos: number;
-  ancho: number;
-  alto: number;
-  perfil: string;
-}
+export type { Estadisticas };
 /** Texturas propias de la pieza elegida: se bajan al ir hacia ella y se sueltan al cerrar la ficha. */
 interface Cerca {
   producto: string;
@@ -241,11 +233,14 @@ export class Mundo {
   private ruedan = false;
   private golpeT = 0;
   private readonly vista = new VistaLejos(aire, topes(), PERSONA);
-  private persona: Persona | null = null;
+  private readonly cuerpo: CuerpoPropio;
+  private get persona(): Persona | null {
+    return this.cuerpo.persona;
+  }
+  private get sombraLejos(): SombraViva | null {
+    return this.cuerpo.sombra;
+  }
   private readonly propio = new Propio();
-  private trae: Promise<Persona | null> | null = null;
-  private archivos: Promise<[Map<string, Malla>, Texture, Texture, Map<string, Malla>, Texture, Texture]> | null = null;
-  private sombraLejos: SombraViva | null = null;
   private readonly muestras = new Map<string, Unidad>();
   private vivo = true;
   /** lo que dejan los clientes, mientras quien visita atiende la caja */ private mostrador: Mostrador | null = null;
@@ -257,7 +252,7 @@ export class Mundo {
   private despues: (() => void) | null = null;
   private readonly vacias = new Set<number>();
   private hueco: Hueco = { x: 0, y: 0, ancho: innerWidth, alto: innerHeight };
-  private readonly detalle = new Map<string, Promise<Map<string, Malla>>>();
+  private readonly detalle: CachePaquetes;
   private readonly luces = { value: 0 };
   private materialVitrina!: MeshStandardMaterial;
   /** el mismo, con las texturas propias de la pieza */ private materialCerca!: MeshStandardMaterial;
@@ -307,6 +302,8 @@ export class Mundo {
     private readonly av: Avisos,
   ) {
     this.etapa = new Etapa(lienzo, op.nivel, op.recursos);
+    this.cuerpo = new CuerpoPropio(this.etapa, op.recursos, plano.sol, this.moviles);
+    this.detalle = new CachePaquetes(`${op.recursos}detalle/`, 14);
     this.texturas = new TexturasCerca(this.etapa.r, this.etapa.perfil.aniso);
     this.jugador = new Jugador(this.suelo, this.rejilla, {
       x: plano.inicio.x,
@@ -540,78 +537,25 @@ export class Mundo {
     this.carro.sucia = true;
   }
   /** Los archivos de la persona. En computadora vienen con lo demás; en celular, solo al pedir la vista. */
-  private bajarPersona(baja?: Descarga): NonNullable<typeof this.archivos> {
-    const e = this.etapa,
-      t = (n: string, color: boolean): Promise<Texture> => e.textura(n, { color }, baja?.de(e.archivo(n)));
-    return (this.archivos ??= Promise.all([
-      abrirPaquete(`${this.op.recursos}persona.bin`, baja?.de("persona.bin")),
-      t("persona_albedo", true),
-      t("persona_nra", false),
-      abrirPaquete(`${this.op.recursos}manos.bin`, baja?.de("manos.bin")),
-      t("manos_albedo", true),
-      t("manos_nra", false),
-    ]).catch((x: unknown) => {
-      this.archivos = null;
-      throw x;
-    }));
+  private bajarPersona(baja?: Descarga): ReturnType<CuerpoPropio["bajar"]> {
+    return this.cuerpo.bajar(baja);
   }
   private traerPersona(): Promise<Persona | null> {
-    return (this.trae ??= (async () => {
-      const e = this.etapa,
-        r = e.r;
-      try {
-        const [m, map, nra, manos, piel, poros] = await this.bajarPersona();
-        if (!this.vivo) return null;
-        const p = new Persona(m.get("persona")!, map, nra),
-          j = this.jugador;
-        p.ponerManos(manos.get("manos")!, piel, poros);
-        p.alPisar = (f) => this.sonido.paso(f);
-        for (const x of [map, nra, piel, poros]) {
-          await siguiente();
-          r.initTexture(x);
-        }
-        p.colocar(j.p.x, j.p.z, j.cuerpo);
-        for (const mat of p.materiales) {
-          p.malla.material = mat;
-          try {
-            await r.compileAsync(p.grupo, e.camara, e.escena);
-          } catch {
-            /* se compilará al usarla */
-          }
-        }
-        if (!this.vivo) {
-          p.destruir();
-          return null;
-        }
-        this.sombraLejos = new SombraViva(new Vector3(...plano.sol), 1.5, e.perfil.ligera ? 768 : 1152);
-        this.moviles.add(p.grupo);
-        for (const mat of p.materiales) {
-          p.malla.material = mat;
-          await siguiente();
-          e.ensayar(e.escena);
-        }
-        await siguiente();
-        p.enSombra(true);
-        this.sombraLejos.dibujar(r, this.moviles, j.p.x, 0.72, j.p.z);
-        p.enSombra(false);
-        p.grupo.visible = false;
+    return this.cuerpo.traer({
+      vivo: () => this.vivo,
+      pose: () => ({ x: this.jugador.p.x, z: this.jugador.p.z, cuerpo: this.jugador.cuerpo }),
+      alPisar: (f) => this.sonido.paso(f),
+      alListo: () => {
         this.carro.sucia = true;
-        this.persona = p;
-        e.aligerar();
-        return p;
-      } catch (x) {
-        console.warn("Sin tercera persona:", x);
-        this.trae = null;
-        return null;
-      }
-    })());
+      },
+    });
   }
   /** Cambia entre mirar con los ojos de la persona y seguirla desde atrás. */
-  async verLejos(si: boolean, deGolpe = false): Promise<void> {
+  async verLejos(si: boolean, deGolpe = false): Promise<boolean> {
     if (si && !this.persona) {
       this.av.vista(false, true);
       await this.traerPersona();
-      if (!this.vivo) return;
+      if (!this.vivo) return false;
     }
     const v = si && !!this.persona;
     if (v && !this.vista.visible) this.persona!.colocar(...this.parado(), this.jugador.cuerpo);
@@ -619,6 +563,7 @@ export class Mundo {
     if (deGolpe && v) this.vista.t = 1;
     this.firma = "";
     this.av.vista(v, false);
+    return v;
   }
   /** Con menos movimiento se llega de un salto. */
   calmar(si: boolean): void {
@@ -735,24 +680,7 @@ export class Mundo {
   }
   /** Modelo de cerca: se baja al elegir la pieza (o al llevarla a la mesa) y se guardan los últimos. */
   private deCerca(id: string): Promise<Map<string, Malla>> {
-    const ya = this.detalle.get(id);
-    if (ya) return ya;
-    const p = abrirPaquete(`${this.op.recursos}detalle/${id}.bin`);
-    this.detalle.set(id, p);
-    p.catch(() => this.detalle.delete(id));
-    if (this.detalle.size > 14)
-      for (const [k, v] of this.detalle) {
-        if (this.detalle.size <= 14) break;
-        if (k === id || k === this.ficha?.unidad.producto || this.mesa?.usa(k)) continue;
-        this.detalle.delete(k);
-        v.then(
-          (m) => {
-            for (const x of m.values()) x.geo.dispose();
-          },
-          () => undefined,
-        );
-      }
-    return p;
+    return this.detalle.cargar(id, (k) => k === this.ficha?.unidad.producto || !!this.mesa?.usa(k));
   }
   /** Se adelanta mientras la persona camina: modelo y texturas de cerca. */
   private preparar(id: string): Cerca {
@@ -1418,6 +1346,7 @@ export class Mundo {
         this.quitarDeEstante(a.unidad);
         this.vacias.add(a.unidad.id);
       },
+      devuelve: (a) => this.ponerEnEstante(a.unidad),
       quiere: (q, D) => {
         const c = g.vecinos.local.caja.cliente!,
           id = this.av.quiere(
@@ -1816,7 +1745,7 @@ export class Mundo {
     c.updateMatrixWorld();
     this.acostumbrar(dt);
     const arma = h.paso(dt, c);
-    if (this.taller.cubo) this.taller.cubo.rotation.y += dt * 0.35;
+    if (this.taller.cubo && !this.op.quieto) this.taller.cubo.rotation.y += dt * 0.35;
     let cambio = this.carro.paso(dt, this.llevar.lo) || arma;
     this.fijarCarro(cambio);
     if (this.seguir(dt)) cambio = true;
@@ -2060,26 +1989,7 @@ export class Mundo {
     return _v.z < 1 && Math.abs(_v.x) < 1.4 && Math.abs(_v.y) < 1.4;
   }
   estadisticas(): Estadisticas {
-    const b = this.bucle,
-      n = Math.min(b.n, 120),
-      i = this.etapa.r.info.render;
-    let s = 0,
-      c = 0;
-    for (let k = 1; k <= n; k++) {
-      s += b.ms[(b.n - k) % 240]!;
-      c += b.cpu[(b.n - k) % 240]!;
-    }
-    return {
-      fps: n ? (1000 * n) / s : 0,
-      tope: this.etapa.regulador.impuesto > 0,
-      ms: n ? s / n : 0,
-      cpu: n ? c / n : 0,
-      llamadas: i.calls,
-      triangulos: i.triangles,
-      ancho: this.lienzo.width,
-      alto: this.lienzo.height,
-      perfil: this.etapa.perfil.nombre,
-    };
+    return estadisticasDe(this.bucle, this.etapa, this.lienzo);
   }
   destruir(): void {
     this.vivo = false;
@@ -2094,9 +2004,20 @@ export class Mundo {
     this.vitrina?.destruir();
     this.sombraViva?.destruir();
     this.sombraGrande?.destruir();
-    this.sombraLejos?.destruir();
-    this.persona?.destruir();
+    this.cuerpo.destruir();
     this.gente?.destruir();
+    this.mostrador?.vaciar();
+    this.materialVitrina?.dispose();
+    this.materialCerca?.dispose();
+    for (const [a, b] of this.deLejos) {
+      a.dispose();
+      b.dispose();
+    }
+    this.deLejos.length = 0;
+    this.aro?.geometry.dispose();
+    (this.aro?.material as Material | undefined)?.dispose();
+    (this.marca?.material as Material | undefined)?.dispose();
+    this.detalle.destruir();
     this.taller?.destruir();
     this.etapa.destruir();
   }

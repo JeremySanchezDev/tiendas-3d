@@ -22,17 +22,23 @@ export class LibroLocal implements Libro {
   private readonly oyen = new Set<() => void>();
   /** Se llama en el mismo instante en que algo queda guardado: la orden cumplida, o null si cambió todo el libro. */
   alGuardar: ((o: Orden | null) => void) | null = null;
+  private readonly alCambio: (e: StorageEvent) => void;
   constructor(
     readonly llave: string,
     articulos: readonly Articulo[],
     private readonly reloj: () => number = Date.now,
   ) {
     this.catalogo = new Map(articulos.map((a) => [a.id, a]));
-    globalThis.addEventListener?.("storage", (e) => {
+    this.alCambio = (e) => {
       if (e.key !== this.llave && e.key !== null) return;
       this.d = null;
       this.avisa();
-    });
+    };
+    globalThis.addEventListener?.("storage", this.alCambio);
+  }
+  destruir(): void {
+    globalThis.removeEventListener?.("storage", this.alCambio);
+    this.oyen.clear();
   }
   private avisa(): void {
     for (const f of this.oyen) f();

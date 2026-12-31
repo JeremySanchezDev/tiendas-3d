@@ -118,7 +118,8 @@ export function empacar(mallas, salida) {
         a[i & 1] = Math.min(a[i & 1], m.T[i]);
         b[i & 1] = Math.max(b[i & 1], m.T[i]);
       }
-      if (a[0] < -1e-6 || a[1] < -1e-6 || b[0] > 1 + 1e-6 || b[1] > 1 + 1e-6) uvT = [...a, b[0] - a[0], b[1] - a[1]];
+      if (a[0] < -1e-6 || a[1] < -1e-6 || b[0] > 1 + 1e-6 || b[1] > 1 + 1e-6)
+        uvT = [...a, b[0] - a[0] || 1, b[1] - a[1] || 1];
     }
     const V = new Uint8Array(n * R),
       D = new DataView(V.buffer); // pos 8 | nor 4 | uv 4 | uv2 4 | col 4 | flex 4 | relleno 4 | viva 8 | hueso 4 | peso 4 | gestos 4 c/u

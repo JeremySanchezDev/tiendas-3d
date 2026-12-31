@@ -96,8 +96,15 @@ export const sinPresentarse = (t: string, soy: string, pregunta: string): string
   const resto = t.startsWith(soy) ? t.slice(soy.length).trim() : t;
   return resto || t;
 };
-const plazo = <T>(p: Promise<T>, ms: number): Promise<T> =>
-  Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("tarda")), ms))]);
+const plazo = <T>(p: Promise<T>, ms: number): Promise<T> => {
+  let reloj: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    p,
+    new Promise<T>((_, no) => {
+      reloj = setTimeout(() => no(new Error("tarda")), ms);
+    }),
+  ]).finally(() => clearTimeout(reloj));
+};
 
 const frase = (x: unknown): string => (typeof x === "string" ? x.trim().slice(0, LARGO) : "");
 export default {
@@ -107,6 +114,7 @@ export default {
       cabeza: Record<string, string> = {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
         vary: "origin",
         ...(vale && {
           "access-control-allow-origin": origen,
@@ -128,7 +136,8 @@ export default {
     } catch {
       return di(400, { error: "formato" });
     }
-    const tienda = ANTES[String(c.tienda)] ?? String(c.tienda),
+    const cruda = String(c.tienda),
+      tienda = Object.hasOwn(ANTES, cruda) ? ANTES[cruda]! : cruda,
       T = Object.hasOwn(TIENDAS, tienda) ? TIENDAS[tienda]! : null,
       voz = T && Object.hasOwn(T.voces, String(c.quien)) ? T.voces[String(c.quien)]! : null,
       pregunta = frase(c.pregunta),

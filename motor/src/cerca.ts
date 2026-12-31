@@ -61,10 +61,11 @@ export class TexturasCerca {
       fallo: Error | null = null,
       avisar = (): void => undefined;
     const dar = (f: Franja): void => {
-      cola.push(f);
-      avisar();
-    };
-    const fuente = this.leer(archivo, dar).then(
+        cola.push(f);
+        avisar();
+      },
+      { listo: fuente, cancelar } = this.leer(archivo, dar, vale);
+    fuente.then(
       () => {
         fin = true;
         avisar();
@@ -87,6 +88,7 @@ export class TexturasCerca {
           continue;
         }
         if (!vale()) {
+          cancelar();
           t?.dispose();
           return null;
         }
@@ -99,12 +101,14 @@ export class TexturasCerca {
       }
       await fuente;
       if (!t || !vale()) {
+        cancelar();
         t?.dispose();
         return null;
       }
       const lista = t;
       return { t: lista, liberar: () => lista.dispose() };
     } catch (x) {
+      cancelar();
       t?.dispose();
       throw x;
     }
@@ -122,7 +126,12 @@ export class TexturasCerca {
     this.r.initTexture(t);
     return t;
   }
-  private leer(archivo: Blob, dar: (f: Franja) => void): Promise<void> {
+  private leer(
+    archivo: Blob,
+    dar: (f: Franja) => void,
+    vale: () => boolean,
+  ): { listo: Promise<void>; cancelar(): void } {
+    let cancelado = false;
     // sin obrero (navegadores viejos), lo mismo pero cediendo el paso en cada franja
     const aqui = (): Promise<void> =>
       franjas(
@@ -137,11 +146,20 @@ export class TexturasCerca {
           dar(f);
           await cuadro();
         },
+        () => !cancelado && vale(),
       );
-    if (this.sinObrero || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return aqui();
-    return new Promise<void>((bien, mal) => {
-      const o = this.llamar(),
-        id = ++this.n;
+    if (this.sinObrero || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined")
+      return {
+        listo: aqui(),
+        cancelar: () => {
+          cancelado = true;
+        },
+      };
+    const o = this.llamar(),
+      id = ++this.n;
+    let resolver: (() => void) | null = null;
+    const listo = new Promise<void>((bien, mal) => {
+      resolver = bien;
       let dio = false;
       this.esperan.set(id, (a) => {
         if (a.franja) {
@@ -159,6 +177,17 @@ export class TexturasCerca {
       });
       o.postMessage({ id, archivo });
     });
+    return {
+      listo,
+      cancelar: () => {
+        if (cancelado) return;
+        cancelado = true;
+        if (this.esperan.delete(id)) {
+          this.obrero?.postMessage({ cancelar: id });
+          resolver?.();
+        }
+      },
+    };
   }
   private llamar(): Worker {
     if (this.obrero) return this.obrero;
@@ -166,6 +195,8 @@ export class TexturasCerca {
     o.onmessage = (e: MessageEvent<Aviso>) => this.esperan.get(e.data.id)?.(e.data);
     o.onerror = () => {
       this.sinObrero = true;
+      o.terminate();
+      if (this.obrero === o) this.obrero = null;
       for (const [id, f] of [...this.esperan]) f({ id, error: "El obrero no arrancó" });
     };
     return o;

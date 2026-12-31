@@ -128,16 +128,27 @@ export class Etapa {
     nivel: Nivel,
     private readonly recursos: string,
   ) {
-    const prueba = lienzo.getContext("webgl2", {
-      antialias: elegirPerfil(nivel).antialias,
-      alpha: false,
-      stencil: false,
-      depth: true,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: false,
-    });
+    // se consulta el nombre de la gráfica en un lienzo de 1 × 1 para decidir antialias antes de abrir el definitivo
+    const sonda = document.createElement("canvas");
+    sonda.width = sonda.height = 1;
+    const glSonda = sonda.getContext("webgl2"),
+      tarjetaSonda = glSonda ? nombreTarjeta(glSonda) : "";
+    glSonda?.getExtension("WEBGL_lose_context")?.loseContext();
+    const preliminar = elegirPerfil(
+        nivel,
+        /swiftshader|llvmpipe|basic render|software/i.test(tarjetaSonda),
+        graficaCorta(tarjetaSonda),
+      ),
+      prueba = lienzo.getContext("webgl2", {
+        antialias: preliminar.antialias,
+        alpha: false,
+        stencil: false,
+        depth: true,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false,
+      });
     if (!prueba) throw new Error("Sin WebGL 2");
-    const tarjeta = nombreTarjeta(prueba);
+    const tarjeta = tarjetaSonda || nombreTarjeta(prueba);
     this.perfil = elegirPerfil(nivel, /swiftshader|llvmpipe|basic render|software/i.test(tarjeta), graficaCorta(tarjeta));
     ponerEfectos({ equipo: this.perfil.nombre !== "baja" });
     conDirect3D(/direct3d/i.test(tarjeta));

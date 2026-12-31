@@ -50,9 +50,17 @@ const ENVIO = /^[\w-]{8,40}$/,
   MOVIMIENTOS = 600,
   TANDA = 20,
   PESO = 400_000,
+  /** tope razonable en soles para evitar desbordamientos de entero de 64 bits en SQLite */ MAX_IMPORTE = 1_000_000,
+  /** año 2100 en ms */ MAX_CUANDO = 4_102_444_800_000,
   /** por cada versión, sitio para estos movimientos */ HUECO = 1000,
   MOTIVOS: readonly Motivo[] = ["venta", "anulacion", "compra", "cosecha", "merma"];
 const cent = (s: number): number => Math.round(s * 100);
+const montoValido = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= MAX_IMPORTE;
+const fechaValida = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= MAX_CUANDO;
+const esConflictoVersion = (x: unknown): boolean => {
+  const m = String((x as Error)?.message);
+  return /not null/i.test(m) && /version/i.test(m);
+};
 const texto = (x: unknown, largo: number): string => String(x ?? "").slice(0, largo);
 const cosa = (x: unknown): Record<string, unknown> =>
   x && typeof x === "object" ? (x as Record<string, unknown>) : Object.create(null);
@@ -106,7 +114,7 @@ export function ordenDe(x: unknown): Orden | null {
       pago: forma,
       ...(Number(p.envio) > 0 && Number(p.envio) < 1000 ? { envio: Number(p.envio) } : {}),
       ...(p.detalle ? { detalle: texto(p.detalle, 60) } : {}),
-      ...(Number.isFinite(p.recibido) ? { recibido: Number(p.recibido) } : {}),
+      ...(montoValido(p.recibido) ? { recibido: p.recibido } : {}),
       ...(p.domicilio === true || p.destino ? { domicilio: true } : {}),
     },
   };
@@ -124,15 +132,18 @@ function libroDe(crudo: string, C: ReadonlyMap<string, Articulo>): Datos | null 
         const vale =
           /^[MR]\d{4}-[A-Z]{3}$/.test(v.numero) &&
           !vistos.has(v.numero) &&
+          fechaValida(v.cuando) &&
           v.renglones.length <= 60 &&
-          v.renglones.every((r) => Number.isFinite(r.precio) && r.precio >= 0) &&
-          v.total >= 0;
+          v.renglones.every((r) => montoValido(r.precio)) &&
+          montoValido(v.total) &&
+          (v.envio === undefined || montoValido(v.envio)) &&
+          (v.recibido === undefined || montoValido(v.recibido));
         vistos.add(v.numero);
         return vale;
       })
       .slice(0, VENTAS),
     movimientos: d.movimientos
-      .filter((m) => Number.isFinite(m.cuando) && Number.isInteger(m.n) && m.n !== 0 && MOTIVOS.includes(m.motivo))
+      .filter((m) => fechaValida(m.cuando) && Number.isInteger(m.n) && m.n !== 0 && Math.abs(m.n) <= 999 && MOTIVOS.includes(m.motivo))
       .slice(0, MOVIMIENTOS),
   };
 }
@@ -285,39 +296,51 @@ export class Cajas {
       ...Object.fromEntries((S.results as { producto: string; quedan: number }[]).map((x) => [x.producto, x.quedan])),
     };
   }
-  private busca(h: string): Promise<{ id: number; version: number } | null> {
-    return this.b.prepare("SELECT id, version FROM cajas WHERE huella = ?1").bind(h).first();
+  private busca(h: string): Promise<{ id: number; version: number; usada: number } | null> {
+    return this.b.prepare("SELECT id, version, usada FROM cajas WHERE huella = ?1").bind(h).first();
   }
   /** Crea la caja con ese libro, o cambia por él todo lo que tenía. */
   async poner(clave: string, crudo: string): Promise<{ version: number } | null> {
     const d = libroDe(crudo, this.catalogo);
     if (!d) return null;
     const h = await huella(clave),
-      ya = await this.busca(h),
-      ahora = this.reloj();
-    let caja = ya?.id;
-    const version = (ya?.version ?? 0) + 1;
-    if (caja === undefined)
-      caja = (await this.b
-        .prepare("INSERT INTO cajas (huella, version, creada, usada, vitrina) VALUES (?1, 0, ?2, ?2, ?3) RETURNING id")
-        .bind(h, ahora, await huella(await claveDeClientes(clave)))
-        .first<{ id: number }>())!.id;
-    const borra = ["existencias", "ventas", "movimientos", "cumplidas"].map((t) =>
-      this.b.prepare(`DELETE FROM ${t} WHERE caja = ?1`).bind(caja),
-    );
-    await this.b.batch([
-      this.sube(caja, version - 1, ahora),
-      ...(ya ? borra : []),
-      escribe.stock(
-        this.b,
-        caja,
-        Object.entries(d.stock).map(([id, n]) => ({ id, n })),
-      ),
-      escribe.ventas(this.b, caja, d.ventas),
-      escribe.renglones(this.b, caja, d.ventas),
-      escribe.movimientos(this.b, caja, version, d.movimientos),
-    ]);
-    return { version };
+      hv = await huella(await claveDeClientes(clave));
+    for (let intento = 0; ; intento++) {
+      const ahora = this.reloj();
+      let ya = await this.busca(h);
+      if (!ya) {
+        await this.b
+          .prepare(
+            "INSERT OR IGNORE INTO cajas (huella, version, creada, usada, vitrina) VALUES (?1, 0, ?2, ?2, ?3)",
+          )
+          .bind(h, ahora, hv)
+          .all();
+        ya = await this.busca(h);
+      }
+      if (!ya) throw new Error("No se pudo crear la caja.");
+      const caja = ya.id,
+        version = ya.version + 1,
+        borra = ["existencias", "ventas", "movimientos", "cumplidas"].map((t) =>
+          this.b.prepare(`DELETE FROM ${t} WHERE caja = ?1`).bind(caja),
+        );
+      try {
+        await this.b.batch([
+          this.sube(caja, ya.version, ahora),
+          ...(ya.version ? borra : []),
+          escribe.stock(
+            this.b,
+            caja,
+            Object.entries(d.stock).map(([id, n]) => ({ id, n })),
+          ),
+          escribe.ventas(this.b, caja, d.ventas),
+          escribe.renglones(this.b, caja, d.ventas),
+          escribe.movimientos(this.b, caja, version, d.movimientos),
+        ]);
+        return { version };
+      } catch (x) {
+        if (intento >= 3 || !esConflictoVersion(x)) throw x;
+      }
+    }
   }
   /** Pasa a la versión siguiente solo si nadie se adelantó: si no, version queda nula, la base la rechaza y no se escribe nada de la tanda. */
   private sube(caja: number, desde: number, ahora: number): Consulta {
@@ -325,10 +348,17 @@ export class Cajas {
       .prepare("UPDATE cajas SET version = CASE WHEN version = ?2 THEN version + 1 END, usada = ?3 WHERE id = ?1")
       .bind(caja, desde, ahora);
   }
+  /** Actualiza la última lectura solo si pasó más de un día, para no gastar escrituras en cada consulta ni perder cajas de solo lectura. */
+  private async tocar(c: { id: number; usada: number }): Promise<void> {
+    const ahora = this.reloj();
+    if (ahora - c.usada < DIA) return;
+    await this.b.prepare("UPDATE cajas SET usada = ?2 WHERE id = ?1 AND usada < ?2").bind(c.id, ahora).all();
+  }
   /** El libro entero, o solo la versión si quien pregunta ya tiene la última. */
   async ver(clave: string, desde = -1): Promise<{ version: number; datos?: Datos } | null> {
     const c = await this.busca(await huella(clave));
     if (!c?.version) return null; // 0: se cortó antes de guardar lo primero
+    await this.tocar(c);
     if (c.version === desde) return { version: c.version };
     // la versión se lee en la misma transacción que los datos: siempre corresponden
     const [K, S, V, R, M] = await this.b.batch([
@@ -383,7 +413,7 @@ export class Cajas {
         return await this.tanda(c, E, deCliente);
       } catch (x) {
         // otro equipo escribió en medio: se vuelve a leer y se intenta con lo que quedó
-        if (intento >= 3 || !/constraint/i.test(String((x as Error)?.message))) throw x;
+        if (intento >= 3 || !esConflictoVersion(x)) throw x;
       }
     }
   }
@@ -460,12 +490,12 @@ export class Cajas {
       ...(cambian.length ? [escribe.ventas(this.b, c.id, cambian)] : []),
       ...(nuevas.length ? [escribe.renglones(this.b, c.id, nuevas)] : []),
       ...(d.movimientos.length ? [escribe.movimientos(this.b, c.id, version, d.movimientos)] : []),
-      ...(version % 50 ? [] : this.recorta(c.id, version)),
+      ...(version % 50 ? [] : this.recorta(c.id)),
     ]);
     return { version, rechazadas, ventas: d.ventas };
   }
   /** De vez en cuando, lo más antiguo se va: aquí caben las cajas de todos. */
-  private recorta(caja: number, version: number): Consulta[] {
+  private recorta(caja: number): Consulta[] {
     return [
       this.b
         .prepare(
@@ -474,8 +504,11 @@ export class Cajas {
         )
         .bind(caja),
       this.b
-        .prepare("DELETE FROM movimientos WHERE caja = ?1 AND orden < ?2")
-        .bind(caja, (version - MOVIMIENTOS) * HUECO),
+        .prepare(
+          `DELETE FROM movimientos WHERE caja = ?1 AND orden NOT IN
+           (SELECT orden FROM movimientos WHERE caja = ?1 ORDER BY orden DESC LIMIT ${MOVIMIENTOS})`,
+        )
+        .bind(caja),
       this.b.prepare("DELETE FROM cumplidas WHERE caja = ?1 AND cuando < ?2").bind(caja, this.reloj() - 31 * DIA),
     ];
   }
@@ -490,8 +523,8 @@ export class Cajas {
       .all();
     return { vitrina };
   }
-  private deVitrina(h: string): Promise<{ id: number; version: number } | null> {
-    return this.b.prepare("SELECT id, version FROM cajas WHERE vitrina = ?1").bind(h).first();
+  private deVitrina(h: string): Promise<{ id: number; version: number; usada: number } | null> {
+    return this.b.prepare("SELECT id, version, usada FROM cajas WHERE vitrina = ?1").bind(h).first();
   }
   /** Lo que ve un cliente: cuánto queda, y cómo van los pedidos cuyo número conoce. Nada de lo que se vendió. */
   async mirar(
@@ -501,6 +534,7 @@ export class Cajas {
   ): Promise<{ version: number; stock?: Record<string, number>; pedidos?: Paso[] } | null> {
     const c = await this.deVitrina(await huella(vitrina));
     if (!c?.version) return null;
+    await this.tocar(c);
     if (c.version === desde) return { version: c.version };
     const [K, S, V] = await this.b.batch([
       this.b.prepare("SELECT version FROM cajas WHERE id = ?1").bind(c.id),
@@ -536,16 +570,20 @@ export class Cajas {
     if (!x) return null;
     const [no] = x.rechazadas;
     if (no) return no.falta === REPETIDO ? { falta: no.falta, repetido: true } : { falta: no.falta };
-    return { venta: x.ventas.find((v) => v.numero === pedido.numero)! };
+    const venta = x.ventas.find((v) => v.numero === pedido.numero);
+    if (!venta) return { falta: "Ese envío ya se usó con otro pedido." };
+    return { venta };
   }
   async borrar(clave: string): Promise<void> {
     await this.b.batch([this.b.prepare("DELETE FROM cajas WHERE huella = ?1").bind(await huella(clave))]);
   }
   async olvidar(tope = CAJAS): Promise<void> {
     await this.b.batch([
-      /* de a pocas: borrar una caja también gasta escrituras del día */
+      /* de a pocas: borrar una caja también gasta escrituras del día; se van primero las que nunca registraron movimientos */
       this.b
-        .prepare("DELETE FROM cajas WHERE id IN (SELECT id FROM cajas ORDER BY usada DESC, id DESC LIMIT 50 OFFSET ?1)")
+        .prepare(
+          "DELETE FROM cajas WHERE id IN (SELECT id FROM cajas ORDER BY (version > 1) DESC, usada DESC, id DESC LIMIT 50 OFFSET ?1)",
+        )
         .bind(tope),
       this.b
         .prepare("DELETE FROM cajas WHERE id IN (SELECT id FROM cajas WHERE usada < ?1 LIMIT 300)")

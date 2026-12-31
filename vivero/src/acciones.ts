@@ -35,7 +35,7 @@ export interface PorRecoger {
 }
 type Mirada = Pick<
   Estado,
-  | "fase" | "panel" | "ficha" | "nota" | "pieza" | "charla" | "huerto" | "chacra" | "mostrador" | "viaje"
+  | "fase" | "panel" | "ficha" | "nota" | "pieza" | "charla" | "chacra" | "mostrador" | "viaje"
   | "celular" | "revisa" | "miPedido"
   | "raton" | "senalada" | "carro" | "enCaja" | "yendoACaja" | "puerta" | "busca" | "junto" | "cerca" | "invita" | "lleva"
 >;
@@ -66,7 +66,7 @@ const hablar = (con: IdPersona): Accion => ({ orden: { que: "hablar", con }, tex
 const conocer = (nota: IdNota): Accion => ({ orden: { que: "nota", nota }, texto: CONOCER[nota] });
 
 export function acciones(s: Mirada, listo: PorRecoger | null = null): Acciones {
-  if (s.fase !== "lista" || s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.chacra || s.mostrador || s.viaje || s.celular || s.revisa)
+  if (s.fase !== "lista" || s.panel || s.ficha || s.nota || s.pieza || s.charla || s.chacra || s.mostrador || s.viaje || s.celular || s.revisa)
     return NADA;
   /* con el cursor suelto, lo que se señala ya se toca: la E queda para lo que se tiene cerca */
   const bajo = s.raton === "preso" ? s.senalada : null,
