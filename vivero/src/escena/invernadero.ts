@@ -19,7 +19,7 @@ import { materialEdificio, materialPlanta, materialCristal } from "@motor/materi
 import { Lote, matriz } from "@motor/lote";
 import { encuadrarSol, enfocarSol } from "@motor/sol";
 import { Paisaje } from "./paisaje";
-import { ARMAZON, MURETE, RESTOS, enElPaso, enVenta, medidas, type Muestra, plano, ristra, type Tomable, unidades, type Unidad, vasijas } from "../datos/plano";
+import { ARMAZON, MURETE, RESTOS, TUBERIAS, enElPaso, enVenta, medidas, type Muestra, plano, ristra, type Tomable, unidades, type Unidad, vasijas } from "../datos/plano";
 import { Canal } from "./canal";
 import { Muros } from "./muros";
 import { abrirPorton, borrarHuellas, crearEntradas } from "./patio";
@@ -103,7 +103,7 @@ export class Invernadero {
       const m = rec.entorno.get(n)!,
         t = IMAGEN[n] ?? n,
         malla = new Mesh(
-          n === "ladrillo" ? borrarHuellas(abrirPorton(m.geo)) : ({ metal: mudarSoportes, madera: limpiarTablas }[n] ?? ((g) => g))(abrirPorton(m.geo, n === "metal" ? ARMAZON : n === "cemento" ? [...MURETE, ...RESTOS] : PLANOS.has(n) ? [] : RESTOS, /* las terrazas rozan el canal, y no van con él */ n !== "pirca")),
+          n === "ladrillo" ? borrarHuellas(abrirPorton(m.geo)) : ({ metal: mudarSoportes, madera: limpiarTablas }[n] ?? ((g) => g))(abrirPorton(m.geo, n === "metal" ? [...ARMAZON, ...TUBERIAS] : n === "cemento" ? [...MURETE, ...RESTOS] : PLANOS.has(n) ? [] : RESTOS, /* las terrazas rozan el canal, y no van con él */ n !== "pirca")),
           materialEdificio({
             map: tex[`${t}_albedo`]!,
             nra: tex[`${t}_nra`]!,

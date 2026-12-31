@@ -120,9 +120,17 @@ export function Barra() {
             <Tecla k={TECLAS.carretilla} />
             <span>{lleva ? "Dejar carretilla" : "Tomar carretilla"}</span>
           </button>
-          <button type="button" className="compacto con-dedo" aria-pressed={agachado} aria-label="Agacharse" onClick={agacharse}>
+          <button
+            type="button"
+            className="compacto"
+            aria-pressed={agachado}
+            aria-keyshortcuts={TECLAS.agacharse}
+            title={agachado ? "Levantarte (Z)" : "Agacharte para ver los estantes de abajo (Z)"}
+            onClick={agacharse}
+          >
             <Cuclillas />
-            <span>{agachado ? "Levantarse" : "Agacharse"}</span>
+            <Tecla k={TECLAS.agacharse} />
+            <span>Agacharse</span>
           </button>
           <button
             type="button"
@@ -216,6 +224,13 @@ export function PanelAjustes() {
               : "Arrastra, o usa las flechas de los lados."}
           </dd>
         </div>
+        <div>
+          <dt>Agacharse</dt>
+          <dd>
+            Con el botón Agacharse<span className="con-raton"> o la tecla Z</span>. Así ves lo que está en los estantes de
+            abajo. Repítelo para levantarte.
+          </dd>
+        </div>
         <div className="con-raton">
           <dt>Clic</dt>
           <dd>Ver y tomar una planta: la de una mesa, la que cuelga o la que está sembrada.</dd>
@@ -229,13 +244,6 @@ export function PanelAjustes() {
           <dd>
             Con el botón Celular<span className="con-raton"> o la tecla Q</span> lees los códigos QR, armas tu pedido y lo pagas.
             En la caja solo muestras tu código.
-          </dd>
-        </div>
-        <div>
-          <dt>Agacharse</dt>
-          <dd>
-            <span className="con-raton">Con la tecla Z.</span>
-            <span className="con-dedo">Con su botón.</span> Sirve para ver lo que está en los estantes de abajo.
           </dd>
         </div>
         <div className="con-raton">

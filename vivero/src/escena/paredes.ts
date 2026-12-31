@@ -10,14 +10,16 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  Quaternion,
   RepeatWrapping,
   type Scene,
   SRGBColorSpace,
   type Texture,
   Vector2,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { plano, VENTANAS } from "../datos/plano";
+import { alturaViga, levantar, plano, ristra, VENTANAS, VIGA } from "../datos/plano";
 import { friso, peces, type Trazo } from "./portada";
 
 /**
@@ -212,11 +214,11 @@ export function crearParedes(escena: Scene, tex: Record<string, Texture>): void 
     m.receiveShadow = true;
     escena.add(m);
   }
-  colgar(escena);
+  colgar(escena, M.madera);
 }
 
 /** Lámparas de fibra tejida que cuelgan de los tirantes, y los cordeles de las plantas altas. */
-function colgar(escena: Scene): void {
+function colgar(escena: Scene, madera: MeshStandardMaterial): void {
   const l = document.createElement("canvas");
   l.width = l.height = 128;
   const c = l.getContext("2d")!;
@@ -238,8 +240,18 @@ function colgar(escena: Scene): void {
     cable = new MeshStandardMaterial({ color: "#2a2622", roughness: 0.8 }),
     pantallas = new InstancedMesh(new LatheGeometry(perfil, 20), fibra, LAMPARAS.length),
     cordeles: BufferGeometry[] = [],
-    cordel = (x: number, y: number, z: number): void => {
-      cordeles.push(new CylinderGeometry(0.006, 0.006, S.alero - y, 5).translate(x, (S.alero + y) / 2, z));
+    /** un tramo recto entre dos puntos */ tramo = (a: Vector3, b: Vector3, r: number, lados = 5): BufferGeometry => {
+      const d = b.clone().sub(a),
+        g = new CylinderGeometry(r, r, d.length(), lados);
+      g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()));
+      return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    },
+    cordel = (x: number, y: number, z: number, hasta = S.alero, r = 0.006): void => {
+      cordeles.push(tramo(new Vector3(x, y, z), new Vector3(x, hasta, z), r));
+    },
+    /** hasta la viga inclinada más cercana */ aLaViga = (x: number, y: number, z: number, r = 0.006): void => {
+      const viga = S.x0 + Math.round((x - S.x0) / VIGA) * VIGA;
+      cordeles.push(tramo(new Vector3(x, y, z), new Vector3(viga, alturaViga(z), z), r));
     };
   LAMPARAS.forEach(([x, y, z], i) => {
     pantallas.setMatrixAt(i, new Matrix4().setPosition(x, y, z));
@@ -247,12 +259,58 @@ function colgar(escena: Scene): void {
   });
   for (const q of plano.colgantes) if (q.y > 2.5) {
     const y = q.y + (q.planta.startsWith("potus") ? 0.15 : 0.16);
-    cordel(q.x, y + 0.32, q.z);
+    aLaViga(q.x, y + 0.32, q.z);
     for (let k = 0; k < 3; k++) {
       /* tres hilos del borde de la maceta al nudo */
       const g = new CylinderGeometry(0.003, 0.003, 0.36, 4).translate(0, 0.18, 0).rotateZ(-0.33);
       cordeles.push(g.translate(-0.115, 0, 0).rotateY(k * 2.0944 + 0.4).translate(q.x, y - 0.01, q.z));
     }
+  }
+  /* dos rieles claros a lo largo de la sala, abrazados a cada tirante: de ellos cuelgan las plantas de los pasillos */
+  const riel: BufferGeometry[] = [];
+  for (const z of [-RIEL.z, RIEL.z]) {
+    riel.push(tramo(new Vector3(S.x0 + 0.05, RIEL.y, z), new Vector3(S.x1 - 0.05, RIEL.y, z), 0.018, 8));
+    for (let x = S.x0 + 4 * VIGA; x < S.x1 - 0.5; x += 4 * VIGA) riel.push(new BoxGeometry(0.075, 0.13, 0.05).translate(x, RIEL.y + 0.035, z));
+  }
+  for (const q of plano.colgantes) {
+    if (q.y > 2.5) continue;
+    if (Math.abs(q.z) === RIEL.z) cordel(q.x, RIEL.corte - 0.02, q.z, RIEL.y, 0.004);
+    else {
+      /* la del rincón de la caja, de una ménsula en el muro */
+      const y = RIEL.corte + 0.08,
+        muro = Math.sign(q.z) * (S.z1 - DENTRO),
+        punta = q.z - Math.sign(q.z) * 0.03;
+      cordeles.push(tramo(new Vector3(q.x, y, punta), new Vector3(q.x, y, muro), 0.009, 6), tramo(new Vector3(q.x, y, q.z + Math.sign(q.z) * 0.1), new Vector3(q.x, y - 0.22, muro), 0.006));
+    }
+  }
+  /* los letreros de los pasillos: sus alambres se quedaban a la altura de los tirantes */
+  for (const c of plano.carteles)
+    if (c.mira === "o" && c.y > 1.5 && Math.abs(((c.x - S.x0) / (4 * VIGA)) % 1) > 0.02) for (const s of [-0.46, 0.46]) aLaViga(c.x, S.alero - 0.05, c.z + s, 0.003);
+  const guias = new Mesh(mergeGeometries(riel), new MeshStandardMaterial({ color: "#cfcdc4", roughness: 0.55, metalness: 0.2 }));
+  guias.name = "rieles";
+  /* la vara donde se secan las mazorcas y los ajíes, amarrada a los dinteles de las dos ventanas */
+  const { x0, x1, y: arriba, z } = plano.ristra,
+    yv = arriba + 0.03,
+    vara: BufferGeometry[] = [tramo(new Vector3(x0 - 0.2, yv, z), new Vector3(x1 + 0.2, yv, z), 0.023, 8)],
+    soga: BufferGeometry[] = [];
+  /* cada una con su pita, amarrada a la vara */
+  for (const q of ristra()) {
+    soga.push(tramo(new Vector3(q.x, q.y + (q.planta === "mazorca" ? 0.1 : 0.03), q.z), new Vector3(q.x, yv, q.z), 0.0035, 4));
+    soga.push(new CylinderGeometry(0.0265, 0.0265, 0.014, 8).rotateZ(Math.PI / 2).translate(q.x, yv, z));
+  }
+  for (const x of [x0 + 0.07, x1 - 0.07]) {
+    soga.push(tramo(new Vector3(x, yv, z), new Vector3(x, DINTEL, z), 0.007));
+    for (const [y, r, h] of [[yv, 0.03, 0.05], [DINTEL, 0.016, 0.03]] as const) soga.push(new CylinderGeometry(r, r, h, 8).rotateZ(y === yv ? Math.PI / 2 : 0).translate(x, y, z));
+    /* el clavo del que se amarra, metido en el dintel */ soga.push(tramo(new Vector3(x, DINTEL, z + 0.02), new Vector3(x, DINTEL, S.z0 + DENTRO), 0.006));
+  }
+  const palo = new Mesh(mergeGeometries(vara), madera),
+    amarres = new Mesh(mergeGeometries(soga), new MeshStandardMaterial({ color: "#b79a68", roughness: 0.95 }));
+  palo.name = "vara";
+  amarres.name = "sogas";
+  for (const m of [guias, palo, amarres]) {
+    m.castShadow = m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    escena.add(m);
   }
   const hilos = new Mesh(mergeGeometries(cordeles), cable);
   pantallas.name = "lámparas";
@@ -261,5 +319,9 @@ function colgar(escena: Scene): void {
   hilos.matrixAutoUpdate = pantallas.matrixAutoUpdate = false;
   escena.add(pantallas, hilos);
 }
+/** Los rieles de los pasillos, justo bajo los tirantes; `corte` es donde terminan los alambres que ya traía el edificio. */
+const RIEL = { z: 2.2, y: S.alero - 0.053, corte: levantar(2.7) };
+/** El medio de la viga de madera sobre las ventanas. */
+const DINTEL = 2.765;
 /** Bajo los tirantes del techo, lejos de los letreros. */
 const LAMPARAS: readonly (readonly [number, number, number])[] = [-6.6, 2.2, 11, 15.4].flatMap((x) => [-4.3, 4.3].map((z) => [x, 3.2, z] as const));

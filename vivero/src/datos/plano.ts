@@ -502,6 +502,15 @@ export const ARMAZON = (() => {
   ];
 })();
 
+/** Las cuatro tuberías negras de antes: al levantar el techo quedaron en el aire, sin tocar ninguna viga. Se quitan con sus alambres. */
+export const TUBERIAS = [-5.65, -2.2, 2.2, 5.65].map((z) => ({ x0: plano.sala.x0 + 0.05, x1: plano.sala.x1 - 3.1, z0: z - 0.03, z1: z + 0.03, y0: 2.7, y1: 3.064 }));
+/** Cada cuánto hay una viga inclinada, y la altura de su eje en esa z: de ahí cuelga lo que no llega a un tirante. */
+export const VIGA = 1.1;
+export const alturaViga = (z: number): number => {
+  const { alero, cumbrera, z1 } = plano.sala;
+  return cumbrera - ((cumbrera - alero) * Math.abs(z)) / z1 - 0.03;
+};
+
 /** El murete de cemento con su remate claro, que ahora tapa la pared de cal. */
 export const MURETE = (() => {
   const { x0, x1, z0, z1, zocalo } = plano.sala,

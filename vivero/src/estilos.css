@@ -569,7 +569,7 @@ h2:focus {
     background: var(--hoja-2);
   }
 }
-@media (max-width: 1199px) {
+@media (max-width: 1399px) {
   .barra .solo-ancho {
     display: none;
   }
@@ -608,8 +608,8 @@ h2:focus {
     gap: 6px;
   }
 }
-/* celular acostado y angosto: del nombre de la tienda queda el dibujo */
-@media (min-width: 500px) and (max-width: 699px) and (max-height: 520px) {
+/* celular acostado o ventana angosta: del nombre de la tienda queda el dibujo, y los ocho botones y la carretilla caben en la fila */
+@media (min-width: 500px) and (max-width: 699px) and (max-height: 520px), (min-width: 700px) and (max-width: 899px) {
   .bajo-raiz {
     width: 1.25em;
   }
