@@ -112,6 +112,9 @@ describe.each(TIENDAS)("los clientes de %s compran solos", (nombre, T) => {
     const t = abrir(T, semilla, nombre),
       antes = t.libro.ver();
     await t.pasan(420);
+    // si el corte cayó entre anotar una venta y despedirse, se deja terminar
+    const quedan = (): boolean => t.libro.ver().ventas.length - antes.ventas.length === t.compraron.length;
+    await t.pasan(6, quedan);
     const ahora = t.libro.ver(),
       nuevas = ahora.ventas.filter((v) => !antes.ventas.some((x) => x.numero === v.numero));
     expect(t.compraron.length).toBeGreaterThan(3);

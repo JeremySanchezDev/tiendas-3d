@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { hay } from "@motor/ventas/libro";
 import { acciones, TECLAS } from "../src/acciones";
 import type { Estado } from "../src/tienda";
 
 vi.stubGlobal("document", { documentElement: { dataset: {} }, hidden: false });
-const { atajo, devolver, devolverTodo, reponer, seguirAviso, useTienda } = await import("../src/tienda");
+const { atajo, cancelarPedido, devolver, devolverTodo, miVenta, pedirConLaApp, reponer, seguirAviso, useTienda } = await import(
+    "../src/tienda"
+  ),
+  { libro } = await import("../src/ventas");
 
 const S: Estado = { ...useTienda.getInitialState(), fase: "lista", raton: "preso", pista: false, carro: [] },
   hace = (x: Partial<Estado>, listo: Parameters<typeof acciones>[1] = null) => {
@@ -73,11 +77,46 @@ describe("devolver a la mesa", () => {
     expect(carro()).toEqual(antes);
   });
 });
+describe("el pedido hecho con el celular", () => {
+  it("en la caja se muestra el código en vez de pagar, y dice si falta pagarlo", () => {
+    const mio = { enCaja: true, miPedido: "A-12" };
+    expect(hace(mio, LISTO)).toEqual([null, "codigo"]);
+    expect(acciones({ ...S, ...mio }, LISTO).usa).not.toHaveProperty("importe");
+    expect(acciones({ ...S, ...mio }, { ...LISTO, cobrada: false }).usa).toMatchObject({ importe: 30 });
+    expect(hace({ enCaja: true, miPedido: "A-99" }, LISTO)).toEqual([null, "recoger"]);
+  });
+  it("con el celular en la mano no se ofrece nada más, y lo ya pedido no se devuelve suelto", () => {
+    expect(hace({ celular: "camara", senalada: "romero", enCaja: true, carro: LLENO })).toEqual([null, null]);
+    expect(hace({ senalada: "llevada:romero", lleva: true, miPedido: "A-12" })).toEqual([null, null]);
+    expect(hace({ senalada: "llevada:romero", lleva: true, miPedido: "A-12", carro: LLENO })).toEqual(["devolver", null]);
+  });
+  it("la carretilla pasa a ser un pedido pagado del sistema, y al cancelarlo vuelve", async () => {
+    useTienda.setState({ ...S, carro: LLENO, miPedido: null });
+    const antes = hay(libro.ver(), "romero");
+    expect(await pedirConLaApp("yape")).toBeNull();
+    const s = useTienda.getState();
+    expect(s).toMatchObject({ carro: [], celular: "codigo" });
+    expect(miVenta()).toMatchObject({ numero: s.miPedido, canal: "web", cobrada: true, estado: "lista", pago: "yape" });
+    expect(hay(libro.ver(), "romero")).toBe(antes - 2);
+    expect(await pedirConLaApp("yape")).toMatch(/vacía/);
+    await cancelarPedido();
+    expect(useTienda.getState()).toMatchObject({ carro: LLENO, miPedido: null });
+    expect(hay(libro.ver(), "romero")).toBe(antes);
+  });
+  it("si la caja lo entrega desde el sistema, deja de estar pendiente", async () => {
+    useTienda.setState({ ...S, carro: LLENO, miPedido: null });
+    await pedirConLaApp("recibir");
+    const { numero, cobrada } = miVenta()!;
+    expect(cobrada).toBe(false);
+    await libro.hacer({ t: "avanzar", numero, pago: "plin" });
+    expect(useTienda.getState()).toMatchObject({ miPedido: null, aviso: { texto: `La caja entregó tu pedido ${numero}` } });
+  });
+});
 describe("las teclas", () => {
   it("ninguna se repite ni pisa las de caminar y usar", () => {
     const L = Object.values(TECLAS);
     expect(new Set(L).size).toBe(L.length);
-    for (const k of "WASDERQ") expect(L).not.toContain(k);
+    for (const k of "WASDER") expect(L).not.toContain(k);
   });
   it("la X cierra de a una cosa, empezando por la más próxima", () => {
     useTienda.setState({ ...S, nota: "kene", busca: "romero" });

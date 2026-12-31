@@ -33,6 +33,7 @@ import {
   COMPRA_PARA_COSECHAR,
   cosecharYo,
   llevarUno,
+  mostrarCodigo,
   totalCarro,
   irANota,
   mostrarla,
@@ -44,7 +45,7 @@ import {
 import { desliza } from "@motor/ui/desliza";
 import { Escaneado } from "@motor/ui/Codigo";
 import { useLibro } from "@motor/ventas/guardado";
-import { porRecoger } from "@motor/ventas/recojo";
+import { paraLlevar } from "@motor/ventas/recojo";
 import { Dialogo, ensayarVentanas } from "@motor/ui/Dialogo";
 import { Fallo } from "@motor/ui/Fallo";
 import { cuidarFoco, useVuelta } from "@motor/ui/foco";
@@ -58,6 +59,7 @@ import { PanelCaja } from "./Caja";
 import { PanelCarretilla } from "./Carretilla";
 import { Catalogo, PanelCatalogo } from "./Catalogo";
 import { Chacra, NotaChacra, Velo } from "./Chacra";
+import { Celular, Revision } from "./Celular";
 import { Charla, Globo } from "./Charla";
 import { PanelCuaderno } from "./Cuaderno";
 import { Ficha, FichaPlana } from "./Ficha";
@@ -343,9 +345,12 @@ function Pie() {
       invita,
       cuaderno,
       raton,
+      celular,
+      revisa,
+      miPedido,
     } = useTienda(),
     mira = raton === "preso",
-    listo = porRecoger(useLibro(libro).ventas),
+    listo = paraLlevar(useLibro(libro).ventas, miPedido),
     n = unidades(carro),
     sabe = cuantasConoce(cuaderno),
     /* lo que solo se sugiere se va solo */ sugiere = fase === "lista" && !ficha && (invita || pista);
@@ -354,7 +359,7 @@ function Pie() {
     const id = setTimeout(() => useTienda.setState({ invita: false, pista: false }), 9000);
     return () => clearTimeout(id);
   }, [sugiere, invita]);
-  if (fase !== "lista" || ficha || nota || charla || huerto || chacra || mostrador) return null;
+  if (fase !== "lista" || ficha || nota || charla || huerto || chacra || mostrador || celular || revisa) return null;
   if (yendoACaja)
     return (
       <div className="pie">
@@ -365,6 +370,14 @@ function Pie() {
       </div>
     );
   if (mira && enCaja) return null;
+  if (enCaja && listo && listo.numero === miPedido)
+    return (
+      <div className="pie accion">
+        <button type="button" className="principal" onClick={() => void mostrarCodigo()}>
+          Mostrar mi código <TeclaE de="codigo" />
+        </button>
+      </div>
+    );
   if (enCaja && listo)
     return (
       <div className="pie accion">
@@ -544,7 +557,8 @@ function Vivero() {
     desde = useTienda((s) => s.desde),
     [yaMiro, setYaMiro] = useState(false),
     /* lo que se toca con el cursor lo recupera mientras está abierto */
-    pide = useTienda((s) => !!(s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.mostrador || s.enAjustes));
+    pide = useTienda((s) => !!(s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.mostrador || s.enAjustes || (s.celular && s.celular !== "camara" && !s.revisa) || s.revisa?.paso === "pago")),
+    apunta = useTienda((s) => s.celular === "camara");
   useEffect(() => {
     let vivo = true,
       quita = (): void => undefined;
@@ -619,7 +633,7 @@ function Vivero() {
         role="application"
         aria-label="Vivero en 3D. Con las flechas o W A S D se camina. En el catálogo están los mismos productos."
       />
-      {raton === "preso" && (
+      {raton === "preso" && !apunta && (
         <i
           className="punto"
           aria-hidden="true"
@@ -641,6 +655,8 @@ function Vivero() {
       <Mostrador />
       <Nota />
       <Charla />
+      <Celular />
+      <Revision />
       <Pie />
       {fps && fase === "lista" && <Fotogramas lee={() => elMundo()?.estadisticas() ?? null} />}
     </>

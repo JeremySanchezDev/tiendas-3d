@@ -4,6 +4,7 @@ import {
   DataTexture,
   Frustum,
   Matrix4,
+  type Mesh,
   type PerspectiveCamera,
   type Ray,
   Scene,
@@ -21,6 +22,7 @@ import { abrirPaquete, type Malla } from "./paquete";
 import { type Cierre, type Mano, Persona, type Postura } from "./persona";
 import { muelle, suave } from "./suave";
 import { SombraGente } from "./viva";
+import { crearCelular, enMano, sostener } from "./celular";
 import { esCliente, type Gesto, type IdPersona, type Local, type Vecino, Vecinos, type Visitante } from "./vecinos";
 
 const siguiente = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r)),
@@ -43,13 +45,17 @@ interface Cuerpo {
   voz: number;
   q: Postura;
   sombra: boolean;
+  /** su celular, que solo se ve cuando lo saca */ cel: Mesh;
 }
 
 const _r = V(),
   _s = new Sphere(V(), 1.35),
   _f = new Frustum(),
   _m = new Matrix4(),
-  _a = V();
+  _a = V(),
+  _b = V();
+/** Hasta dónde estira el brazo quien apunta con el celular: queda entre sus ojos y lo que mira. */
+const APUNTA = 0.4;
 /** Manos según el gesto: nudillos, puntas y pulgar. */
 const PUÑO: Cierre = [1.05, 1.2, 0.5],
   CINTURA: Cierre = [0.1, 0.25, -0.35],
@@ -133,6 +139,23 @@ export function gesto(
       o.c = SEÑALA;
       return true;
     }
+    // el celular va entre los ojos y el código: es lo que se ve en su pantalla
+    case "escanea": {
+      if (i) return false;
+      aCuerpo(c, c.v.blanco, _a);
+      _b.set(0.03, c.v.ojos, -0.08);
+      _a.sub(_b).normalize().multiplyScalar(APUNTA).add(_b);
+      _a.y = Math.max(_a.y, H.y - 0.24 * k);
+      sostener(o, _a, _b);
+      return true;
+    }
+    // enseña la pantalla, con el brazo adelante
+    case "muestra":
+      if (i) return false;
+      aCuerpo(c, c.v.blanco, _b);
+      _a.set(0.1, H.y - 0.1 * k, -0.42);
+      sostener(o, _a, _b, 0.93);
+      return true;
     // las dos manos a los lados de lo que carga, a la altura del vientre
     case "lleva": {
       const q = c.v.lleva;
@@ -306,7 +329,9 @@ export class Gente {
         const i = this.L.length,
           v = this.vecinos.entra(id, p.reposo("ojoD").y, this.escondite()),
           mano = (): Mano => ({ p: V(), d: V(), u: V(), k: 0 }),
-          manos: [Mano, Mano] = [mano(), mano()];
+          manos: [Mano, Mano] = [mano(), mano()],
+          cel = crearCelular();
+        casa.add(cel);
         this.L.push({
           v,
           p,
@@ -321,6 +346,7 @@ export class Gente {
           voz: 0,
           q: { x: 0, z: 0, giro: 0, mira: 0, cabeceo: 0, manos },
           sombra: false,
+          cel,
         });
         /* sus gestos y sus huesos suben ahora, y no en el instante en que se la mira por primera vez */
         this.ensayar(e.r, { p, casa }, i);
@@ -512,7 +538,8 @@ export class Gente {
       c.voz = Math.max(0, c.voz - dt);
       if (v.fase === "charla" || (v.fase === "compra" && !a.andando)) {
         v.habla = c.voz > 0 ? 1 : 0;
-        v.gesto = c.voz > 0 && !vecinos.quieto ? "explica" : "junta";
+        // con el celular en alto no suelta el gesto aunque hable
+        if (v.gesto !== "muestra") v.gesto = c.voz > 0 && !vecinos.quieto ? "explica" : "junta";
       }
       q.x = a.p.x;
       q.z = a.p.z;
@@ -525,6 +552,8 @@ export class Gente {
       p.opacidad = k;
       p.foco.value += ((this.con === v.id ? (this.local.foco ?? 1) : 0) - p.foco.value) * Math.min(1, dt * 3);
       p.paso(dt, q);
+      const saca = c.h[0]!.g === "escanea" || c.h[0]!.g === "muestra";
+      if (saca || c.cel.visible) enMano(c.cel, p, c.manos[0], saca && k > 0.5 ? c.manos[0].k : 0);
       p.nivel(d < 2.1 * f ? 0 : d < 5.6 * f ? 1 : 2);
       p.apoyos(gente.uGenteP.value[i]!);
     }

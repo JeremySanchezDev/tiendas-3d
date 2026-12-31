@@ -4,8 +4,9 @@
  * Hoyas de Chilca: Knapp, American Antiquity, 1982. Puquios: Schreiber y Lancho, PUCP, 2006. Andenes: El Peruano y revista Ferti, 2009. Terra preta: Pesquisa FAPESP.
  * Canal de Cumbemayo: Andina, Deza y Castañeda. */
 import type { Cultivo } from "../huerto/parcela";
+import type { IdTierra } from "./productos";
 
-export type IdTierra = "costa" | "sierra" | "selva";
+export type { IdTierra } from "./productos";
 export type IdPieza = "amancaes" | "adobitos" | "mate" | "retablo" | "awajun" | "yucas" | "puquio" | "canal" | "andenes" | "terrapreta";
 export interface Tierra {
   id: IdTierra;

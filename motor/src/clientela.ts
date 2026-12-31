@@ -28,7 +28,8 @@ export interface TiendaDeClientes<A extends Alcance = Alcance> {
   /** qué se lleva; null: hoy solo mira */ quiere(q: IdPersona, L: readonly A[]): A | null;
   cuenta(q: IdPersona, id: string): Compra;
   dice(q: IdPersona, texto: string): void;
-  suena(que: "pasa" | "cobra", en: Vector3): void;
+  suena(que: "escanea" | "pasa" | "cobra", en: Vector3): void;
+  /** dónde está su código QR, si lo tiene */ codigo?(a: A): Vector3 | null;
   /** ya pagó y se lleva lo suyo */ compro(q: IdPersona, id: string): void;
   /** dónde se apoya en el mostrador: al dejarlo y ya cobrado */ mesa: { cliente: Vector3; pasado: Vector3 };
 }
@@ -174,7 +175,20 @@ export class Clientela<A extends Alcance = Alcance> {
     if (!(yield* this.va(t, a.puesto.p, a.puesto.giro))) return;
     v.foco = _v.copy(a.p).clone();
     v.gesto = "piensa";
-    yield this.entre(1.8, 3);
+    yield this.entre(1.4, 2.4);
+    // le apunta con el celular: ahí lee su precio y lo suma a lo que lleva
+    const codigo = this.tienda.codigo?.(a);
+    if (codigo) {
+      v.blanco.copy(codigo);
+      v.foco = codigo;
+      v.gesto = "escanea";
+      yield 1.5;
+      this.tienda.suena("escanea", codigo);
+      yield 0.9;
+      v.gesto = "nada";
+      v.foco = _v.copy(a.p).clone();
+      yield 0.5;
+    }
     v.blanco.copy(a.p).y += a.agarre;
     v.gesto = "toca";
     yield 1;
@@ -206,11 +220,25 @@ export class Clientela<A extends Alcance = Alcance> {
       yield () => t.t > limite || !cajero() || !cajero()!.a.andando;
       yield 0.3;
       this.apoya(t, cliente);
-      dice(v.id, "Buenas. Me llevo esto.");
-      yield 1.7;
-      // quien cobra lo pasa por el lector
       const s = cajero(),
         trato = this.tienda.cuenta(v.id, a.id);
+      dice(v.id, trato.app ? "Buenas. Ya lo pagué en la app: este es mi código." : "Buenas. Me llevo esto.");
+      if (trato.app && s) {
+        // enseña su código; quien cobra lo lee y comprueba en el sistema que coincide
+        v.blanco.copy(s.cara);
+        v.gesto = "muestra";
+        yield 1.6;
+        s.blanco.set(v.a.p.x - Math.sin(v.a.giro) * 0.4, v.ojos * 0.78, v.a.p.z - Math.cos(v.a.giro) * 0.4);
+        s.gesto = "toca";
+        yield 0.8;
+        this.tienda.suena("escanea", cliente);
+        yield 0.5;
+        v.gesto = "nada";
+        s.gesto = "nada";
+        dice("cajero", trato.son);
+        yield 1.9;
+      } else yield 1.7;
+      // quien cobra lo pasa por el lector
       if (s) {
         s.blanco.copy(cliente).y += a.agarre;
         s.gesto = "toca";
@@ -221,12 +249,14 @@ export class Clientela<A extends Alcance = Alcance> {
       if (s) s.blanco.copy(pasado).y += a.agarre;
       yield 0.8;
       if (s) s.gesto = "nada";
-      dice("cajero", trato.son);
-      yield 2.3;
-      dice(v.id, trato.paga);
-      v.gesto = "explica";
-      yield 1.8;
-      v.gesto = "nada";
+      if (!trato.app) {
+        dice("cajero", trato.son);
+        yield 2.3;
+        dice(v.id, trato.paga);
+        v.gesto = "explica";
+        yield 1.8;
+        v.gesto = "nada";
+      }
       let pago: boolean | null = null;
       trato.cobrar().then(
         (x) => (pago = x),

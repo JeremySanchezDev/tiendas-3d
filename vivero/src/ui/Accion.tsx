@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { soles } from "@motor/dinero";
 import { useLibro } from "@motor/ventas/guardado";
-import { porRecoger } from "@motor/ventas/recojo";
+import { paraLlevar } from "@motor/ventas/recojo";
 import { type Accion, type Acciones, acciones, ES_FRASE, type Orden } from "../acciones";
 import { useTienda } from "../tienda";
 import { libro } from "../ventas";
@@ -12,7 +12,7 @@ export const Tecla = ({ k }: { k: string }) => (
     {k}
   </kbd>
 );
-const Raton = () => (
+export const Raton = () => (
   <svg className="tecla-raton" viewBox="0 0 18 24" width="18" height="24" aria-hidden="true" focusable="false">
     <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" fill="none" stroke="currentColor" strokeWidth="2" />
     <path d="M8.4 2.2v8H2.2V9a6.8 6.8 0 016.2-6.8z" fill="currentColor" />
@@ -20,7 +20,7 @@ const Raton = () => (
 );
 export function useAcciones(): Acciones {
   const s = useTienda();
-  return acciones(s, porRecoger(useLibro(libro).ventas) ?? null);
+  return acciones(s, paraLlevar(useLibro(libro).ventas, s.miPedido) ?? null);
 }
 /** La E junto a un botón, solo si ahora mismo hace eso. */
 export function TeclaE({ de }: { de: Orden["que"] }) {
@@ -105,12 +105,13 @@ function useConsejo(yaMiro: boolean, pide: boolean): ReactNode {
 export function Mira({ yaMiro, pide }: { yaMiro: boolean; pide: boolean }) {
   const preso = useTienda((s) => s.raton === "preso"),
     { clic, usa } = useAcciones(),
+    ocupado = useTienda((s) => !!(s.celular || s.revisa)),
     acercate = useTienda((s) => s.acercate),
     suelto = useConsejo(yaMiro, pide),
     consejo = acercate ? "Acércate un poco más" : suelto,
     e = usa && !ES_FRASE.has(usa.orden.que) ? usa : null;
   const hay = preso && (clic || e);
-  if (!hay && !consejo) return null;
+  if (ocupado || (!hay && !consejo)) return null;
   return (
     <div className="mira con-raton" aria-hidden="true">
       {preso && clic && <Fila a={clic} clic />}

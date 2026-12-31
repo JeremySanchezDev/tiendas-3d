@@ -1,4 +1,4 @@
-import { type IdTienda, type Lectura, leerCodigo } from "../codigo";
+import { type IdTienda, type Lectura, leerCodigo, leerPedido } from "../codigo";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { cuantos, type Linea, poner, total } from "../dinero";
 import { impide, type Pago } from "../pagos";
@@ -17,6 +17,7 @@ export interface EstadoCaja {
   falta: string;
   /** con poco ancho se ve una cosa a la vez */ ve: "productos" | "cuenta";
   /** el último producto que se pasó, para señalarlo */ paso: { id: string; n: number } | null;
+  /** el pedido hecho con la app que se está comprobando, y lo que ya se vio de él */ revisa: { numero: string; vistos: Linea[] } | null;
   /** cuántas veces tocó cobrar: al cambiar, la vista baja hasta las formas de pago */ toca: number;
 }
 /** Lo que quien está delante del mostrador acepta. Devuelven qué falta, o nada. */
@@ -40,6 +41,10 @@ export interface Caja {
   codigo(texto: string): Lectura | null;
   /** Pasa lo que diga el código. Devuelve si era un código. */
   escanear(texto: string): boolean;
+  /** Lee el código de un pedido y lo abre para comprobarlo. Devuelve si está en el sistema. */
+  abrir(numero: string): boolean;
+  /** Marca una unidad de lo que trae. Devuelve si faltaba. */
+  comprobar(id: string): boolean;
   poner(id: string, n: number): void;
   pon(x: Partial<Pick<EstadoCaja, "pago" | "recibido" | "cliente">>): void;
   suma(): number;
@@ -57,7 +62,7 @@ export function conQue(t: number): number[] {
     L = [c, Math.ceil(c / 1000) * 1000, ...[2000, 5000, 10000, 20000].filter((b) => b > c)];
   return [...new Set(L)].slice(0, 4).map((x) => x / 100);
 }
-const NUEVA = { lineas: [], pago: "", recibido: "", cliente: "", hecha: null, falta: "", paso: null } as const;
+const NUEVA = { lineas: [], pago: "", recibido: "", cliente: "", hecha: null, falta: "", paso: null, revisa: null } as const;
 export function crearCaja(libro: Libro, tienda: IdTienda): Caja {
   const use = create<EstadoCaja>()(() => ({ seccion: "cobrar", ve: "productos", toca: 0, ...NUEVA, lineas: [] })),
     ve = use.getState,
@@ -74,7 +79,35 @@ export function crearCaja(libro: Libro, tienda: IdTienda): Caja {
     ir: (seccion) => pon({ seccion, falta: "" }),
     ver: (v) => pon({ ve: v }),
     tocaCobrar: () => pon((s) => ({ ve: "cuenta", toca: s.toca + 1 })),
+    abrir(numero) {
+      const v = libro.ver().ventas.find((x) => x.numero === numero),
+        falta = !v
+          ? `El pedido ${numero} no está en este equipo.`
+          : v.estado === "entregada"
+            ? `El pedido ${numero} ya se entregó.`
+            : v.estado === "anulada"
+              ? `El pedido ${numero} está anulado.`
+              : "";
+      pon({ seccion: "pedidos", falta, revisa: falta ? null : { numero, vistos: [] } });
+      return !falta;
+    },
+    comprobar(id) {
+      const { revisa: r } = ve(),
+        pide = libro.ver().ventas.find((x) => x.numero === r?.numero)?.renglones ?? [],
+        nombre = libro.catalogo.get(id)?.nombre ?? "Eso",
+        van = cuantos(r?.vistos ?? [], id);
+      if (!r) return false;
+      const no = caja.reglas.admite?.(id) || (van < cuantos(pide, id) ? "" : van ? `${nombre} ya está completo.` : `${nombre} no está en el pedido.`);
+      if (no) {
+        pon({ falta: no });
+        return false;
+      }
+      pon({ falta: "", revisa: { ...r, vistos: poner(r.vistos, id, van + 1, cuantos(pide, id)) }, paso: { id, n: ++pasos } });
+      return true;
+    },
     pasar(id) {
+      /* con un pedido abierto, tocar un producto lo comprueba: ya está pagado o se cobra al entregarlo */
+      if (ve().revisa && (ve().seccion === "pedidos" || caja.reglas.admite)) return caja.comprobar(id);
       if (ve().hecha) caja.limpiar();
       const n = cuantos(ve().lineas, id) + 1,
         a = libro.catalogo.get(id);
@@ -94,6 +127,11 @@ export function crearCaja(libro: Libro, tienda: IdTienda): Caja {
     },
     codigo: (texto) => leerCodigo(texto, tienda, libro.catalogo.keys()),
     escanear(texto) {
+      const pedido = leerPedido(texto, tienda);
+      if (pedido) {
+        caja.abrir(pedido);
+        return true;
+      }
       const x = caja.codigo(texto);
       if (!x) return false;
       if ("id" in x) caja.pasar(x.id);

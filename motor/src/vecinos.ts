@@ -8,8 +8,8 @@ import { giro, lim } from "./suave";
 export type IdPersona = "asesora" | "cajero" | "cliente" | "clienta" | "senor" | "senora" | "senorita" | "joven";
 /** Quien no trabaja aquí: pasea, mira y compra. */
 export const esCliente = (id: IdPersona): boolean => id !== "asesora" && id !== "cajero";
-/** Lo que hacen con las manos. «toca» va a `blanco`. */
-export type Gesto = "nada" | "toca" | "piensa" | "saluda" | "explica" | "teclea" | "junta" | "lleva";
+/** Lo que hacen con las manos. «toca» va a `blanco`; «escanea» le apunta con el celular y «muestra» le enseña la pantalla. */
+export type Gesto = "nada" | "escanea" | "muestra" | "toca" | "piensa" | "saluda" | "explica" | "teclea" | "junta" | "lleva";
 /** Un sitio donde pararse a mirar algo. */
 export interface Puesto {
   p: Punto;
@@ -17,6 +17,7 @@ export interface Puesto {
   /** null: solo es donde se espera */ lugar: string | null;
   /** lo que se mira desde ahí */ mira: Vector3[];
   /** lo que se alcanza con la mano */ toca: Vector3[];
+  /** los códigos QR que se leen desde ahí */ codigos?: Vector3[];
 }
 /** Quien visita, como lo ven los demás: su círculo con el carrito, sus ojos, hacia dónde mira y a dónde va. */
 export interface Visitante {
@@ -228,6 +229,16 @@ export class Vecinos {
     v.t = 0.4;
   }
   /** a quién le está cobrando el cajero */ cobra: Vecino | null = null;
+  /** alguien apuntó su celular a un código */ alEscanear: ((v: Vecino) => void) | null = null;
+  /** Quien cobra acerca el lector a ese punto, y ahí se queda unos segundos. */
+  lector(en: Vector3 | null, s = 1): void {
+    const v = this.de("cajero");
+    if (!v || v.fase === "charla") return;
+    if (en) v.blanco.copy(en);
+    v.gesto = en ? "toca" : "junta";
+    v.foco = en ? v.blanco : null;
+    v.t = s;
+  }
   private suelta(v: Vecino): void {
     const o = v.con;
     v.con = null;
@@ -338,6 +349,12 @@ export class Vecinos {
       v.foco = v.blanco;
       v.gesto = "toca";
       v.t = this.entre(2, 3.6);
+    } else if (k < 0.55 && q.codigos?.length && !this.quieto) {
+      v.blanco.copy(this.uno(q.codigos)!);
+      v.foco = v.blanco;
+      v.gesto = "escanea";
+      v.t = this.entre(3, 4.6);
+      this.alEscanear?.(v);
     } else {
       v.foco = this.uno(q.mira) ?? null;
       v.gesto = k > 0.74 ? "piensa" : "nada";
@@ -521,7 +538,7 @@ export class Vecinos {
           v.ve += dt;
           v.foco = u.ojos;
           v.sonrie = 0.55;
-          if (v.gesto === "toca") v.gesto = "nada";
+          if (v.gesto === "toca" || v.gesto === "escanea") v.gesto = "nada";
           if (ama && !a.andando) a.frente = hacia;
           if (v.ve > (ama ? 5 : 1.8)) {
             v.ve = 0;

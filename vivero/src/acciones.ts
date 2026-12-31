@@ -15,6 +15,7 @@ export type Orden =
   | { que: "hablar"; con: IdPersona }
   | { que: "nota"; nota: IdNota }
   | { que: "recoger"; numero: string }
+  | { que: "codigo" }
   | { que: "elegir" | "carro" | "pagar" | "ir-a-caja" | "atender" | "abrir-caja" | "muestra" | "pista" };
 export interface Accion {
   orden: Orden;
@@ -35,6 +36,7 @@ export interface PorRecoger {
 type Mirada = Pick<
   Estado,
   | "fase" | "panel" | "ficha" | "nota" | "pieza" | "charla" | "huerto" | "chacra" | "mostrador" | "viaje"
+  | "celular" | "revisa" | "miPedido"
   | "raton" | "senalada" | "carro" | "enCaja" | "yendoACaja" | "puerta" | "busca" | "junto" | "cerca" | "invita" | "lleva"
 >;
 
@@ -45,6 +47,8 @@ export const TECLAS = {
   cuaderno: "N",
   vista: "V",
   carretilla: "C",
+  agacharse: "Z",
+  celular: "Q",
   sonido: "M",
   ajustes: "O",
   pedido: "P",
@@ -62,7 +66,7 @@ const hablar = (con: IdPersona): Accion => ({ orden: { que: "hablar", con }, tex
 const conocer = (nota: IdNota): Accion => ({ orden: { que: "nota", nota }, texto: CONOCER[nota] });
 
 export function acciones(s: Mirada, listo: PorRecoger | null = null): Acciones {
-  if (s.fase !== "lista" || s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.chacra || s.mostrador || s.viaje)
+  if (s.fase !== "lista" || s.panel || s.ficha || s.nota || s.pieza || s.charla || s.huerto || s.chacra || s.mostrador || s.viaje || s.celular || s.revisa)
     return NADA;
   /* con el cursor suelto, lo que se señala ya se toca: la E queda para lo que se tiene cerca */
   const bajo = s.raton === "preso" ? s.senalada : null,
@@ -70,7 +74,14 @@ export function acciones(s: Mirada, listo: PorRecoger | null = null): Acciones {
     suma = n ? total(s.carro, (id) => producto(id).precio) : 0,
     pagar: Accion = { orden: { que: "pagar" }, texto: "Pagar", importe: suma },
     enCaja = (): Accion =>
-      listo
+      listo && listo.numero === s.miPedido
+        ? {
+            orden: { que: "codigo" },
+            texto: "Mostrar mi código",
+            dato: listo.cobrada ? "Ya está pagado con la app" : "Aquí mismo lo pagas",
+            ...(listo.cobrada ? {} : { importe: listo.total }),
+          }
+        : listo
         ? {
             orden: { que: "recoger", numero: listo.numero },
             texto: `${listo.cobrada ? "Recoger" : "Pagar y recoger"} el ${listo.numero}`,
@@ -80,7 +91,8 @@ export function acciones(s: Mirada, listo: PorRecoger | null = null): Acciones {
           ? pagar
           : { orden: { que: "atender" }, texto: "Atender la caja", dato: "Tu carretilla está vacía" },
     quien = bajo ? esPersona(bajo) : null,
-    /** algo que ya va en la carretilla */ llevada = bajo?.startsWith("llevada:") ? producto(bajo.slice(8)) : null;
+    /** algo que ya va en la carretilla. Lo que ya se pidió con la app no se devuelve suelto: se cancela el pedido */ llevada =
+      bajo?.startsWith("llevada:") && !(s.miPedido && !s.carro.some((l) => l.id === bajo.slice(8))) ? producto(bajo.slice(8)) : null;
   let usa: Accion | null = null;
   if (bajo === "caja" || (quien === "cajero" && s.enCaja && (n || listo)))
     usa = s.enCaja ? enCaja() : n ? pagar : { orden: { que: "ir-a-caja" }, texto: "Ir a la caja" };

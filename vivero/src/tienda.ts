@@ -1,4 +1,4 @@
-import { escaneado } from "@motor/codigo";
+import { escaneado, leerLista } from "@motor/codigo";
 import type { Raton } from "@motor/entrada";
 import { create } from "zustand";
 import { type Nivel, ponerEfectos, ritmo } from "@motor/calidad";
@@ -6,14 +6,15 @@ import { cuantos, leerCarro, type Linea, poner, soles, total, unidades } from "@
 import type { Motivo } from "@motor/ui/Fallo";
 import type { Seccion } from "@motor/ventas/caja";
 import { alcanza, type Compra, compraDe } from "@motor/ventas/compra";
-import { hay } from "@motor/ventas/libro";
-import { entregar, porRecoger, prepararPedidos, vinoPorLaApp } from "@motor/ventas/recojo";
+import type { Pago } from "@motor/pagos";
+import { hay, numeroLibre, type Venta } from "@motor/ventas/libro";
+import { entregar, paraLlevar, porRecoger, prepararPedidos, TRAE, vinoPorLaApp } from "@motor/ventas/recojo";
 import { cumplido } from "@motor/ui/Meta";
 import { acciones, type Orden, TECLAS } from "./acciones";
 import { type IdPieza, type IdTierra, PIEZAS, tierra, tierraDe } from "./datos/chacra";
 import type { EstadoChacra } from "./escena/chacra";
 import type { EstadoHuerto } from "./escena/huerto";
-import type { Mundo } from "./escena/mundo";
+import type { Mundo, Visto } from "./escena/mundo";
 import { conocida, type Mal, MALES, malesDe, type Prueba, saber, SABERES, seConoce, TODO } from "./datos/conocer";
 import { tramos } from "./datos/meta";
 import type { IdNota } from "./datos/notas";
@@ -28,6 +29,15 @@ export type Panel = "meta" | "catalogo" | "guia" | "cuaderno" | "carretilla" | "
 export type Pestana = "comprar" | "conocer" | "cuidar";
 /** carga: abriendo el vivero · lista: se puede pasear · plana: catálogo sin 3D · fallo: algo no cargó */
 export type Fase = "carga" | "lista" | "plana" | "fallo";
+/** Lo que muestra la app en el celular de quien visita. */
+export type Pantalla = "camara" | "pedido" | "pago" | "codigo" | "real";
+/** El cajero comprueba en el sistema un pedido hecho con la app. */
+export interface Revision {
+  venta: Venta;
+  /** codigo: lo lee · cosas: compara lo que traes con lo que pediste · pago: falta cobrarlo · listo: entregado */ paso:
+    "codigo" | "cosas" | "pago" | "listo";
+  /** cuántos renglones van */ van: number;
+}
 export interface Ajustes {
   sonido: boolean;
   calidad: Nivel;
@@ -80,6 +90,7 @@ export interface Estado {
   /** llegó escaneando el código de este producto; se muestra mientras carga */ escaneado: string | null;
   /** pieza de la chacra que se está contando */ pieza: IdPieza | null;
   /** tiene la carretilla en las manos; si no, camina suelto */ lleva: boolean;
+  /** está en cuclillas */ agachado: boolean;
   /** se ve a la persona desde atrás; `trayendo` mientras se carga */ lejos: boolean;
   trayendo: boolean;
   /** en la ficha: qué se mira de la planta, por qué parte se va, qué se le está haciendo pasar y de qué se la acaba de curar */ pestana: Pestana;
@@ -91,6 +102,11 @@ export interface Estado {
   /** los males que ya supo curar */ curadas: Mal[];
   /** la que se busca con una pista, y si toca proponerlo */ busca: string | null;
   invita: boolean;
+  /** el celular en la mano, y qué muestra */ celular: Pantalla | null;
+  /** lo que ve su cámara y el último producto que leyó */ visor: Visto;
+  visto: string | null;
+  /** el número del pedido que hizo con la app y todavía no le entregan */ miPedido: string | null;
+  revisa: Revision | null;
   carro: Linea[];
   ajustes: Ajustes;
   aviso: Aviso | null;
@@ -101,6 +117,7 @@ const LLAVE = {
   ajustes: "retono:ajustes",
   cuaderno: "retono:cuaderno",
   curadas: "retono:curadas",
+  miPedido: "retono:pedido",
 } as const;
 const lee = (k: string): string | null => {
   try {
@@ -160,6 +177,16 @@ export function leerCuradas(t: string | null): Mal[] {
   }
 }
 
+/** El pedido de otra visita, si todavía espera en la caja. */
+function leerPedido(): string | null {
+  try {
+    const n: unknown = JSON.parse(lee(LLAVE.miPedido) ?? "null");
+    return libro.ver().ventas.some((v) => v.numero === n && v.estado === "lista") ? (n as string) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** La portada, o el aviso de que no abrió, está encima: lo de atrás no debe recibir el foco. */
 export const tapada = (s: Pick<Estado, "fase">): boolean => s.fase === "carga" || s.fase === "fallo";
 export const useTienda = create<Estado>()(() => ({
@@ -192,6 +219,7 @@ export const useTienda = create<Estado>()(() => ({
   escaneado: null,
   pieza: null,
   lleva: false,
+  agachado: false,
   lejos: false,
   trayendo: false,
   pestana: "comprar",
@@ -203,6 +231,11 @@ export const useTienda = create<Estado>()(() => ({
   curadas: leerCuradas(lee(LLAVE.curadas)),
   busca: null,
   invita: false,
+  celular: null,
+  visor: "nada",
+  visto: null,
+  miPedido: leerPedido(),
+  revisa: null,
   carro: leerCarro(lee(LLAVE.carro), existe),
   ajustes: leerAjustes(),
   aviso: null,
@@ -211,9 +244,9 @@ const pon = useTienda.setState,
   ve = useTienda.getState;
 /** Después de un fallo de la interfaz: todo cerrado y sin 3D, con lo que la persona ya tenía. */
 export function sinEscena(): void {
-  const { carro, ajustes, cuaderno, curadas } = ve();
+  const { carro, ajustes, cuaderno, curadas, miPedido } = ve();
   turno.parar();
-  pon({ ...useTienda.getInitialState(), carro, ajustes, cuaderno, curadas, fase: "plana" });
+  pon({ ...useTienda.getInitialState(), miPedido, carro, ajustes, cuaderno, curadas, fase: "plana" });
 }
 /** Un tramo recién cumplido: se dice cuando termina con lo que tiene delante. */
 let logrado: Omit<Aviso, "n"> | null = null;
@@ -225,6 +258,8 @@ useTienda.subscribe((s, a) => {
   if (s.ajustes !== a.ajustes) guarda(LLAVE.ajustes, s.ajustes);
   if (s.cuaderno !== a.cuaderno) guarda(LLAVE.cuaderno, s.cuaderno);
   if (s.curadas !== a.curadas) guarda(LLAVE.curadas, s.curadas);
+  if (s.miPedido !== a.miPedido) guarda(LLAVE.miPedido, s.miPedido);
+  if (s.celular !== a.celular) mundo?.celular(s.celular && (s.celular === "camara" ? "camara" : "mano"));
   if (s.cuaderno !== a.cuaderno || s.curadas !== a.curadas) {
     const antes = tramos(a.cuaderno, a.curadas),
       ahora = tramos(s.cuaderno, s.curadas),
@@ -264,7 +299,8 @@ calmar(ve().ajustes.quieto);
 export const conectar = (m: Mundo | null, llevaba: Linea[] = []): void => {
   mundo = m;
   const { carro } = ve();
-  if (m && carro !== llevaba) for (const { id } of [...llevaba, ...carro]) m.cuadrar(id, cuantos(carro, id));
+  if (m && carro !== llevaba) for (const { id } of [...llevaba, ...carro]) m.cuadrar(id, enBandeja(id));
+  if (m) for (const { id } of miVenta()?.renglones ?? []) m.cuadrar(id, enBandeja(id));
 };
 export const elMundo = (): Mundo | null => mundo;
 /** Lo que solo se hace en la escena, pedido mientras carga: se cierra la ventana y ocurre en cuanto se retira la portada. */
@@ -286,7 +322,7 @@ export const callar = (n: number): void => {
   if (ve().aviso?.n === n) pon({ aviso: null });
 };
 
-const CALLADO = { nota: null, pieza: null, charla: null, dice: null } as const;
+const CALLADO = { nota: null, pieza: null, charla: null, dice: null, celular: null, revisa: null } as const;
 
 // ───────── paneles
 export function abrirPanel(panel: Panel): void {
@@ -318,6 +354,12 @@ export function verDeCerca(id: string): void {
 }
 /** Si la página se abrió escaneando el código de un producto, lleva directo a él. */
 export function alEscanear(): void {
+  const lista = leerLista(location.href.replace(/^[^?]*/, `https://aqui/${caja.tienda}/`), caja.tienda, existe);
+  if (lista) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    alTraerLista(lista);
+    return;
+  }
   const id = escaneado(location.search, existe);
   if (id === null) return;
   history.replaceState(null, "", location.pathname + location.hash); // al recargar no vuelve a empezar por ahí
@@ -479,6 +521,25 @@ const noCabe = (id: string): Omit<Aviso, "n"> => ({
       : `Ya llevas ${TOPE}, el máximo por pedido`,
   producto: id,
 });
+/** El pedido hecho con la app que falta entregar. */
+export const miVenta = (numero = ve().miPedido): Venta | undefined => (numero ? libro.ver().ventas.find((v) => v.numero === numero) : undefined);
+/** Cuántos se ven en la bandeja: los que faltan pagar y los del pedido que falta entregar. */
+const enBandeja = (id: string): number => cuantos(ve().carro, id) + cuantos(miVenta()?.renglones ?? [], id);
+/** La carretilla que venía en un código, armada en un celular. */
+function alTraerLista(L: readonly Linea[]): void {
+  let carro = ve().carro;
+  for (const { id, n } of L) carro = poner(carro, id, Math.max(cuantos(carro, id), Math.min(n, cabe(id))), TOPE);
+  pon({ carro });
+  for (const { id } of L) mundo?.cuadrar(id, enBandeja(id));
+  const n = unidades(carro),
+    dice = (): void =>
+      avisar(
+        L.length
+          ? { texto: "Tu lista ya está en la carretilla", detalle: `${n === 1 ? "Llevas 1 producto" : `Llevas ${n} productos`}. Págalos en la caja.`, accion: "carretilla" }
+          : { texto: "Esa lista venía vacía", detalle: "Vuelve a crearla en la app." },
+      );
+  if (!espera(dice)) dice();
+}
 /** Desde la ficha: la planta vuela a la carretilla. */
 export function echar(id: string, n = 1): void {
   const antes = cuantos(ve().carro, id),
@@ -501,7 +562,7 @@ export function cambiar(id: string, n: number): void {
   pon({ carro });
   /* si deja lo que él mismo cosechó, puede volver a cosecharlo */
   if (pedido?.listo && !van && CULTIVOS[pedido.cultivo].producto === id) pon({ pedido: { ...pedido, listo: false } });
-  mundo?.cuadrar(id, van, true);
+  mundo?.cuadrar(id, enBandeja(id), true);
 }
 let antesDeDevolver: Linea[] = [];
 /** Se arrepintió: vuelve a su mesa. El aviso deja deshacerlo. */
@@ -528,12 +589,14 @@ export function devolverTodo(): void {
 /** Devuelve la carretilla a como estaba. */
 export function reponer(antes: Linea[]): void {
   pon({ carro: antes });
-  for (const l of antes) mundo?.cuadrar(l.id, l.n, true);
+  for (const l of antes) mundo?.cuadrar(l.id, enBandeja(l.id), true);
 }
 export function vaciar(): void {
   pon({ carro: [] });
   mundo?.vaciar();
-  mundo?.dejarCarro();
+  const mio = miVenta();
+  if (mio) for (const { id } of mio.renglones) mundo?.cuadrar(id, enBandeja(id));
+  else mundo?.dejarCarro();
 }
 /** Camina hasta la caja y abre el pedido al llegar. Sin 3D se abre de una vez. */
 export function irACaja(): void {
@@ -731,12 +794,167 @@ const mirarPedidos = prepararPedidos(libro, {
 });
 export const yaPago = (): void => {
   pagado = !!mundo;
+  cerrarCosecha();
+};
+/** Lo que él mismo cosechó ya se pagó: su zona se vuelve a cerrar. */
+const cerrarCosecha = (): void => {
   if (ve().pedido?.listo) {
     pon({ pedido: null });
     mundo?.abrirZona(null);
     avisar({ texto: "¡Gracias por tu compra!", detalle: "La entrada se volvió a cerrar." });
   }
 };
+
+// ───────── el celular, con la app
+/** Lo saca listo para escanear, o lo guarda. Si ya hay un pedido por entregar, muestra su código. */
+export function sacarCelular(): void {
+  const s = ve();
+  if (s.celular) return guardarCelular();
+  if (!mundo || s.fase !== "lista" || s.mostrador || s.viaje || s.huerto || s.revisa) return;
+  if (s.ficha) cerrarFicha();
+  pon({
+    panel: null,
+    ...CALLADO,
+    pista: false,
+    invita: false,
+    aviso: null,
+    yendoACaja: false,
+    visto: null,
+    visor: "nada",
+    celular: s.miPedido && !s.carro.length ? "codigo" : s.chacra ? "pedido" : "camara",
+  });
+}
+export const guardarCelular = (): void => pon({ celular: null });
+export const verEnCelular = (celular: Pantalla): void => pon({ celular, ...(celular === "camara" ? { visto: null } : {}) });
+/** Suma a la carretilla lo que acaba de leer. La misma de siempre: se ve en la bandeja y en «Ver carretilla». */
+export function agregarVisto(): void {
+  const id = ve().visto;
+  if (!id) return;
+  const antes = cuantos(ve().carro, id),
+    carro = poner(ve().carro, id, Math.max(antes, Math.min(antes + 1, cabe(id))), TOPE);
+  if (cuantos(carro, id) === antes) {
+    avisar(noCabe(id));
+    mundo?.sonido.no();
+    return;
+  }
+  pon({ carro });
+  mundo?.aLaCarretilla(id);
+}
+/** Convierte la carretilla en un pedido del sistema de ventas, pagado aquí o por pagar en la caja. Devuelve qué lo impidió. */
+export async function pedirConLaApp(pago: Pago): Promise<string | null> {
+  const { carro, miPedido } = ve();
+  if (!carro.length) return "Tu carretilla está vacía.";
+  if (miPedido) return "Primero recoge en la caja el pedido que ya hiciste.";
+  const numero = numeroLibre(libro.ver(), "web", Date.now()),
+    /* las que se llevan en la bandeja pasan a ser del pedido: se siguen viendo */
+    vuelve = (): void => pon({ carro, miPedido: null });
+  pon({ miPedido: numero, carro: [] });
+  const r = await libro.hacer({
+    t: "vender",
+    pedido: { numero, canal: "web", cliente: "Cliente de la app", renglones: carro, pago, nota: TRAE },
+  });
+  if (!r.bien) {
+    vuelve();
+    return r.falta;
+  }
+  // no hay nada que preparar: ya lo trae consigo
+  await libro.hacer({ t: "avanzar", numero, de: "por-preparar" });
+  if (pago !== "recibir") mundo?.sonido.cobra();
+  pon({ miPedido: numero, celular: "codigo" });
+  return null;
+}
+/** Se arrepintió: el pedido se anula y todo vuelve a ser una carretilla por pagar. */
+export async function cancelarPedido(): Promise<void> {
+  const v = miVenta();
+  if (!v || ve().revisa) return;
+  pon({ miPedido: null }); // lo cancela quien visita: no hay que contarle que se anuló
+  const r = await libro.hacer({ t: "anular", numero: v.numero });
+  if (!r.bien) {
+    pon({ miPedido: v.numero });
+    return avisar({ texto: "No se pudo cancelar", detalle: r.falta });
+  }
+  let { carro } = ve();
+  for (const { id, n } of v.renglones) carro = poner(carro, id, cuantos(carro, id) + n, TOPE);
+  pon({ carro, ...(ve().celular ? { celular: "pedido" as const } : {}) });
+  avisar({
+    texto: `Cancelaste el pedido ${v.numero}`,
+    detalle: v.cobrada ? "El pago de práctica se devolvió. Todo sigue en tu carretilla." : "Todo sigue en tu carretilla.",
+  });
+}
+/** Camina a la caja con el código listo. */
+export function llevarCodigo(): void {
+  irACaja();
+  pon({ yendoACaja: false, panel: null });
+}
+const tarda = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** Enseña su código: el cajero lo lee, compara en el sistema lo que pidió con lo que trae y se lo entrega. */
+export async function mostrarCodigo(): Promise<void> {
+  const venta = miVenta(),
+    m = mundo;
+  if (!venta || venta.estado !== "lista" || ve().revisa) return;
+  if (!m) return recoger(venta.numero);
+  const sigue = (): boolean => ve().revisa?.venta.numero === venta.numero && mundo === m,
+    pasa = (x: Partial<Revision>): void => pon((s) => (s.revisa ? { revisa: { ...s.revisa, ...x } } : {}));
+  pon({ panel: null, ficha: null, ...CALLADO, aviso: null, celular: "codigo", revisa: { venta, paso: "codigo", van: 0 } });
+  m.cajeroLee("codigo");
+  decir("cajero", "Buenas. A ver tu código.");
+  await tarda(1500);
+  if (!sigue()) return;
+  m.sonido.lector();
+  await tarda(600);
+  if (!sigue()) return;
+  pon({ celular: null });
+  pasa({ paso: "cosas" });
+  m.cajeroLee("cosas");
+  decir("cajero", "Aquí está en el sistema. Reviso que esté todo.");
+  for (let van = 1; van <= venta.renglones.length; van++) {
+    await tarda(Math.max(260, 720 - venta.renglones.length * 40));
+    if (!sigue()) return;
+    m.sonido.lector();
+    pasa({ van });
+  }
+  m.cajeroLee(null);
+  await tarda(700);
+  if (!sigue()) return;
+  if (venta.cobrada) return entregarMio();
+  pasa({ paso: "pago" });
+  decir("cajero", `Está completo. Son ${soles(venta.total)}. ¿Cómo pagas?`);
+}
+/** El cajero lo da por entregado en el sistema. */
+export async function entregarMio(pago?: Pago): Promise<void> {
+  const { revisa } = ve(),
+    numero = revisa?.venta.numero;
+  if (!numero || revisa.paso === "listo") return;
+  pon({ revisa: { ...revisa, paso: "listo" } });
+  const r = await libro.hacer({ t: "avanzar", numero, de: "lista", ...(pago ? { pago } : {}) });
+  if (!r.bien) {
+    pon({ revisa: null });
+    avisar({ texto: "No se pudo entregar", detalle: r.falta });
+    return;
+  }
+  if (pago) mundo?.sonido.cobra();
+  else mundo?.sonido.campana();
+  if (r.venta) pon({ revisa: { venta: r.venta, paso: "listo", van: r.venta.renglones.length } });
+  decir("cajero", "Todo en orden. ¡Gracias! Que crezcan bonitas.");
+  await tarda(3200);
+  if (ve().revisa?.venta.numero !== numero) return;
+  pon({ revisa: null, dice: null }); // el aviso sale donde estaba lo que dijo
+  avisar({ texto: `Compra entregada: ${numero}`, detalle: "Ya figura en el sistema de ventas.", accion: "ventas" });
+}
+/** Lo entregaron: aquí mismo, o desde el sistema de ventas en otra pestaña. Lo pagado sale de la carretilla. */
+libro.oir(() => {
+  const v = miVenta();
+  if (!v || v.estado === "lista" || v.estado === "por-preparar") return;
+  pon({ miPedido: null, ...(ve().celular === "codigo" ? { celular: null } : {}) });
+  mundo?.entregar(v.renglones);
+  if (v.estado === "entregada") cerrarCosecha();
+  if (ve().revisa) return;
+  avisar(
+    v.estado === "entregada"
+      ? { texto: `La caja entregó tu pedido ${v.numero}`, detalle: "Ya es tuyo. ¡Gracias por tu compra!" }
+      : { texto: `La caja anuló tu pedido ${v.numero}`, detalle: "Lo que llevabas volvió a la tienda." },
+  );
+});
 
 // ───────── atender la caja
 /** Pasa detrás del mostrador: vienen clientes y quien visita les vende con el sistema de la tienda. */
@@ -769,6 +987,7 @@ export async function atender(seccion: Seccion = "cobrar"): Promise<void> {
     despedir: (q) => m.despacha(q),
     mostrar: (L) => m.enMostrador(L),
     pasados: (L) => m.pasados(L),
+    muestra: (q, si) => m.muestra(q, si),
     decir,
     suena: (que) => (que === "pasa" ? m.sonido.lector() : que === "no" ? m.sonido.no() : m.sonido.cobra()),
   });
@@ -813,6 +1032,12 @@ export function tomarODejar(): void {
   else mundo.tomarCarro();
 }
 
+/** Se pone en cuclillas para ver lo que está bajo, o se levanta. */
+export function agacharse(): void {
+  const s = ve();
+  if (!s.ficha && !s.huerto && !s.mostrador && s.fase === "lista") mundo?.agacharse();
+}
+
 // ───────── ajustes
 /** Pasa de mirar con los propios ojos a seguir a la persona desde atrás, y al revés. */
 export function cambiarVista(): void {
@@ -854,6 +1079,8 @@ export function ejecutar(o: Orden): void {
       return irANota(o.nota);
     case "recoger":
       return void recoger(o.numero);
+    case "codigo":
+      return void mostrarCodigo();
     case "elegir":
       return abrirPanel("cosecha");
     case "abrir-caja":
@@ -892,6 +1119,8 @@ export function seguirAviso(): void {
 function salida(): (() => void) | null {
   const s = ve(),
     { aviso } = s;
+  if (s.celular && !s.revisa) return guardarCelular;
+  if (s.revisa) return s.revisa.paso === "listo" ? null : () => pon({ revisa: null, celular: null, dice: null });
   if (s.ficha) return cerrarFicha;
   if (s.charla) return cerrarCharla;
   if (s.nota || s.pieza) return cerrarNota;
@@ -912,7 +1141,11 @@ export function atajo(codigo: string): (() => void) | null {
     k = codigo.replace(/^(Key|Digit|Numpad)/, "");
   if (s.fase !== "lista" || s.viaje || s.mostrador || s.huerto || s.panel) return null;
   if (k === TECLAS.salir) return salida();
+  if (s.revisa) return k === "E" ? () => undefined : null;
+  if (k === TECLAS.celular) return sacarCelular;
   if (k === "E") {
+    if (s.celular === "camara") return () => verEnCelular("pedido");
+    if (s.celular) return pulsa(".celular .principal") ?? (() => undefined);
     if (s.ficha) return pulsa('.ficha[data-abierta="true"] .comprar .principal');
     if (s.nota || s.pieza) return cerrarNota;
     if (s.charla) return () => undefined; /* ahí se elige con un número */
@@ -931,6 +1164,8 @@ export function atajo(codigo: string): (() => void) | null {
       return cambiarVista;
     case TECLAS.carretilla:
       return tomarODejar;
+    case TECLAS.agacharse:
+      return s.ficha ? null : agacharse;
     case TECLAS.sonido:
       return () => ajustar({ sonido: !ve().ajustes.sonido });
     case TECLAS.ajustes:
@@ -951,7 +1186,7 @@ export const avisosDelMundo = {
   },
   /** La E: usa lo que se ofrece en pantalla. false si no se ofrecía nada. */
   hacer: (): boolean => {
-    const { usa } = acciones(ve(), porRecoger(libro.ver().ventas));
+    const { usa } = acciones(ve(), paraLlevar(libro.ver().ventas, ve().miPedido));
     if (usa) ejecutar(usa.orden);
     return !!usa;
   },
@@ -983,6 +1218,8 @@ export const avisosDelMundo = {
     cerrarFicha();
   },
   enCaja: (enCaja: boolean): void => {
+    /* se fue a mitad de la revisión: el pedido sigue esperando */
+    if (!enCaja && ve().revisa && ve().revisa!.paso !== "listo") pon({ revisa: null, celular: null });
     if (enCaja && ve().yendoACaja) pon({ enCaja, yendoACaja: false, panel: "caja" });
     else pon({ enCaja });
   },
@@ -999,6 +1236,9 @@ export const avisosDelMundo = {
       });
   },
   senala: (senalada: string | null): void => pon({ senalada }),
+  visor: (visor: Visto): void => pon({ visor }),
+  leyo: (visto: string): void => pon({ visto }),
+  agrega: agregarVisto,
   lejos: (): void => {
     clearTimeout(finAcercate);
     pon({ acercate: true });
@@ -1105,6 +1345,7 @@ export const avisosDelMundo = {
   pasa: (id: string): void => void caja.pasar(id),
   repite: (): void => turno.repetir(),
   lleva: (lleva: boolean): void => pon({ lleva }),
+  agachado: (agachado: boolean): void => pon({ agachado }),
   vista: (lejos: boolean, trayendo: boolean): void => pon({ lejos, trayendo }),
   huerto: (huerto: EstadoHuerto | null): void => pon({ huerto }),
   chacra: (chacra: EstadoChacra | null): void => pon({ chacra }),

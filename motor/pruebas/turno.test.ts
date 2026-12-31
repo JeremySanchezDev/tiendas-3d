@@ -3,6 +3,7 @@ import type { Linea } from "@motor/dinero";
 import { crearCaja } from "@motor/ventas/caja";
 import { LibroLocal } from "@motor/ventas/guardado";
 import { type Articulo, hay } from "@motor/ventas/libro";
+import { porRecoger } from "@motor/ventas/recojo";
 import { type Escenario, Turno } from "@motor/ventas/turno";
 
 type Q = "ana" | "beto";
@@ -43,10 +44,22 @@ function armar(semilla = 7, vienen: Q[] = ["ana", "beto"]) {
 type Todo = ReturnType<typeof armar>;
 const llega = (): Promise<unknown> => vi.advanceTimersByTimeAsync(2400);
 /** Hace lo que pida quien esté delante. */
-async function atiende({ caja, libro, ve }: Todo): Promise<void> {
+async function atiende({ caja, libro, turno, ve }: Todo): Promise<void> {
   const v = ve().visita!;
   if (v.a === "recoge") {
     for (let i = 0; i < 4 && ve().fase === "atiende"; i++) await libro.hacer({ t: "avanzar", numero: v.pedido! });
+    return;
+  }
+  if (v.a === "app") {
+    expect(caja.pasar(v.trae[0]!.id)).toBe(false); // primero, su código
+    expect(turno.porLeer).toBe(true);
+    turno.leer();
+    expect(turno.porLeer).toBe(false);
+    for (const { id, n } of v.trae) for (let i = 0; i < n; i++) expect(caja.pasar(id)).toBe(true);
+    expect(caja.pasar(v.trae[0]!.id)).toBe(false);
+    expect(turno.toca()).toMatch(/^Coincide/);
+    expect(caja.use.getState().lineas).toEqual([]);
+    await libro.hacer({ t: "avanzar", numero: v.pedido! });
     return;
   }
   if (v.a === "consejo") expect(caja.pasar("romero")).toBe(true);
@@ -75,7 +88,7 @@ describe("el turno en la caja", () => {
       expect(x.ve().atendidos).toBe(i + 1);
     }
     expect(x.libro.ver().ventas.length).toBe(antes + cobradas);
-    expect([...vistos].sort()).toEqual(["consejo", "recoge", "trae"]);
+    expect([...vistos].sort()).toEqual(["app", "consejo", "recoge", "trae"]);
   });
   it("solo pasa lo que trae el cliente, y no deja cobrar a medias", async () => {
     const x = armar(11);
@@ -161,6 +174,23 @@ describe("el turno en la caja", () => {
     expect(x.hizo.length).toBe(n);
     expect(x.caja.reglas).toEqual({});
     expect(x.caja.pasar("monstera")).toBe(true);
+  });
+  it("si se deja la caja con un pedido de la app a medias, se anula y el stock vuelve", async () => {
+    const x = armar(3);
+    x.turno.empezar(x.e);
+    for (let i = 0; i < 9 && x.ve().visita?.a !== "app"; i++) {
+      if (x.ve().fase === "atiende") await atiende(x);
+      await vi.advanceTimersByTimeAsync(4200);
+    }
+    const { pedido, trae } = x.ve().visita!,
+      id = trae[0]!.id,
+      van = hay(x.libro.ver(), id);
+    expect(pedido).toMatch(/^R/);
+    expect(porRecoger(x.libro.ver().ventas)).toBeUndefined(); // no es de quien visita
+    x.turno.parar();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(x.libro.ver().ventas.find((v) => v.numero === pedido)!.estado).toBe("anulada");
+    expect(hay(x.libro.ver(), id)).toBe(van + trae[0]!.n);
   });
   it("si todavía no llegó nadie al vivero, espera", async () => {
     const vienen: Q[] = [],

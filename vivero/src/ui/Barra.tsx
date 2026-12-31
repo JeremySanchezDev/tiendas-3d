@@ -7,10 +7,12 @@ import { TECLAS } from "../acciones";
 import { producto } from "../datos/productos";
 import {
   abrirDeBarra,
+  agacharse,
   ajustar,
   atender,
   cambiarVista,
   elMundo,
+  sacarCelular,
   tapada,
   tomarODejar,
   useTienda,
@@ -22,7 +24,9 @@ import {
   Carretilla,
   Cerrar,
   ConSonido,
+  Cuclillas,
   Cuaderno,
+  IconoCelular,
   Lista,
   Manos,
   Persona,
@@ -40,6 +44,8 @@ export function Barra() {
     lejos = useTienda((s) => s.lejos),
     lleva = useTienda((s) => s.lleva),
     trayendo = useTienda((s) => s.trayendo),
+    agachado = useTienda((s) => s.agachado),
+    celular = useTienda((s) => s.celular !== null),
     n = unidades(carro),
     suma = total(carro, (id) => producto(id).precio);
   return (
@@ -54,6 +60,19 @@ export function Barra() {
             <Lista />
             <Tecla k={TECLAS.catalogo} />
             <span>Catálogo</span>
+          </button>
+          <button
+            type="button"
+            className="compacto"
+            aria-pressed={celular}
+            aria-keyshortcuts={TECLAS.celular}
+            disabled={huerto}
+            title="Escanear productos con la app y pagar desde el celular"
+            onClick={sacarCelular}
+          >
+            <IconoCelular />
+            <Tecla k={TECLAS.celular} />
+            <span>Celular</span>
           </button>
           <button
             type="button"
@@ -100,6 +119,10 @@ export function Barra() {
             <Manos />
             <Tecla k={TECLAS.carretilla} />
             <span>{lleva ? "Dejar carretilla" : "Tomar carretilla"}</span>
+          </button>
+          <button type="button" className="compacto con-dedo" aria-pressed={agachado} aria-label="Agacharse" onClick={agacharse}>
+            <Cuclillas />
+            <span>{agachado ? "Levantarse" : "Agacharse"}</span>
           </button>
           <button
             type="button"
@@ -200,6 +223,20 @@ export function PanelAjustes() {
         <div className="con-raton">
           <dt>Tecla E</dt>
           <dd>Todo lo demás: hablar, pagar, entrar a una zona, conocer una pieza, sembrar y cosechar.</dd>
+        </div>
+        <div>
+          <dt>Escanear con el celular</dt>
+          <dd>
+            Con el botón Celular<span className="con-raton"> o la tecla Q</span> lees los códigos QR, armas tu pedido y lo pagas.
+            En la caja solo muestras tu código.
+          </dd>
+        </div>
+        <div>
+          <dt>Agacharse</dt>
+          <dd>
+            <span className="con-raton">Con la tecla Z.</span>
+            <span className="con-dedo">Con su botón.</span> Sirve para ver lo que está en los estantes de abajo.
+          </dd>
         </div>
         <div className="con-raton">
           <dt>Tecla X</dt>

@@ -13,6 +13,9 @@ export interface OpcionesJugador {
   quieto: boolean;
   paso?: (fuerza: number) => void;
 }
+/** Cuánto bajan los ojos al agacharse del todo, y cuánto se adelantan. */
+export const BAJA_OJOS = 0.52;
+const ADELANTA = 0.12;
 const PITCH_MIN = -1.3,
   PITCH_MAX = 0.75,
   VUELTA = 3.4;
@@ -41,6 +44,8 @@ export class Jugador {
   /** tercera persona: la mirada queda libre y el cuerpo se vuelve hacia donde camina */ lejos = false;
   private wc = 0;
   /** cuánto más atrás se para quien va sin carro para ver lo mismo */ retraso = 0;
+  /** quiere estar en cuclillas, y cuánto lo está ya (0 de pie, 1 del todo) */ agachado = false;
+  baja = 0;
   /** compás de los pies que se ven, si se ven: la vista sube y baja con ellos */ compas: number | null = null;
   constructor(
     public suelo: Suelo,
@@ -65,6 +70,7 @@ export class Jugador {
   /** Camina hasta un punto (o lo más cerca posible) y al llegar mira hacia donde se le diga. */
   ir(b: Punto, mira?: { giro: number; mira?: number }, llegar?: () => void): void {
     this.libreMira = false;
+    this.agachado = false; // quien va a algún sitio camina de pie
     this.camino = this.rejilla.ruta(this.p, b);
     this.meta = mira ? { giro: mira.giro, mira: mira.mira ?? this.op.inclina } : null;
     this.alLlegar = llegar ?? null;
@@ -114,6 +120,12 @@ export class Jugador {
     const k = this.quieto ? 0 : ((fov * Math.PI) / 180 / alto) * 1.12;
     this.wg = lim(vx * k, -5, 5);
     this.wm = lim(vy * k, -3, 3);
+  }
+  /** Baja o se levanta. Va aparte del paso: también sigue mientras toma o deja el carro. */
+  bajar(dt: number): void {
+    const m = this.agachado ? 1 : 0;
+    this.baja = this.quieto ? m : mezcla(this.baja, m, hacia(0.1, dt));
+    if (Math.abs(this.baja - m) < 0.002) this.baja = m;
   }
   empujar(d: number): void {
     this.parar();
@@ -220,7 +232,7 @@ export class Jugador {
         a += this.impulso;
         this.impulso *= Math.exp(-dt / 0.22);
       }
-      const r = this.lejos ? (ejes[3] ? 3.3 : 1.95) : ejes[3] ? 3.7 : 2.25;
+      const r = (this.lejos ? (ejes[3] ? 3.3 : 1.95) : ejes[3] ? 3.7 : 2.25) * mezcla(1, ejes[3] ? 0.42 : 0.5, this.baja);
       vx = (-s * a + c * l) * r;
       vz = (-c * a - s * l) * r;
       if (!manual) tau = 0.13;
@@ -313,6 +325,8 @@ export class Jugador {
     this.balanceo = o.balanceo;
     this.impulso = o.impulso;
     this.quieto = o.quieto;
+    this.agachado = o.agachado;
+    this.baja = o.baja;
     this.lejos = o.lejos;
     this.sujeto = false;
   }
@@ -329,11 +343,12 @@ export class Jugador {
     const s = Math.sin(this.giro),
       k = Math.cos(this.giro),
       b = this.balanceo,
+      q = this.op.atras - ADELANTA * this.baja,
       fase = this.compas === null ? this.fase : (this.compas * 2 + 0.5) * Math.PI,
-      y = this.op.alto - Math.abs(Math.sin(fase)) * 0.016 * b + 0.008 * b,
+      y = this.op.alto - BAJA_OJOS * this.baja - Math.abs(Math.sin(fase)) * 0.016 * b + 0.008 * b,
       l = Math.sin(fase) * 0.009 * b;
     c.rotation.order = "YXZ";
-    c.position.set(this.p.x + s * this.op.atras + k * l, y, this.p.z + k * this.op.atras - s * l);
+    c.position.set(this.p.x + s * q + k * l, y, this.p.z + k * q - s * l);
     c.rotation.set(this.mira, this.giro, -Math.sin(fase) * 0.0016 * b);
   }
 }

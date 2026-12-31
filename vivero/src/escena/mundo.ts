@@ -20,7 +20,7 @@ import { Aparcado } from "@motor/aparcado";
 import { Bucle } from "@motor/bucle";
 import { Descarga } from "@motor/descarga";
 import { Llevar } from "@motor/llevar";
-import { placaBajo } from "@motor/etiquetas";
+import { codigosDe, placaBajo, placaEnVisor } from "@motor/etiquetas";
 import { Mostrador } from "@motor/mostrador";
 import { asomarse, type Parada, pose } from "@motor/encuadre";
 import { Clientela } from "@motor/clientela";
@@ -34,16 +34,17 @@ import type { Linea } from "@motor/dinero";
 import { Entrada, type Palanca, type Raton } from "@motor/entrada";
 import { Etapa, TONOS } from "@motor/etapa";
 import { Bandeja, type CajaFija, cargarFisica, Cosecha, type Pose, Sueltos } from "@motor/fisica";
-import { Jugador } from "@motor/jugador";
+import { ANTE_EL_PECHO, crearCelular, enMano, sostener } from "@motor/celular";
+import { BAJA_OJOS, Jugador } from "@motor/jugador";
 import { VistaLejos } from "@motor/lejos";
-import { Persona } from "@motor/persona";
+import { type Mano, Persona, type Postura } from "@motor/persona";
 import { Propio } from "@motor/propio";
 import { matriz } from "@motor/lote";
 import { materialPlanta, mecer, reloj, roceQuieto, rozar, viva } from "@motor/materiales";
 import { abrirPaquete, type Malla } from "@motor/paquete";
 import { largo, Rejilla } from "@motor/ruta";
 import { Selector } from "@motor/seleccion";
-import { entraSale, giro, hacia, lim, mezcla, suave } from "@motor/suave";
+import { entraSale, giro, hacia, lim, mezcla, muelle, suave } from "@motor/suave";
 import { type Aro, contorno, type Hueco, Vitrina } from "@motor/vitrina";
 import type { Visitante } from "@motor/vecinos";
 import { SombraViva } from "@motor/viva";
@@ -95,6 +96,10 @@ export interface Avisos {
   /** ya la tiene enfrente y puede girarla; null al dejarla */ enMano(producto: string | null): void;
   enCaja(si: boolean): void;
   /** tiene o no la carretilla en las manos */ lleva(si: boolean): void;
+  /** se agachó o se levantó */ agachado(si: boolean): void;
+  /** el celular ve un código, lo ve de muy lejos o no ve ninguno */ visor(que: Visto): void;
+  /** el celular leyó el código de un producto */ leyo(producto: string): void;
+  /** pulsó con el celular en la mano: agregar lo que leyó */ agrega(): void;
   /** tocó el mostrador */ tocoCaja(): void;
   /** tocó algo que ya lleva: con el ratón en la mira se devuelve; con el dedo se abre la carretilla */ tocoLlevada(producto: string, directo: boolean): void;
   /** vendiendo: tocó un producto que falta pasar */ pasa(producto: string): void;
@@ -167,6 +172,8 @@ export interface Estadisticas {
   alto: number;
   perfil: string;
 }
+/** Lo que ve la cámara del celular: nada, un código muy lejos, o uno que ya puede leer. */
+export type Visto = "nada" | "lejos" | "ve";
 /** Planta elegida: primero se camina hasta ella y después se toma de la mesa. */
 interface Ficha {
   unidad: Tomable;
@@ -175,6 +182,8 @@ interface Ficha {
 
 const ALTO = 1.66,
   ALCANCE = 2.75,
+  /** desde dónde lee un código el celular, y desde dónde ya lo distingue */ LEE_CODIGO = 2.6,
+  VE_CODIGO = 5,
   MIRA_MESA = -0.33,
   /** a qué distancia se conversa */ CHARLA = 1.12;
 /** Detrás del mostrador se mira a los lados, no a la espalda. */
@@ -202,6 +211,8 @@ interface Cerca {
 }
 const siguiente = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r));
 const _v = new Vector3(),
+  _ojos = new Vector3(),
+  _cel = new Vector3(),
   _m = new Matrix4(),
   _pose: Pose = { p: new Vector3(), q: new Quaternion() },
   _s = { x: 0, y: 0, frente: 0 };
@@ -290,6 +301,13 @@ export class Mundo {
   };
   private readonly ojosAntes = new Vector3();
   /** dónde se ve parado a quien visita */ private readonly pies = { x: 0, z: 0 };
+  /** el celular: por su cámara se mira la tienda, o solo va en la mano */ private celu: "camara" | "mano" | null = null;
+  private readonly cel = crearCelular();
+  private readonly celK = { p: 0, v: 0 };
+  private readonly manosCel: [Mano, Mano] = [0, 1].map(() => ({ p: new Vector3(), d: new Vector3(), u: new Vector3(), k: 0 })) as [Mano, Mano];
+  /** el hueco de su pantalla, por donde se ve la tienda, y dónde queda, de -1 a 1 */ visor: HTMLElement | null = null;
+  private ventana = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly lente = { id: null as string | null, t: 0, ido: 0, dicho: false, que: "nada" as Visto };
   private hablante: IdPersona | null = null;
   private vecino: IdPersona | null = null;
   /** revisiones seguidas en que alguien espera y nadie le habla */ private callados = 0;
@@ -396,7 +414,7 @@ export class Mundo {
     );
     this.carro.quieto = this.op.quieto;
     this.carro.alCaer = (f) => this.sonido.maceta(f);
-    this.moviles.add(this.carro.grupo);
+    this.moviles.add(this.carro.grupo, this.cel);
     e.escena.add(this.moviles);
     this.sombraHuerto = new SombraViva(sol, 2.15, e.perfil.ligera ? 1024 : 1408);
     /* sin bancal en la sala: se arma aparte y no se dibuja */
@@ -431,6 +449,21 @@ export class Mundo {
     this.aparcado.alMover = () => this.gente?.vecinos.repensar();
     this.gente.vecinos.quieto = this.op.quieto;
     this.gente.vecinos.alSaludar = (v) => this.av.saluda(v.id);
+    // desde cada sitio se leen los códigos de enfrente
+    for (const s of this.gente.vecinos.local.sitios)
+      s.codigos = codigosDe(this.inv.codigos)
+        .filter(({ c, n }) => {
+          const dx = c.x - s.p.x,
+            dz = c.z - s.p.z,
+            d = Math.hypot(dx, dz);
+          return d < 1.7 && dx * n.x + dz * n.z < 0 && (-Math.sin(s.giro) * dx - Math.cos(s.giro) * dz) / d > 0.6;
+        })
+        .map((q) => q.c);
+    this.gente.vecinos.alEscanear = ({ id, blanco: { x, z } }) =>
+      setTimeout(() => {
+        const { x: a, z: b } = this.jugador.p;
+        if (this.vivo && !this.enPausa && Math.hypot(x - a, z - b) < 5 && this.gente?.vecinos.de(id)?.gesto === "escanea") this.sonido.lector();
+      }, 1500);
     this.clientela = this.crearClientela(this.gente);
     await this.armarZonas().catch(() => undefined);
     if (!this.vivo) return;
@@ -955,9 +988,18 @@ export class Mundo {
       if (this.ficha?.fase === "viendo" && !this.tocaObjeto(x, y)) this.av.pideCerrar();
       return;
     }
+    if (this.celu === "camara" && this.entrada.raton === "preso") {
+      this.av.agrega();
+      return;
+    }
     const q = this.bajo(x, y, tactil);
     if (!q.cerca) {
       if (q.que !== "nada" && q.que !== "piso" && q.que !== "mesa") this.av.lejos();
+      return;
+    }
+    if (q.que === "planta" && this.celu === "camara") {
+      this.sonido.lector();
+      this.av.leyo(q.unidad.producto);
       return;
     }
     if (q.que === "planta") {
@@ -998,6 +1040,113 @@ export class Mundo {
       this.jugador.ir(d);
       this.marcar(d);
     }
+  }
+  // ───────── el celular
+  /** Saca o guarda el celular. Con la cámara abierta se mira desde los ojos: la persona taparía los códigos. */
+  celular(modo: "camara" | "mano" | null): void {
+    if (modo === this.celu) return;
+    this.celu = modo;
+    this.vista.cerca = modo === "camara";
+    this.ventana.w = 0;
+    Object.assign(this.lente, { id: null, t: 0, ido: 0, dicho: false, que: "nada" });
+    this.dejarDeSenalar();
+    this.lienzo.style.cursor = "";
+  }
+  /** Busca un código en lo que se ve por el visor, y lo lee si lo tiene un instante. */
+  private enfocarCodigo(dt: number): void {
+    const v = this.visor,
+      e = this.etapa,
+      L = this.lente,
+      H = this.ventana,
+      c = e.camara;
+    if (!v) return;
+    if (!H.w || this.n % 30 === 0) {
+      const r = v.getBoundingClientRect(),
+        q = this.lienzo.getBoundingClientRect();
+      H.x = ((r.left + r.width / 2 - q.left) / q.width) * 2 - 1;
+      H.y = 1 - ((r.top + r.height / 2 - q.top) / q.height) * 2;
+      H.w = (r.width / q.width) * 0.86;
+      H.h = (r.height / q.height) * 0.86;
+    }
+    const [px, pz] = this.parado(),
+      ojos = _ojos.set(px, c.position.y, pz);
+    let q = placaEnVisor(this.inv.codigos, c, H, ojos, VE_CODIGO);
+    const x = (H.x * 0.5 + 0.5) * e.ancho,
+      y = (0.5 - H.y * 0.5) * e.alto;
+    if (!q) {
+      // lo que cuelga o está sembrado no tiene placa: se reconoce la planta
+      const b = this.apuntado(rayoDe(c, x, y, e.ancho, e.alto), false);
+      if (b.que === "planta") {
+        const u = b.unidad;
+        q = { id: u.producto, c: _v.set(u.x, u.y + altoDe(u) * 0.4, u.z).clone(), radio: 0.12, lejos: Math.hypot(u.x - px, u.z - pz) };
+      }
+    }
+    const listo = q !== null && q.lejos < LEE_CODIGO,
+      que: Visto = listo ? "ve" : q ? "lejos" : "nada";
+    if (q && listo) {
+      if (L.id !== q.id) Object.assign(L, { id: q.id, t: 0, dicho: false });
+      L.ido = 0;
+      L.t += dt;
+      if (L.t > 0.3 && !L.dicho) {
+        L.dicho = true;
+        this.sonido.lector();
+        this.av.leyo(q.id);
+      }
+    } else if (L.id && (L.ido += dt) > 0.8) Object.assign(L, { id: null, t: 0, dicho: false });
+    if (que !== L.que) this.av.visor((L.que = que));
+    const m = v.firstElementChild as HTMLElement | null;
+    if (!m) return;
+    // el recuadro va hasta el código y lo rodea
+    let w = v.clientWidth * 0.62,
+      mx = 0,
+      my = 0;
+    if (q) {
+      _v.copy(q.c).project(c);
+      mx = (_v.x * 0.5 + 0.5) * e.ancho - x;
+      my = (0.5 - _v.y * 0.5) * e.alto - y;
+      w = lim((q.radio * 2.1 * e.alto) / (2 * Math.tan((c.fov * Math.PI) / 360) * c.position.distanceTo(q.c)), 34, v.clientWidth * 0.8);
+    }
+    const M = this.marco,
+      k = this.op.quieto ? 1 : hacia(q ? 0.06 : 0.14, dt);
+    M.x = mezcla(M.x, mx, k);
+    M.y = mezcla(M.y, my, k);
+    M.w = mezcla(M.w || w, w, k);
+    m.style.transform = `translate(-50%, -50%) translate(${M.x.toFixed(1)}px, ${M.y.toFixed(1)}px)`;
+    m.style.width = m.style.height = `${M.w.toFixed(1)}px`;
+  }
+  private readonly marco = { x: 0, y: 0, w: 0 };
+  /** Lo escaneado vuela de su mesa a la carretilla. */
+  aLaCarretilla(producto: string): void {
+    if (!this.tiene(producto)) {
+      void this.traerCosas().then(
+        () => this.vivo && this.aLaCarretilla(producto),
+        () => undefined,
+      );
+      return;
+    }
+    const u = this.masCerca(this.inv.unidades.filter((q) => q.producto === producto && !this.vacias.has(q.id))),
+      desde: Pose = u
+        ? { p: new Vector3(u.x, u.y, u.z), q: new Quaternion().setFromAxisAngle(ARRIBA, u.giro) }
+        : { p: new Vector3(0, -0.1, -0.9).applyMatrix4(this.etapa.camara.matrixWorld), q: new Quaternion() };
+    if (u) {
+      this.sacarDeMesa(u);
+      this.vacias.add(u.id);
+    }
+    if (!this.carro.poner(producto, u ? u.variante : 1, desde)) this.av.apartada(producto);
+    this.sonido.hojas();
+  }
+  /** El cajero acerca el lector a la pantalla de quien visita, o a lo que trae. */
+  cajeroLee(que: "codigo" | "cosas" | null): void {
+    const [x, z] = this.parado(),
+      c = plano.caja;
+    this.gente?.vecinos.lector(
+      que === null ? null : que === "codigo" ? _v.set(mezcla(x, c.x, 0.45), 1.2, mezcla(z, c.z, 0.45)) : _v.set(c.x + 0.1, TABLERO.y + 0.12, TABLERO.cliente),
+      que === null ? 0.2 : 4,
+    );
+  }
+  /** Lo que ya se pagó deja la bandeja: se lo lleva quien visita. */
+  entregar(L: readonly Linea[]): void {
+    for (const { id, n } of L) for (let i = 0; i < n; i++) if (!this.carro.quitar(id)) break;
   }
   private tocaObjeto(x: number, y: number): boolean {
     const o = this.vitrina.objeto,
@@ -1330,6 +1479,19 @@ export class Mundo {
       j.ir(this.llevar.cabe(q.fuera(-8.8, 0)));
       this.dejarViaje(true);
     } else if (va) j.ir(this.llevar.cabe(q.fuera(sigue ? va.x : -7.6, va.z)));
+  }
+  /** Quien visita, esté en la sala o en una zona. */
+  private get quien(): Jugador {
+    return this.enChacra ? this.chacra!.jugador : this.jugador;
+  }
+  private dichoAgachado = false;
+  /** Se agacha o se levanta. */
+  agacharse(): void {
+    const j = this.quien;
+    if (this.vitrina.activa || this.venia || this.huerto.activo || j.sujeto) return;
+    j.parar();
+    j.agachado = !j.agachado;
+    this.sonido.paso(0.3);
   }
   /** Quien tiene ahora el paso: el del vivero o el de la zona donde está. */
   private get mando(): Llevar {
@@ -1748,6 +1910,8 @@ export class Mundo {
     if (this.vista.activa) await this.verLejos(false);
     this.vista.t = 0;
     j.parar();
+    j.agachado = false;
+    j.baja = 0;
     j.v.x = j.v.z = 0;
     j.sujeto = true;
     this.encuadre();
@@ -1849,11 +2013,25 @@ export class Mundo {
         if (d && cerca(d.p)) this.av.comenta(q, texto);
       },
       suena: (que, p) => {
-        if (cerca(p)) this.sonido[que === "pasa" ? "lector" : "cobra"]();
+        if (cerca(p)) this.sonido[que === "cobra" ? "cobra" : "lector"]();
       },
+      codigo: (a) => this.codigoDe(a.id, a.p),
       compro: (q, id) => this.av.compro(q, id, g.seNota(q) && cerca(g.donde(q)!.p)),
       mesa: { cliente: new Vector3(x, y, z1), pasado: new Vector3(x, y, z2) },
     });
+  }
+  /** La placa QR de ese producto que está junto a ese punto. */
+  private codigoDe(id: string, p: Vector3): Vector3 | null {
+    let mejor: Vector3 | null = null,
+      menos = 1.8;
+    for (const q of codigosDe(this.inv.codigos)) {
+      const d = q.id === id ? q.c.distanceTo(p) : Infinity;
+      if (d < menos) {
+        menos = d;
+        mejor = q.c;
+      }
+    }
+    return mejor;
   }
   /** Los clientes que ya llegaron al vivero. */
   clientes(): IdPersona[] {
@@ -1862,7 +2040,15 @@ export class Mundo {
   llamar(q: IdPersona, llego: () => void): void {
     this.gente?.compra(q, llego);
   }
+  /** Le enseña su celular a quien atiende, o lo guarda. */
+  muestra(q: IdPersona, si: boolean): void {
+    const v = this.gente?.vecinos.de(q);
+    if (!v) return;
+    v.blanco.copy(this.etapa.camara.position);
+    v.gesto = si ? "muestra" : "nada";
+  }
   despacha(q: IdPersona): void {
+    this.muestra(q, false);
     this.gente?.seVa(q);
   }
   /** Lo que el cliente deja sobre el mostrador; null: se lo lleva. */
@@ -2155,7 +2341,7 @@ export class Mundo {
       z = yo.z + Math.cos(g_) * vista.atras;
     this.pies.x = x;
     this.pies.z = z;
-    if (vista.visible || this.huerto.activo) u.ojos.set(x, 1.55, z);
+    if (vista.visible || this.huerto.activo) u.ojos.set(x, 1.55 - BAJA_OJOS * j.baja, z);
     else u.ojos.copy(c.position);
     const k = dt > 0 && u.ojos.distanceTo(this.ojosAntes) < 0.5 ? 1 / dt : 0;
     u.vo.x = (u.ojos.x - this.ojosAntes.x) * k;
@@ -2199,6 +2385,8 @@ export class Mundo {
       j = this.jugador,
       c = e.camara;
     this.n++;
+    const { agachado } = this.quien;
+    if (agachado !== this.dichoAgachado) this.av.agachado((this.dichoAgachado = agachado));
     reloj.uT.value = this.op.quieto ? 0 : t;
     if (!this.op.quieto) this.inv.paisaje.paso(dt, c);
     this.moverRejas(dt);
@@ -2216,6 +2404,7 @@ export class Mundo {
       this.cruzar();
       return;
     }
+    j.bajar(dt);
     if (!this.llevar.paso(dt)) j.paso(dt, this.entrada.ejes());
     this.atajar();
     this.cuidar(dt);
@@ -2240,7 +2429,8 @@ export class Mundo {
     if (crece && !h.activo && this.n % 40 === 0) this.inv.sombrear();
     if (this.convivir(dt)) cambio = true;
     if (!this.vitrina.tapa) {
-      this.senalar();
+      if (this.celu === "camara") this.enfocarCodigo(dt);
+      else this.senalar();
       this.inv.lote.detallar(c.position, e.perfil.lod);
       this.animarAros(dt);
       if (cambio) this.sombrearMoviles();
@@ -2335,11 +2525,29 @@ export class Mundo {
       giro: j.cuerpo,
       mira: j.giro,
       cabeceo: j.mira,
+      cuclillas: j.baja,
+      ...this.conCelular(p, x, z, yo, dt),
       ojos: yo ? this.etapa.camara : undefined,
       ...(this.llevar.empuja ? { manijas: c.asas() } : {}),
       empuja: this.llevar.empuja && (j.rapidez > 0.06 || Math.abs(j.w) > 0.12 || c.levantada > 0.3),
     });
+    enMano(this.cel, p, this.manosCel[0], yo ? 0 : this.manosCel[0].k);
     return p.sucia || !antes;
+  }
+  /** La mano que lleva el celular, y la mirada puesta en él. Con los propios ojos no hace falta: lo que se ve es su pantalla. */
+  private conCelular(p: Persona, x: number, z: number, yo: boolean, dt: number): Partial<Postura> {
+    const m = this.manosCel[0],
+      j = this.jugador;
+    muelle(this.celK, this.celu && !yo ? 1 : 0, 8, dt);
+    m.k = lim(this.celK.p, 0, 1);
+    if (m.k < 0.01) return {};
+    ANTE_EL_PECHO(p.reposo("brazoD").y - BAJA_OJOS * 0.8 * j.baja, _cel);
+    _cel.applyAxisAngle(ARRIBA, j.cuerpo);
+    _cel.x += x;
+    _cel.z += z;
+    p.articulacion("cabeza", _ojos).y += 0.08;
+    sostener(m, _cel, _ojos);
+    return { manos: this.manosCel, mira: j.cuerpo, cabeceo: -0.5 };
   }
   /** Sombra de lo que se mueve: el carro, y dentro del huerto también las matas y las herramientas. */
   private sombrearMoviles(): void {

@@ -15,6 +15,11 @@ export function Cliente({ turno }: { turno: Turno<string> }) {
         )}
         <p className="v-toca">{turno.toca()}</p>
       </div>
+      {turno.porLeer && visita?.pedido && (
+        <button type="button" className="principal" onClick={() => turno.leer()}>
+          Leer su código
+        </button>
+      )}
     </section>
   );
 }

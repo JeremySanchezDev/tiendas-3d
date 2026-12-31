@@ -35,6 +35,8 @@ export interface Mano {
   /** cuánto se cierran los nudillos, las puntas y el pulgar desde la mano suelta (radianes; negativo, abre) */ c?: Cierre;
 }
 export type Cierre = readonly [number, number, number];
+/** Cuánto levanta los talones quien está en cuclillas (radianes). */
+const TALON = 0.24;
 /** Dónde están los puños en la textura del visitante (la carta «mano» de arte/comun/persona_armar.py): esquinas de u y v. */
 const PUNO = [0.5732, 0.7832, 0.7207, 0.9453] as const;
 /** Alrededor de una barra. */
@@ -55,6 +57,7 @@ export interface Postura {
   /** la cámara, si se mira con sus propios ojos: sin cabeza que tape; de frente solo asoma, al andar, la mano que va hacia delante; al bajar la vista, el cuerpo */ ojos?:
     PerspectiveCamera | undefined;
   /** cuánto se agacha hacia el suelo, de 0 a 1 */ agacha?: number;
+  /** cuánto está en cuclillas, de 0 a 1: así también camina */ cuclillas?: number;
 }
 interface Esqueleto {
   huesos: [string, number, [number, number, number]][];
@@ -494,6 +497,8 @@ export class Persona {
     );
     if (this.agarra < 0.002) this.agarra = 0;
     const { R, P, Q, n, pies } = this,
+      cu = q.cuclillas ?? 0,
+      /** en cuclillas los talones se despegan un poco */ planta = (p: Pie): number => p.a - TALON * cu,
       [D, I] = pies,
       k_ = trote(rap);
     // ── pies en el sistema del cuerpo: el tobillo gira sobre el talón o sobre la punta, según cómo pise
@@ -511,11 +516,12 @@ export class Persona {
     pies.forEach((p, i) => {
       loc(p.x, p.z, 0, tob[i]!);
       const g = (gp[i] = giro(this.g, p.g)),
-        S = Math.sin(p.a),
-        C = Math.cos(p.a),
+        a = planta(p),
+        S = Math.sin(a),
+        C = Math.cos(a),
         { tobillo: H, punta: U, largo: l, talon: e } = talla,
-        y = p.a < 0 ? U + (H - U) * C - l * S : H * C + e * S,
-        z = p.a < 0 ? -l + (H - U) * S + l * C : e + H * S - e * C;
+        y = a < 0 ? U + (H - U) * C - l * S : H * C + e * S,
+        z = a < 0 ? -l + (H - U) * S + l * C : e + H * S - e * C;
       tob[i]!.x += z * Math.sin(g);
       tob[i]!.z += z * Math.cos(g);
       tob[i]!.y = y + p.alto + (this.piso ? this.piso(p.x, p.z) - this.h : 0);
@@ -543,7 +549,7 @@ export class Persona {
         lim(this.ax * 0.012, -0.05, 0.07) +
         Math.sin(this.t * 1.55) * 0.004,
       abajo = q.agacha ?? 0,
-      do_ = this.doblez + abajo * 0.62,
+      do_ = this.doblez + abajo * 0.62 + cu * 0.36,
       vaiven = curva("gira", fase, k_) * m_ * ru,
       hombros = curva("pecho", fase, k_) * m_ * ru * mezcla(1, 0.3, this.agarra),
       ladeo = curva("ladea", fase, k_) * m_ * cad_ * 0.85 + des.p * (this.cara ? 0.052 : 0.038);
@@ -556,10 +562,10 @@ export class Persona {
     P[cad]!.set(
       curva("lado", fase, k_) * m_ * cad_ + des.p * 0.032 * talla.k,
       0,
-      R[cad]!.z + do_ * 0.05 + abajo * 0.13,
+      R[cad]!.z + do_ * 0.05 + abajo * 0.13 + cu * 0.1,
     );
     // sube y baja dos veces por ciclo: más cuanto más larga es la zancada
-    const y = talla.cadera + curva("sube", fase, k_) * m_ * Math.max(1, m_) * talla.k - abajo * 0.3 * talla.k;
+    const y = talla.cadera + curva("sube", fase, k_) * m_ * Math.max(1, m_) * talla.k - (abajo * 0.3 + cu * 0.42) * talla.k;
     let techo = 9;
     this.piernas.forEach((m, i) => {
       _a.copy(R[m.a]!).sub(R[cad]!).applyQuaternion(Q[cad]!).add(P[cad]!);
@@ -606,11 +612,11 @@ export class Persona {
       const g = gp[i]! * 0.55,
         A = P[m.a]!,
         F = P[m.c]!.copy(tob[i]!);
-      _z.set(-Math.sin(g) + m.lado * 0.07, 0, -Math.cos(g));
+      _z.set(-Math.sin(g) + m.lado * (0.07 + 0.3 * cu), 0, -Math.cos(g));
       this.extender(m, A, F, _z, true);
       const p = pies[i]!,
         dedo = m.c + 1;
-      Q[m.c]!.setFromAxisAngle(EY, gp[i]!).multiply(_q.setFromAxisAngle(EX, p.a));
+      Q[m.c]!.setFromAxisAngle(EY, gp[i]!).multiply(_q.setFromAxisAngle(EX, planta(p)));
       hijo(dedo, m.c);
       Q[dedo]!.setFromAxisAngle(EY, gp[i]!).multiply(
         _q.setFromAxisAngle(EX, p.a < 0 ? p.a * (p.t < 1 ? 0.75 * suave(0, 0.35, p.t) : 0) : p.a),
@@ -631,9 +637,9 @@ export class Persona {
       const fb = fase + (i ? 0.5 : 0),
         f_ = curva("brazo", fb, k_) * m_ * ru,
         yo = propia * Math.min(1, m_),
-        vaiv = 0.05 * (1 - m_) - f_ - yo * 0.08 + Math.sin(this.t * 1.55 + i) * 0.006,
+        vaiv = 0.05 * (1 - m_) - f_ * (1 - 0.5 * cu) - yo * 0.08 - cu * 0.62 + Math.sin(this.t * 1.55 + i) * 0.006,
         dobla =
-          mezcla(0.2, curva("codo", fb, k_), Math.min(1, m_)) + yo * 0.2 + baja * mezcla(0.62, 0.25, Math.min(1, m_)),
+          mezcla(0.2, curva("codo", fb, k_), Math.min(1, m_)) + yo * 0.2 + cu * 0.75 + baja * mezcla(0.62, 0.25, Math.min(1, m_)),
         ante = vaiv - dobla,
         abre = this.cara ? 0 : 0.03;
       _u.set(L * (0.13 + abre), -Math.cos(vaiv), Math.sin(vaiv));
@@ -658,6 +664,17 @@ export class Persona {
       const frente =
         asoma * suave(0.25, 1, (f_ / Math.max(m_ * ru, 0.01) + mezcla(0.35, 0.62, k_)) / mezcla(0.49, 1.04, k_));
       cerca = Math.max(cerca, frente);
+      // en cuclillas y sin andar, las manos descansan en las rodillas
+      const posa = cu * (1 - Math.min(1, m_ * 1.6)) * (1 - e);
+      if (posa > 0) {
+        _u.copy(P[this.piernas[i]!.b]!).add(_v.set(L * 0.015, 0.085, 0.1));
+        M.lerp(_u, posa);
+        _w.set(-L * 0.22, -0.3, -1).normalize();
+        _z.set(-L, 0.1, -0.15);
+        marco(_w, _z, _qs);
+        _qs.multiply(this.manoRep[i]!);
+        _qr.slerp(_qs, posa);
+      }
       if (frente > 0) {
         this.alFrente(q.ojos!, L, s, c);
         M.lerp(_u, frente);

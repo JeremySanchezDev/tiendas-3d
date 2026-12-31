@@ -1,5 +1,5 @@
 import { type PerspectiveCamera, Vector3 } from "three";
-import type { Jugador } from "./jugador";
+import { BAJA_OJOS, type Jugador } from "./jugador";
 import { entraSale, hacia, lim, mezcla, suave } from "./suave";
 
 /** Caja que la cámara no debe atravesar. */
@@ -80,6 +80,7 @@ export class VistaLejos {
   /** distancia que pide quien mira */ quiere = 2.4;
   private d = 2.4;
   /** cuánto se ve a la persona: se desvanece si la cámara queda encima */ opacidad = 1;
+  /** cuánto ha bajado la persona: la cámara baja con ella */ private baja = 0;
   /** `atras`: de donde está parado el visitante al cuerpo de la persona. */
   constructor(
     private readonly sala: Tope,
@@ -114,7 +115,7 @@ export class VistaLejos {
       k = Math.cos(giro),
       { lado, atras: quiere } = this.detras(aspecto, 0),
       cm = Math.cos(mira);
-    _o.set(x, PIVOTE + 0.12 * (1 - d / quiere), z);
+    _o.set(x, PIVOTE - this.baja + 0.12 * (1 - d / quiere), z);
     _d.set(k * lado, 0, -s * lado);
     _o.addScaledVector(_d, despejado(_o, _d, this.sala, this.topes, 0.12));
     _d.set(s * cm * quiere, -Math.sin(mira) * quiere, k * cm * quiere);
@@ -131,6 +132,7 @@ export class VistaLejos {
   /** Se llama con la cámara ya puesta en los ojos. `x, z` es dónde está parada la persona. */
   paso(c: PerspectiveCamera, j: Jugador, x: number, z: number, dt: number): void {
     const va = this.activa && !this.cerca;
+    this.baja = BAJA_OJOS * 0.8 * j.baja;
     this.t = j.quieto ? (va ? 1 : 0) : lim(this.t + (va ? dt : -dt) / 0.55, 0, 1);
     if (!this.t) {
       this.d = this.quiere;
@@ -142,7 +144,7 @@ export class VistaLejos {
     _o.addScaledVector(_d, this.d / quiere);
     c.position.lerp(_o, entraSale(this.t));
     c.rotation.z *= 1 - this.t;
-    _p.set(x, lim(c.position.y, 0.9, 1.62), z);
+    _p.set(x, lim(c.position.y, 0.9 - this.baja, 1.62 - this.baja), z);
     this.opacidad = suave(0.36, 0.8, _p.distanceTo(c.position));
   }
 }

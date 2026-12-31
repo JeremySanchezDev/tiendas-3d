@@ -1,7 +1,7 @@
 import jsQR from "jsqr";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { describe, expect, it } from "vitest";
-import { enlaceDe, escaneado, type IdTienda, leerCodigo } from "@motor/codigo";
+import { enlaceDe, enlaceLista, enlacePedido, escaneado, type IdTienda, leerCodigo, leerLista, leerPedido } from "@motor/codigo";
 import { esquinas } from "@motor/etiquetas";
 import { qr } from "@motor/qr";
 import { crearCaja } from "@motor/ventas/caja";
@@ -39,6 +39,26 @@ describe("el código de cada producto", () => {
       expect(escaneado(new URL(texto).search, (x) => ids.includes(x))).toBe(id);
       expect(qr(texto, 0).n, "cabe en la placa").toBeLessThanOrEqual(39);
     }
+  });
+  it.each(TODO)("en %s, una carretilla entera cabe en un código y vuelve igual", (tienda, P) => {
+    const L = P.slice(0, 14).map((p, i) => ({ id: p.id, n: 1 + (i % 20) })),
+      existe = (id: string): boolean => P.some((p) => p.id === id),
+      texto = enlaceLista(tienda, L);
+    expect(lee(texto)).toBe(texto);
+    expect(leerLista(texto, tienda, existe)).toEqual(L);
+    expect(leerLista(texto.replaceAll("~", "%7E"), tienda, existe)).toEqual(L);
+    expect(leerLista(texto, tienda === "al-cubo" ? "raiz-cuadrada" : "al-cubo", existe)).toBeNull();
+    expect(leerLista(enlaceDe(tienda, P[0]!.id), tienda, existe)).toBeNull();
+    expect(leerLista(`${enlaceLista(tienda, [{ id: P[0]!.id, n: 500 }])}~nada.2~${P[1]!.id}.0~<b>.1`, tienda, existe)).toEqual([
+      { id: P[0]!.id, n: 20 },
+    ]);
+  });
+  it("el código de un pedido se lee con cámara o con lector, y solo en su tienda", () => {
+    const l = enlacePedido("raiz-cuadrada", "R3012-CDL");
+    expect(leerPedido(l, "raiz-cuadrada")).toBe("R3012-CDL");
+    expect(leerPedido(enEspanol(l), "raiz-cuadrada")).toBe("R3012-CDL");
+    expect(leerPedido(l, "al-cubo")).toBeNull();
+    expect(leerPedido(enlaceDe("raiz-cuadrada", "romero"), "raiz-cuadrada")).toBeNull();
   });
   it("las etiquetas impresas con el nombre anterior siguen sirviendo", () => {
     const l = "https://jeremysanchezdev.github.io/tiendas-3d/tierra-suelta/?p=romero";

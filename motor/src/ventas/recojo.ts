@@ -1,13 +1,18 @@
 import type { Libro } from "./guardado";
 import { aDomicilio, type Venta } from "./libro";
 
+/** Lo escaneó con la app y lo lleva consigo: no hay que prepararlo ni avisarle, solo comprobarlo en la caja. */
+export const TRAE = "Lo trae consigo";
 /** Los pedidos que llegan de un celular y se recogen aquí, en la tienda 3D. */
 const enEspera =
   (estado: Venta["estado"]) =>
   (V: readonly Venta[]): Venta | undefined =>
-    V.findLast((v) => v.canal === "web" && v.estado === estado && !v.ejemplo && !aDomicilio(v));
+    V.findLast((v) => v.canal === "web" && v.estado === estado && !v.ejemplo && v.nota !== TRAE && !aDomicilio(v));
 /** El que ya está listo en el mostrador. */
 export const porRecoger = enEspera("lista");
+/** Lo que le entregan a quien visita: primero el que él mismo pidió con su celular. */
+export const paraLlevar = (V: readonly Venta[], mio: string | null): Venta | undefined =>
+  (mio && V.find((v) => v.numero === mio && v.estado === "lista")) || porRecoger(V);
 /** Lo hizo un celular unido a esta tienda, que no manda el nombre de nadie. */
 const deCelular = (v: Venta): boolean => v.cliente === "Pedido web";
 /** Lo que se tarda en prepararlo si nadie más lo hace antes. */

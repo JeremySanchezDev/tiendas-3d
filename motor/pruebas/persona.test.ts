@@ -195,3 +195,23 @@ describe("la cámara no atraviesa nada", () => {
   it("si ya está dentro de una caja, esa no la detiene", () =>
     expect(despejado(new Vector3(1.5, 0.5, 0), new Vector3(2, 0, 0), S, [caja], 0.1)).toBe(1));
 });
+
+describe("en cuclillas", () => {
+  it("baja el cuerpo, deja los pies en su sitio y se levanta igual que antes", async () => {
+    const { p, j } = await arma(0, 0, 0),
+      ve = (cuclillas: number): { cadera: number; cabeza: number; pies: { x: number; z: number }[] } => {
+        for (let i = 0; i < 90; i++) p.paso(dt, { x: 0, z: 0, giro: 0, mira: 0, cabeceo: 0, cuclillas });
+        p.grupo.updateMatrixWorld(true);
+        return { cadera: p.articulacion("musloD", new Vector3()).y, cabeza: p.articulacion("cabeza", new Vector3()).y, pies: p.huellas() };
+      },
+      de = ve(0),
+      en = ve(1);
+    expect(de.cadera - en.cadera).toBeGreaterThan(0.33);
+    expect(de.cabeza - en.cabeza).toBeGreaterThan(0.38);
+    expect(en.cadera).toBeGreaterThan(0.3);
+    en.pies.forEach((q, i) => expect(Math.hypot(q.x - de.pies[i]!.x, q.z - de.pies[i]!.z)).toBeLessThan(0.1));
+    const otra = ve(0);
+    expect(otra.cadera).toBeCloseTo(de.cadera, 2);
+    expect(j.agachado).toBe(false);
+  });
+});

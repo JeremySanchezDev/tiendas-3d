@@ -188,6 +188,20 @@ export const Registradora = () => (
     <path d="M4 14h16v6H4zM6 14l1.4-6h9.2L18 14M10 8V4h7v4M10 17h4" />
   </svg>
 );
+/** Un celular que lee un código. */
+export const IconoCelular = () => (
+  <Trazo>
+    <path d="M7.200 3.200h9.600a1.300 1.300 0 011.300 1.300v15a1.300 1.300 0 01-1.300 1.300H7.200a1.300 1.300 0 01-1.300-1.300v-15a1.300 1.300 0 011.300-1.300z" />
+    <path d="M9 9.400V7.600h1.800M13.200 7.600H15v1.800M15 12.200V14h-1.800M10.800 14H9v-1.800M11 17.700h2" />
+  </Trazo>
+);
+/** Alguien en cuclillas. */
+export const Cuclillas = () => (
+  <Trazo>
+    <circle cx="9.500" cy="5.800" r="2.300" />
+    <path d="M9 10.200l-2.400 5.900 4.800.6-1.200 4M9 10.200l3.300 2.700h3.900M11.400 16.700l3.800-1.300.7 5.300M8.300 20.700h9.900" />
+  </Trazo>
+);
 export const Persona = () => (
   <Trazo>
     <path d="M4.600 7.900c2 1.300 4.500 1.900 7.400 1.900s5.400-.6 7.400-1.900" />

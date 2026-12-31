@@ -1,9 +1,11 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { cuantos, type Linea, soles, total, unidades } from "../dinero";
 import type { Pago } from "../pagos";
+import { enlacePedido } from "../codigo";
 import { type Caja, conQue, importe } from "./caja";
 import { COMO, formaDePago, medio } from "./compra";
-import { aDomicilio, hay, type Venta } from "./libro";
+import { aDomicilio, hay, numeroLibre, type Venta } from "./libro";
+import { TRAE } from "./recojo";
 import { porAtender } from "./resumen";
 
 /** Lo que alguien pregunta sin saber qué llevar. Quien atiende responde eligiendo un producto. */
@@ -14,8 +16,8 @@ export interface Consejo {
 export interface Visita<Q extends string = string> {
   quien: Q;
   nombre: string;
-  /** trae: lo deja en el mostrador · consejo: pregunta qué llevar · recoge: ya lo pidió por la web */ a:
-    "trae" | "consejo" | "recoge";
+  /** trae: lo deja en el mostrador · consejo: pregunta qué llevar · recoge: ya lo pidió por la web · app: lo escaneó y pagó con la app, y muestra su código */ a:
+    "trae" | "consejo" | "recoge" | "app";
   trae: Linea[];
   pago: Pago;
   /** lo que da en efectivo */ da: number;
@@ -38,6 +40,7 @@ export interface Escenario<Q extends string> {
   despedir(q: Q): void;
   /** lo que deja sobre el mostrador; null: lo recoge y se lo lleva */ mostrar(L: readonly Linea[] | null): void;
   pasados(L: readonly Linea[]): void;
+  /** enseña su celular, o lo guarda */ muestra?(q: Q, si: boolean): void;
   decir(q: Q, texto: string): void;
   suena(que: "pasa" | "no" | "cobra"): void;
 }
@@ -110,6 +113,9 @@ export class Turno<Q extends string = string> {
         antes = s.lineas;
         this.alPasar(mas);
       }),
+      this.caja.use.subscribe((s, a) => {
+        if (s.revisa !== a.revisa) this.alComprobar(!!s.revisa && unidades(s.revisa.vistos) > unidades(a.revisa?.vistos ?? []));
+      }),
       this.caja.libro.oir(() => this.alLibro()),
     ];
     this.luego(1.1, () => this.siguiente());
@@ -119,8 +125,10 @@ export class Turno<Q extends string = string> {
     for (const f of this.sueltas) f();
     this.sueltas = [];
     this.caja.reglas = {};
-    const { visita } = this.use.getState();
+    const { visita, fase } = this.use.getState();
     if (visita) this.e?.despedir(visita.quien);
+    // el pedido de alguien inventado no se queda esperando para siempre
+    if (visita?.a === "app" && visita.pedido && fase !== "seva") void this.caja.libro.hacer({ t: "anular", numero: visita.pedido });
     if (this.e) this.caja.limpiar();
     this.e = null;
     this.use.setState({ activo: false, fase: "nadie", visita: null, dice: "" });
@@ -136,14 +144,33 @@ export class Turno<Q extends string = string> {
     if (dice && fase === "atiende") this.di(dice);
   }
 
+  /** Lee con el lector el código que le muestra su cliente. */
+  leer(): void {
+    const { visita: v, fase } = this.use.getState();
+    if (v?.a !== "app" || !v.pedido || fase !== "atiende" || this.caja.use.getState().revisa) return;
+    this.caja.escanear(enlacePedido(this.caja.tienda, v.pedido));
+    this.e?.suena("pasa");
+    this.e?.muestra?.(v.quien, false);
+  }
+  /** Si toca leer el código de quien está delante. */
+  get porLeer(): boolean {
+    const { visita: v, fase } = this.use.getState();
+    return fase === "atiende" && v?.a === "app" && !this.caja.use.getState().revisa;
+  }
   /** Qué le toca hacer ahora a quien atiende. */
   toca(): string {
     const { visita: v, fase, atendidos } = this.use.getState(),
-      { lineas, pago, recibido } = this.caja.use.getState();
-    if (fase === "seva") return v?.a === "recoge" ? "Pedido entregado." : "Venta cobrada.";
+      { lineas, pago, recibido, revisa } = this.caja.use.getState();
+    if (fase === "seva") return v?.a === "recoge" || v?.a === "app" ? "Pedido entregado." : "Venta cobrada.";
     if (!v) return atendidos ? "Enseguida viene alguien más." : "Enseguida viene alguien.";
     if (fase === "viene") return `${v.nombre} viene a la caja.`;
     if (v.a === "recoge") return `Abre «Pedidos», busca el ${v.pedido} y entrégalo.`;
+    if (v.a === "app")
+      return !revisa
+        ? "Ya pagó con la app. Lee el código de su celular."
+        : v.trae.some((l) => cuantos(revisa.vistos, l.id) < l.n)
+          ? "Toca cada producto que trae para comprobarlo."
+          : "Coincide con su pedido. Ya puedes entregarlo.";
     if (!v.trae.length) return "Elige en la lista qué recomendarle.";
     if (v.trae.some((l) => cuantos(lineas, l.id) < l.n)) return "Toca lo que trae para pasarlo por la caja.";
     if (!pago) return "Marca cómo paga.";
@@ -174,7 +201,7 @@ export class Turno<Q extends string = string> {
       d = libro.ver(),
       nombre = this.op.nombres[quien],
       base = { quien, nombre, trae: [] as Linea[], pago: "yape" as Pago, da: 0 },
-      porRecoger = porAtender(d).filter((v) => v.canal === "web" && !aDomicilio(v) && !this.vistos.has(v.numero)),
+      porRecoger = porAtender(d).filter((v) => v.canal === "web" && v.nota !== TRAE && !aDomicilio(v) && !this.vistos.has(v.numero)),
       suyo = porRecoger.find((v) => !v.ejemplo) ?? (this.van % 4 === 3 ? porRecoger[0] : undefined);
     if (suyo) {
       this.vistos.add(suyo.numero);
@@ -194,7 +221,11 @@ export class Turno<Q extends string = string> {
       if (!id) break;
       trae.push({ id, n: !trae.length && this.azar() < 0.4 && hay(d, id) > 1 && van(id, 2) ? 2 : 1 });
     }
-    return { ...base, a: "trae", trae, ...paga(total(trae, this.precio)) };
+    const t = total(trae, this.precio),
+      p = paga(t);
+    // de cada cinco, uno llega con todo escaneado y pagado desde su celular
+    if (this.van % 5 === 1 && trae.length) return { ...base, a: "app", trae, pago: p.pago === "recibir" ? medio("yape", t) : p.pago };
+    return { ...base, a: "trae", trae, ...p };
   }
   private llego(): void {
     const { visita: v } = this.use.getState();
@@ -202,6 +233,10 @@ export class Turno<Q extends string = string> {
     this.use.setState({ fase: "atiende" });
     if (this.caja.use.getState().hecha) this.caja.limpiar();
     this.caja.pon({ cliente: v.nombre });
+    if (v.a === "app") {
+      void this.conLaApp(v);
+      return;
+    }
     if (v.a === "recoge") {
       const p = this.caja.libro.ver().ventas.find((x) => x.numero === v.pedido);
       this.di(
@@ -223,6 +258,33 @@ export class Turno<Q extends string = string> {
     this.di(unidades(v.trae) > 1 ? "Buenas. Me llevo todo esto." : "Buenas. Me llevo esto.");
   }
 
+  /** Su pedido entra al sistema como el de cualquier celular: por la web, ya pagado. */
+  private async conLaApp(v: Visita<Q>): Promise<void> {
+    const { libro } = this.caja,
+      numero = numeroLibre(libro.ver(), "web", Date.now()),
+      vez = this.vez,
+      r = await libro.hacer({ t: "vender", pedido: { numero, canal: "web", cliente: v.nombre, renglones: v.trae, pago: v.pago, nota: TRAE } });
+    if (r.bien) await libro.hacer({ t: "avanzar", numero, de: "por-preparar" });
+    if (vez !== this.vez) {
+      if (r.bien) void libro.hacer({ t: "anular", numero });
+      return;
+    }
+    if (!r.bien) {
+      this.termina("Uy, no me alcanzó a pasar el pedido. Vuelvo luego.");
+      return;
+    }
+    this.use.setState({ visita: { ...v, pedido: numero } });
+    this.e?.mostrar(v.trae);
+    this.e?.muestra?.(v.quien, true);
+    this.di("Buenas. Lo escaneé y lo pagué con la app: este es mi código.");
+  }
+  private alComprobar(mas: boolean): void {
+    const { visita: v, fase } = this.use.getState(),
+      { revisa } = this.caja.use.getState();
+    if (v?.a !== "app" || fase !== "atiende") return;
+    this.e?.pasados(revisa?.vistos ?? []);
+    if (mas) this.e?.suena("pasa");
+  }
   /** ¿Va ese producto en la cuenta de quien está delante? */
   private admite(id: string): string {
     const { visita: v, fase } = this.use.getState();
@@ -243,7 +305,9 @@ export class Turno<Q extends string = string> {
       this.e?.mostrar(trae);
       return "";
     }
-    if (cuantos(this.caja.use.getState().lineas, id) >= cuantos(v.trae, id)) {
+    const { lineas, revisa } = this.caja.use.getState();
+    if (v.a === "app" && !revisa) return `${v.nombre} ya pagó con la app. Lee primero su código.`;
+    if (cuantos(v.a === "app" ? revisa!.vistos : lineas, id) >= cuantos(v.trae, id)) {
       this.e?.suena("no");
       return cuantos(v.trae, id)
         ? `Ya pasaste todo lo que trae de ${this.nombre(id)}.`
@@ -273,6 +337,7 @@ export class Turno<Q extends string = string> {
       { lineas, pago, recibido } = this.caja.use.getState();
     if (!v || fase !== "atiende") return "Espera a que llegue el siguiente cliente.";
     const falta = v.trae.find((l) => cuantos(lineas, l.id) < l.n);
+    if (v.a === "app") return `${v.nombre} ya pagó con la app. Entrégalo en «Pedidos».`;
     if (falta) return `Te falta pasar ${this.nombre(falta.id)}.`;
     if (pago && pago !== v.pago) return `${v.nombre} quiere pagar ${MEDIO[v.pago]}.`;
     if (pago === "recibir" && importe(recibido) !== v.da) return `${v.nombre} te dio ${soles(v.da)}.`;
@@ -290,10 +355,10 @@ export class Turno<Q extends string = string> {
   /** Un pedido de la web que se entrega, aquí o en otra pestaña. */
   private alLibro(): void {
     const { visita: v, fase } = this.use.getState();
-    if (v?.a !== "recoge" || fase !== "atiende") return;
+    if ((v?.a !== "recoge" && v?.a !== "app") || !v.pedido || fase !== "atiende") return;
     const p = this.caja.libro.ver().ventas.find((x) => x.numero === v.pedido);
     if (p?.estado === "entregada") {
-      this.e?.mostrar(p.renglones.map(({ id, n }) => ({ id, n: Math.min(n, 2) })).slice(0, 3));
+      if (v.a === "recoge") this.e?.mostrar(p.renglones.map(({ id, n }) => ({ id, n: Math.min(n, 2) })).slice(0, 3));
       this.cobrado(p);
     } else if (!p || p.estado === "anulada") this.termina("Bueno, será otro día. Gracias.");
   }
@@ -301,6 +366,10 @@ export class Turno<Q extends string = string> {
     const { visita: v } = this.use.getState();
     if (!v) return;
     this.use.setState({ fase: "seva" });
+    if (v.a === "app") {
+      this.e?.muestra?.(v.quien, false);
+      this.caja.use.setState({ revisa: null });
+    }
     this.di(adios);
     this.luego(v.a === "recoge" ? 1.5 : 0.7, () => this.e?.mostrar(null));
     this.luego(2, () => {

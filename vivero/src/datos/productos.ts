@@ -1,5 +1,6 @@
-import type { IdTierra } from "./chacra";
 import { SOLES } from "./precios";
+
+export type IdTierra = "costa" | "sierra" | "selva";
 export type Luz = "sol" | "media" | "sombra";
 export type Zona =
   "interior" | "sombra" | "sol" | "suculentas" | "cactus" | "aromaticas" | "frutales" | "medicinales" | "taller" | "huerto" | "chacra";

@@ -4,6 +4,7 @@ import {
   Float32BufferAttribute,
   Mesh,
   MeshStandardMaterial,
+  type PerspectiveCamera,
   type Ray,
   SRGBColorSpace,
   Vector2,
@@ -76,6 +77,43 @@ export function placaBajo(placas: Mesh, r: Ray): string | null {
   }
   return cual;
 }
+/** Un código que entra en el visor: cuál es, dónde está y a cuánto de quien lo mira. */
+export interface EnVisor {
+  id: string;
+  c: Vector3;
+  radio: number;
+  lejos: number;
+}
+const _v = new Vector3();
+/** El más centrado de los que se ven de frente dentro del visor. `hueco`: centro y medio lado, de -1 a 1. `ojos`: de quien sostiene el celular. */
+export function placaEnVisor(
+  placas: Mesh,
+  cam: PerspectiveCamera,
+  hueco: { x: number; y: number; w: number; h: number },
+  ojos: Vector3,
+  tope: number,
+): EnVisor | null {
+  let mejor: EnVisor | null = null,
+    menos = Infinity;
+  for (const { id, c, n, radio } of placas.userData.zonas as Zona[]) {
+    const lejos = ojos.distanceTo(c);
+    if (lejos > tope || _v.subVectors(c, cam.position).normalize().dot(n) > -0.2) continue; // de canto no se lee
+    _v.copy(c).project(cam);
+    if (_v.z > 1) continue;
+    const x = Math.abs(_v.x - hueco.x) / hueco.w,
+      y = Math.abs(_v.y - hueco.y) / hueco.h;
+    if (x > 1 || y > 1) continue;
+    const d = Math.hypot(x, y) + lejos * 0.25;
+    if (d < menos) {
+      menos = d;
+      mejor = { id, c, radio, lejos };
+    }
+  }
+  return mejor;
+}
+/** Dónde está cada código de la tienda. */
+export const codigosDe = (placas: Mesh): readonly { id: string; c: Vector3; n: Vector3 }[] =>
+  placas.userData.zonas as Zona[];
 interface Zona {
   id: string;
   c: Vector3;

@@ -82,8 +82,9 @@ export function Sistema({
   }, [clave]);
   // quien viene a recoger trae el código de su pedido
   useEffect(() => {
-    if (dentro || !pedidoDe(location.hash)) return;
-    tienda.caja.ir("pedidos");
+    const numero = pedidoDe(location.hash);
+    if (dentro || !numero) return;
+    tienda.caja.abrir(numero);
     history.replaceState(null, "", location.pathname + location.search);
   }, []);
   useEffect(() => setOtro(false), [seccion]);

@@ -1463,6 +1463,7 @@ export class Chacra {
     this.gotas.paso(dt);
     this.campo.paso(dt, 0.8);
     // ── quien visita
+    j.bajar(dt);
     if (!this.llevar.paso(dt)) {
       if (this.luego && !this.gesto) {
         const f = this.luego;
@@ -1478,7 +1479,7 @@ export class Chacra {
     const s = Math.sin(j.cuerpo),
       o = Math.cos(j.cuerpo),
       k = this.agacha;
-    c.position.y += this.h - 0.4 * k;
+    c.position.y += this.h - 0.4 * k * (1 - j.baja);
     c.position.x -= s * 0.17 * k;
     c.position.z -= o * 0.17 * k;
     propio.paso(c, j, px, pz, dt, this.llevar.guardado || !j.andando, !this.lee);
@@ -1595,6 +1596,7 @@ export class Chacra {
       cabeceo: this.gesto ? -0.8 : j.mira,
       ojos: yo ? c : undefined,
       agacha: this.agacha,
+      cuclillas: j.baja * (1 - this.agacha),
       ...(empuja ? { manijas: carro.asas(), empuja: j.rapidez > 0.06 || Math.abs(j.w) > 0.12 || carro.levantada > 0.3 } : {}),
       ...(this.agarra ? { manijas: this.dosF, empuja: true } : {}),
       ...(usa ? { manos: this.manosF, foco: this.focoF.copy(this.foco).applyMatrix4(this.base) } : {}),

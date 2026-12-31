@@ -1,4 +1,4 @@
-import { escaneado } from "@motor/codigo";
+import { escaneado, leerLista } from "@motor/codigo";
 import { create } from "zustand";
 import { type Nivel, ritmo } from "@motor/calidad";
 import { cuantos, leerCarro, type Linea, poner, soles, unidades } from "@motor/dinero";
@@ -370,6 +370,12 @@ export function verOpciones(categoria: Categoria, encajan = true): void {
 }
 /** Si la página se abrió escaneando el código de un producto, lleva directo a él. */
 export function alEscanear(): void {
+  const lista = leerLista(location.href.replace(/^[^?]*/, `https://aqui/${caja.tienda}/`), caja.tienda, existe);
+  if (lista) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    alTraerLista(lista);
+    return;
+  }
   const id = escaneado(location.search, existe);
   if (id === null) return;
   history.replaceState(null, "", location.pathname + location.hash); // al recargar no vuelve a empezar por ahí
@@ -432,6 +438,25 @@ const sinCajas = (L: Linea[], ids: readonly string[]): Linea[] =>
     const n = ids.includes(l.id) ? dentroDe(ve().armadas, l.id) : l.n;
     return n ? [{ id: l.id, n }] : [];
   });
+/** El carrito que venía en un código, armado en un celular. */
+function alTraerLista(L: readonly Linea[]): void {
+  pon({
+    carro: L.reduce((C, { id, n }) => poner(C, id, Math.max(cuantos(C, id), Math.min(n, cabe(id))), TOPE), ve().carro),
+  });
+  cuadrar(L.map((l) => l.id));
+  const n = unidades(ve().carro),
+    dice = (): void =>
+      avisar(
+        L.length
+          ? {
+              texto: "Tu lista ya está en el carrito",
+              detalle: `${n === 1 ? "Llevas 1 producto" : `Llevas ${n} productos`}. Págalos en la caja.`,
+              accion: "carrito",
+            }
+          : { texto: "Esa lista venía vacía", detalle: "Vuelve a crearla en la app." },
+      );
+  if (!espera(dice)) dice();
+}
 /** Desde la ficha: sus cajas vuelan al carrito. Con `cambia` dejan lo otro que llevaba de ese tipo. */
 export function echar(id: string, n = 1, cambia = false): void {
   if (!cabe(id)) {
